@@ -833,11 +833,11 @@ struct FirstMatchDemoPathTests {
 }
 
 @MainActor
-@Suite("自動提案を主軸にしたデモ")
+@Suite("自動提案のデモ")
 struct FirstMatchAutomaticDemoTests {
     let now = t(1, 16)
 
-    @Test("友達ありから暇を登録し自動提案を許可すると、提案に参加OKして予定が決まる")
+    @Test("友達ありで自動提案をオンにし選択画面で友達を選ぶと、お知らせの提案に参加OKして予定が決まる")
     func proposalConfirmsPlan() async throws {
         let scenario = HimatchPrototypeScenario(now: now, seed: .withFriends)
         let store = TestStore(initialState: AppFeature.State()) { AppFeature() } withDependencies: {
@@ -860,8 +860,18 @@ struct FirstMatchAutomaticDemoTests {
         let friendID = try #require(store.state.snapshot?.friends.first?.id)
         await store.send(.automaticScheduling(.send(.settings(true))))
         await store.receive(\.automaticScheduling.mutationCompleted)
-        await store.send(.automaticScheduling(.send(.permission(friendID, true))))
-        await store.receive(\.automaticScheduling.mutationCompleted)
+        // Friends are chosen in 「提案してよい友達」 from the settings sheet (14.2, 14.3).
+        await store.send(.showSettings(true))
+        await store.send(.showPermissionPicker(.settings))
+        #expect(store.state.permissionPicker?.selected.isEmpty == true)
+        await store.send(.permissionPicker(.presented(.toggled(friendID))))
+        await store.send(.permissionPicker(.presented(.saveTapped)))
+        await store.receive(\.permissionPicker.presented.saveFinished)
+        await store.receive(\.permissionPicker.presented.delegate.saved)
+        await store.receive(\.automaticScheduling.loaded)
+        #expect(store.state.permissionPicker == nil)
+        #expect(store.state.automaticScheduling.snapshot?.permits(friendID) == true)
+        await store.send(.showSettings(false))
 
         await store.send(.demoProposalTapped)
         await store.receive(\.automaticScheduling.loaded)
