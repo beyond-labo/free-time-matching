@@ -30,6 +30,11 @@ struct ProposalSettingsSection: View {
             }
             .buttonStyle(.plain)
             .disabled(scheduling.snapshot == nil || scheduling.ownerID == nil)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("提案してよい友達")
+            .accessibilityValue(friends.isEmpty ? "友達がいません" : "\(friends.count)人中\(permitted)人")
+            .accessibilityHint("選ぶ画面を開きます")
+            .accessibilityAddTraits(.isButton)
             if scheduling.hasVisibleStatus {
                 SchedulingStatusView(store: store.scope(state: \.automaticScheduling, action: \.automaticScheduling))
             }

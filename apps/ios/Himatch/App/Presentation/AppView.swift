@@ -668,6 +668,10 @@ private struct FriendDetailView: View {
         }
         .buttonStyle(.plain)
         .disabled(store.automaticScheduling.snapshot == nil)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(permitted ? "提案してよい友達に入っています" : "提案してよい友達に入っていません")
+        .accessibilityHint("提案してよい友達を選ぶ画面を開きます")
+        .accessibilityAddTraits(.isButton)
     }
 
     var body: some View {
