@@ -48,14 +48,14 @@ kiro:
 - `backend-availability` / `ios-availability`: 本人の正確な暇と入力。自動参加を所有しない。
 - `backend-friendship` / `ios-friendship`: 承認済み関係と友達操作。自動提案許可を友達承認へ混ぜない。
 - `automatic-friend-scheduling`: 相互許可、内部照合、提案、回答、自動確定、取消、頻度、通知・安全との整合を縦に所有する。
-- `ios-app-integration`: 新機能のCompositionと、ホーム・予定タブ・Inboxへの投影、3タブ（ホーム・予定・友達）と設定シートの遷移を接続する。
+- `ios-app-integration`: 新機能のCompositionと、ホーム・予定タブ・お知らせ（Inbox）への投影、3タブ（ホーム・予定・友達）と設定シート、提案してよい友達の選択画面の遷移を接続する。自動提案の提案と確定予定はお知らせに置き、ホームと予定タブには出さない。
 - `ios-safety-settings`: 通報・ブロック・退会の入口と最新の影響表示。
 - `backend-hosting` / `ios-hosting`: 既存の手動招待・部分回答の互換性。自動提案の代わりとして使わない。
 
 ## Specs (dependency order)
 
 - [x] automatic-friend-scheduling -- ホストなしの2人提案・合意・確定・取消・頻度・通知・安全。Dependencies: backend-user-account-management, backend-friendship, backend-availability
-- [x] ios-first-match-flow -- 自動提案を主軸にした初回の予定までのホーム構成（やること・決まった予定・誘うカード・お誘い中）、予定タブ、ホーム・予定・友達の3タブと設定シート、手動のお誘いの作成・返事の簡略化、アカウント境界、DEBUGデモ、返事変更の409修正。2026-12-05 のホームの見直しの要件・設計・タスクは同日承認済みで、その実装（タスク11）は未完。2026-11-08 の初版は実装・Simulator検証済み、実機・STG未確認。工程承認の正本は spec.json。Dependencies: ios-app-foundation, ios-availability, ios-friendship, ios-hosting, ios-app-integration, automatic-friend-scheduling
+- [x] ios-first-match-flow -- 初回の参加OKまでの案内と、旧ベースのホーム構成（やること＝友達申請と返事、誘うカードまたは友達をつなげる案内、お誘い中）、予定タブ（お誘い中・返事したお誘い・あなたの暇）、ホーム・予定・友達の3タブと設定シート、自動提案の置き場所（提案と確定予定はお知らせ、全体設定は設定シート）と提案してよい友達の選択画面、手動のお誘いの作成・返事の簡略化、アカウント境界、DEBUGデモ、返事変更の409修正。2026-12-05 に旧ベースのホームを採用した改訂の要件・設計・タスクは同日承認済みで、その実装（タスク11）は未完。2026-11-08 の初版は実装・Simulator検証済み、実機・STG未確認。工程承認の正本は spec.json。Dependencies: ios-app-foundation, ios-availability, ios-friendship, ios-hosting, ios-app-integration, automatic-friend-scheduling
 
 このチェックは仕様生成の完了を示し、実装完了を意味しない。工程承認と実装準備状態の正本は各 `spec.json`。
 
@@ -93,7 +93,7 @@ kiro:
 
 ## 変更履歴
 
-- 2026-12-05: `ios-first-match-flow` のホームの見直し（自動提案が主軸の構成へ統合）に合わせ、同仕様タスク 11.1 で ios-app-foundation 3.1、ios-availability 1・2.1、ios-hosting 6.1、ios-app-integration 1.1・1.2・1.5・3.2、automatic-friend-scheduling 6.4 を同期し、この roadmap の境界と説明を改めた。5仕様の承認はユーザーの再承認待ち。
+- 2026-12-05: ユーザーが `ios-first-match-flow` で旧ベースのホームを採用した決定（同仕様 Requirement 2.9・13・14）に合わせ、同仕様タスク 11.1 で ios-app-foundation 3.1、ios-availability 1・2.1、ios-hosting 6.1、ios-app-integration 1.1・1.2・1.5・3.2、automatic-friend-scheduling 6.4 を同期し、この roadmap の境界と説明を改めた。同日先に行った自動提案が主軸のホームへの同期はこの決定で置き換わった。5仕様の承認はユーザーの再承認待ち。
 - 2026-11-08: `ios-first-match-flow` を自動提案主軸の初回体験として追加し、実装・Simulator検証済みと要件改訂の再承認待ち、実機・STG未確認を区別した。
 - 2026-10-29: ユーザーの第一段階方針に従い、ホストが手動募集し最終確定とPushを後続に送る旧ロードマップを置換した。旧仕様の実装・検証履歴は各仕様に維持する。
 

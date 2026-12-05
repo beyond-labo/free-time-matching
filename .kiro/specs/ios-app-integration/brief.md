@@ -20,7 +20,7 @@ kiro:
 
 ## 第一段階での適用（2026-10-30）
 
-AutomaticSchedulingの実Clientを共通認証へ注入し、起動/foreground/受信箱で再取得する。旧session・旧revisionの応答を捨てる。Home/Inbox/友達/設定へ提案・確定予定・許可を投影し、新機能の業務状態を所有元Reducerへ集約する。
+AutomaticSchedulingの実Clientを共通認証へ注入し、起動/foreground/受信箱で再取得する。旧session・旧revisionの応答を捨てる。お知らせ（Inbox）・友達・設定シートへ提案・確定予定・許可を投影し（ホームと予定タブには出さず、ホームはお知らせの件数だけに数える。[ios-first-match-flow](../ios-first-match-flow/requirements.md) Requirement 2.6・2.9・14）、新機能の業務状態を所有元Reducerへ集約する。
 
 新しい受け入れ条件と実装タスクは [自動提案・予定成立](../automatic-friend-scheduling/requirements.md) と [その実装計画](../automatic-friend-scheduling/tasks.md) を正本とする。既存タスクのチェックは記載された既存契約の証拠であり、新しい提案・確定・通知・安全の達成を示さない。
 

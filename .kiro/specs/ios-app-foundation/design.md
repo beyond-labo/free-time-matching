@@ -114,7 +114,7 @@ apps/ios/HimatchTests/AppFoundation/
 
 `AppFeature.State` は `onboarding`、`profileSetup`、`mainTab` の排他的 route と共通 suspension 状態だけを持つ。各子機能は delegate action で完了を親へ通知する。
 
-`mainTab` のタブは `home`・`plans`・`friends` の3つで、既定は `home`。設定はタブに置かず、`settingsPresented` と `showSettings(Bool)` により、ホーム上部の自分のアイコンと表示名から NavigationStack 付きのシートで開く。ログアウトとアカウント削除の受付時はシートを閉じてから route を登録前画面へ戻す。各タブの区分と内容は後続仕様が持ち、配置の詳細は [ios-first-match-flow の設計](../ios-first-match-flow/design.md)「タブ・設定・詳細の遷移」に従う。
+`mainTab` のタブは `home`・`plans`・`friends` の3つで、既定は `home`。設定はタブに置かず、`settingsPresented` と `showSettings(Bool)` により、ホーム上部の自分のアイコンと表示名から NavigationStack 付きのシートで開く。ログアウトとアカウント削除の受付時はシートを閉じてから route を登録前画面へ戻す。各タブの区分と内容、設定シートの自動提案の区分は後続仕様が持ち、配置の詳細は [ios-first-match-flow の設計](../ios-first-match-flow/design.md)「タブと設定（AppFeature・MainTabView）」に従う。
 
 ```swift
 struct AppleAuthorizationInput: Equatable, Sendable {

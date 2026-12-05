@@ -66,7 +66,7 @@ kiro:
 
 #### Acceptance Criteria
 
-1. When 予定タブのあなたの暇の区分の追加、ホームの「やること」の「暇を登録する」（[ios-first-match-flow](../ios-first-match-flow/requirements.md) Requirement 3.4、13.3）、カレンダー画面から新規登録、または詳細調整を開始した, the iOS app shall 時間軸から引き継いだ表示日時を15分境界へ丸め、位置指定がない場合は現在の次の15分境界を開始とし、2時間後の終了と未選択カテゴリを初期値にする
+1. When 予定タブのあなたの暇の区分の追加（[ios-first-match-flow](../ios-first-match-flow/requirements.md) Requirement 13.3）、カレンダー画面から新規登録、または詳細調整を開始した, the iOS app shall 時間軸から引き継いだ表示日時を15分境界へ丸め、位置指定がない場合は現在の次の15分境界を開始とし、2時間後の終了と未選択カテゴリを初期値にする
 2. The iOS app shall 開始と終了を15分単位で調整し、日付またぎを許可する
 3. If 終了が開始以前、開始が過去、または14日範囲外である, the iOS app shall 保存を止めて理由を表示する
 4. If 新規範囲が既存の暇と重複または接する, the iOS app shall 連続する暇時間の和集合として登録し、属性が異なる場合は統合後のカテゴリを保存前に選ばせ、第一段階の公開設定は非公開にする

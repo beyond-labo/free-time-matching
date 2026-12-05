@@ -94,7 +94,7 @@ kiro:
 
 #### Acceptance Criteria
 
-1. The iOS app shall 募集招待、回答更新、取消を要対応、進行中、終了に分けて表示し、友達申請との統合は app integration の投影へ委譲する。ホームには未回答の招待を「やること」に、自分の募集中のお誘いを参加OKの人数とともにお誘い中に表示し、参加者の名前と参加できる時間、全員そろう時間、取消はお誘いの詳細に表示する。返事した招待の変更・撤回は予定タブの返事したものから行う（[ios-first-match-flow](../ios-first-match-flow/requirements.md) Requirement 2.2、2.5、6.1、6.4、7.1、7.8、8.2、8.3）
+1. The iOS app shall 募集招待、回答更新、取消を要対応、進行中、終了に分けて表示し、友達申請との統合は app integration の投影へ委譲する。ホームには未回答の招待を「やること」に、自分の募集中のお誘いを参加OKの人数とともにお誘い中に表示し、参加者の名前と参加できる時間、全員そろう時間、取消はお誘いの詳細に表示する。返事した招待の変更・撤回は予定タブの返事したお誘いから行う（[ios-first-match-flow](../ios-first-match-flow/requirements.md) Requirement 2.2、2.5、6.1、6.4、7.1、7.8、8.2、8.3）
 2. When Push または一覧項目を開いた, the iOS app shall 最新状態と閲覧権限を取得してから詳細を表示する
 3. If 退会、ブロック、期限切れ、権限喪失で操作できない, the iOS app shall 機密情報を表示せず必要最小限の理由を示す
 4. The iOS app shall Push を主要状態の正本にせず、拒否されても回答まで進める

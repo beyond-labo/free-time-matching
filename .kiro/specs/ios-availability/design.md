@@ -86,7 +86,7 @@ graph LR
 - 親は選択のたびに日時と範囲を検証する。過去・14日範囲外は選択を消さず理由を表示して登録を無効にする。既存暇との重複・接続はOR統合候補として示し、属性が異なる場合はカテゴリを保存前に選ばせ、第一段階の公開設定は非公開にする。
 - 有効な選択では下部確認バーに範囲、長さ、「参加OKまで非公開」を表示する。「非公開で登録」はカテゴリ nil・`privateUntilAccepted` で保存し、「詳細を調整」は同じ範囲を編集シートへ渡す。選択だけでは保存せず、成功時だけ選択を消し、失敗時は再試行用に保持する。
 - VoiceOver では行ごとの :00 を既定アクション、:15/:30/:45 をカスタムアクションとして提供し、選択範囲には開始・終了を15分ずつ調整するアクション、登録、詳細調整、取消を提供する。週表示の時刻セルは該当日の日表示へ移り15分を選択する。アクセシビリティ文字サイズでは週表示を日ごとの一覧へ切り替える。
-- 予定タブのあなたの暇の区分の追加、ホームの「やること」の「暇を登録する」、カレンダー画面の常設「暇を登録」は delegate `startAvailability(anchor: nil)` で親へ通知し、次の15分境界から2時間の編集状態を作る。
+- 予定タブのあなたの暇の区分の追加とカレンダー画面の常設「暇を登録」は delegate `startAvailability(anchor: nil)` で親へ通知し、次の15分境界から2時間の編集状態を作る。
 - 既存の暇をタップすると詳細（範囲・公開設定・招待・削除）を表示する。削除モードは時間軸の範囲選択を共用し、重なる複数枠から選択範囲だけを差し引く。募集中の候補と重なる削除は止めて Hosting の取消へ案内する。
 - 日付をまたぐ枠は日ごとに半開区間で切り分け、重なる暇と予定は横に並べる（`TimelineLayout`）。
 
@@ -137,7 +137,7 @@ OR統合は重なるか端点が接する区間を連鎖的にまとめ、減算
 | Requirement | Components | Validation |
 |---|---|---|
 | 1.1-1.12 | HomeTimelineFeature, TimelineLayout, TimelineSelection, AvailabilityCalendarView, PlansView | reducer / selection / layout tests, list/calendar retention inspection |
-| 2.1-2.7 | AvailabilityPolicy, AvailabilityEditorFeature, PlansDashboard, HomeDashboard, AppFeature | policy / TestStore |
+| 2.1-2.7 | AvailabilityPolicy, AvailabilityEditorFeature, PlansView, AppFeature | policy / TestStore |
 | 3.1-3.4 | Visibility, AvailabilityEditorFeature | state / copy tests |
 | 4.1-4.4 | ManageAvailability, AvailabilityEditorFeature | repository conflict tests, save failure TestStore |
 | 5.1-5.4 | AvailabilityFormatting, day/week controls, selection overlay | timezone / accessibility / feedback inspection |
@@ -151,4 +151,4 @@ OR統合は重なるか端点が接する区間を連鎖的にまとめ、減算
 - Integration: 予定タブからカレンダー画面を開いてOR登録、区間削除、お誘い作成への範囲引継ぎ、保存後の該当日とお誘い中部分を表示する（AppFeature TestStore）。友達プロフィールは友達選択済みの composer へ直接進む。実ドラッグ、スクロール競合、VoiceOver は Simulator 手動確認の対象とする。
 
 ## 配置と表示名
-リストとカレンダー（`HomeTimelineView` と選択バー）は `AvailabilityCalendarView` に置き、予定タブのあなたの暇（非公開）の区分の見出しから開く。カレンダーで範囲を選んで誘うと、予定タブのまま作成シートが開く。常設の新規登録は予定タブのあなたの暇の区分の追加とカレンダー画面に置き、ホームでは自動提案の準備で今後の暇が未のときだけ「やること」に「暇を登録する」の行を出す。暇の行の「この時間で誘う」は予定タブに置き、ホームには置かない。`HomeTimelineFeature` の操作仕様と表示形式の保持は変えない。表示名「募集中」は「お誘い中」とする。区分と遷移の詳細は [ios-first-match-flow の設計](../ios-first-match-flow/design.md)「PlansDashboard」「タブ・設定・詳細の遷移」に従う。
+リストとカレンダー（`HomeTimelineView` と選択バー）は `AvailabilityCalendarView` に置き、予定タブのあなたの暇（非公開）の区分の見出しから開く。カレンダーで範囲を選んで誘うと、予定タブのまま作成シートが開く。常設の新規登録は予定タブのあなたの暇の区分の追加とカレンダー画面に置き、ホームには暇の登録の行や主操作を置かない。暇の行の「この時間で誘う」は予定タブに置き、ホームには置かない。`HomeTimelineFeature` の操作仕様と表示形式の保持は変えない。表示名「募集中」は「お誘い中」とする。区分と遷移の詳細は [ios-first-match-flow の設計](../ios-first-match-flow/design.md)「PlansDashboard」「タブと設定（AppFeature・MainTabView）」に従う。

@@ -21,7 +21,7 @@ kiro:
 
 ## Overview
 
-Hosting Domain が手動のお誘いと受信者別の返事を所有し、Root の `AppFeature` が実 Backend との再送・競合・アカウント照合を扱う。Presentation は `InvitationComposerFeature` と `InvitationReplyFeature` に入力と検証を分け、作成はホームの誘うカード・予定タブの暇・カレンダー範囲・友達から、返事はホームの「やること」と予定タブの返事したものから開く。予定確定は AutomaticScheduling が所有し、手動 Hosting の Release 契約には含めない。
+Hosting Domain が手動のお誘いと受信者別の返事を所有し、Root の `AppFeature` が実 Backend との再送・競合・アカウント照合を扱う。Presentation は `InvitationComposerFeature` と `InvitationReplyFeature` に入力と検証を分け、作成はホームの誘うカード・予定タブの暇・カレンダー範囲・友達から、返事はホームの「やること」、予定タブの返事したお誘い、お知らせから開く。予定確定は AutomaticScheduling が所有し、手動 Hosting の Release 契約には含めない。
 
 ## Boundary Commitments
 

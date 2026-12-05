@@ -20,7 +20,7 @@ kiro:
 
 ## 第一段階での適用（2026-10-30）
 
-AutomaticSchedulingの実Clientを共通認証へ注入し、起動/foreground/受信箱で再取得する。旧session・旧revisionの応答を捨てる。Home/Inbox/友達/設定へ提案・確定予定・許可を投影し、新機能の業務状態を所有元Reducerへ集約する。
+AutomaticSchedulingの実Clientを共通認証へ注入し、起動/foreground/受信箱で再取得する。旧session・旧revisionの応答を捨てる。お知らせ（Inbox）・友達・設定シートへ提案・確定予定・許可を投影し（ホームと予定タブには出さず、ホームはお知らせの件数だけに数える。[ios-first-match-flow](../ios-first-match-flow/requirements.md) Requirement 2.6・2.9・14）、新機能の業務状態を所有元Reducerへ集約する。
 
 新しい受け入れ条件と実装タスクは [自動提案・予定成立](../automatic-friend-scheduling/requirements.md) と [その実装計画](../automatic-friend-scheduling/tasks.md) を正本とする。既存タスクのチェックは記載された既存契約の証拠であり、新しい提案・確定・通知・安全の達成を示さない。
 
@@ -93,7 +93,7 @@ apps/ios/HimatchTests/AppIntegration/
 
 ## Contracts
 
-`AppFeature` は各所有機能の取得結果を Root State に合成し、`HomeDashboard`（やること、決まった予定の直近3件、誘うカードまたは友達をつなげる案内、お誘い中、お知らせ件数）と `PlansDashboard`（決まった予定の全件、お誘い中、返事したもの、あなたの暇）はその状態から同期的に投影する。ホーム・予定タブ・Inbox・FriendProfile の変更操作は Store の Action を所有機能へ route し、横断投影専用 Repository や変更 API を設けない。旧Hostingの確定予定と `friendPlans` fixtureはDEBUG専用とする。新しいAutomaticSchedulingのsnapshotは実Backendの提案・確定予定を持ち、ホーム・予定タブ・Inbox は `AutomaticSchedulingFeature` の State と Action を参照する。
+`AppFeature` は各所有機能の取得結果を Root State に合成し、`HomeDashboard`（やること＝友達申請と返事が必要な届いたお誘い、誘うカードまたは友達をつなげる案内、お誘い中、お知らせ件数）と `PlansDashboard`（お誘い中、返事したお誘い、あなたの暇）はその状態から同期的に投影する。自動提案の提案と確定予定は両投影に入れず、`HomeDashboard` はお知らせ件数に自分が未回答の提案だけを数える。決まった予定の区分は plan-confirmation の実装時に両方へ加える。ホーム・予定タブ・Inbox・FriendProfile の変更操作は Store の Action を所有機能へ route し、横断投影専用 Repository や変更 API を設けない。旧Hostingの確定予定と `friendPlans` fixtureはDEBUG専用とする。新しいAutomaticSchedulingのsnapshotは実Backendの提案・確定予定を持ち、Inbox・設定シート・友達プロフィール・提案してよい友達の選択画面は `AutomaticSchedulingFeature` の State と Action を参照する。
 
 `HimatchPrototypeScenario` は actor 内で全 fixture を保持し、feature adapter factory と reset(seed) を提供する。block/delete は actor メソッド一回で関連状態と revision を更新する。各 Adapter は自機能 Port だけを実装する facade である。
 
@@ -113,7 +113,7 @@ DEBUG の明示デモでは Root が `@Dependency(\.demoScenarioClient)` の `bu
 |---|---|---|
 | 1.1-1.5 | HomeDashboard, PlansDashboard, AppFeature, Root route | projection / navigation tests |
 | 2.1-2.5 | HimatchPrototypeScenario, facets | actor / reset / cross-effect tests |
-| 3.1-3.5 | AppCompositionRoot, MainTabView, SettingsView（シート）, integration tests | build / Swift Testing / Simulator smoke |
+| 3.1-3.5 | AppCompositionRoot, MainTabView, SettingsView（シート）, ProposalPermissionPickerFeature, integration tests | build / Swift Testing / Simulator smoke |
 | 3.6-3.12 | ProductionAccountAdapters, BackendFriendshipAdapter, BackendAvailabilityAdapter, BackendHostingAdapter, AppFeature | composition / staging config / restore / invite response tests |
 
 ## Testing Strategy
@@ -125,10 +125,11 @@ DEBUG の明示デモでは Root が `@Dependency(\.demoScenarioClient)` の `bu
 - Simulator: デモの主要経路。Backend安全性は MANUAL/BACKEND_REQUIRED として別判定する。
 
 ## Root Navigation と投影
-- タブは `home`・`plans`・`friends` の3つ。設定はホーム上部の自分のアイコンから `settingsPresented` のシートで開き、ログアウトと削除受付で閉じる。提案してよい友達を選ぶシート（`permissionSheetPresented`）もホームの「やること」から開く。
-- 作成・返事・暇の登録・お知らせ・送信結果・友達追加・設定・許可のシートは `MainTabView` に付け、どのタブからも開く。`startInvitation` はタブを変えない。
-- お誘いの詳細（`hostingDetailID`）と提案の詳細（`proposalDetailID`）は、ホームと予定タブの NavigationStack の遷移先とし、選択中のタブだけが表示する。タブの切替と取消の成功で閉じる。カレンダー画面は予定タブの遷移先とする。
-- 未回答の提案はホームの「やること」の先頭に、AutomaticScheduling の確定予定はホームの決まった予定（直近3件）と予定タブの決まった予定（全件）に出す。提案の回答・取消は `ProposalDetailView` に載せた既存の `SchedulingProposalCard` が所有機能の Action を送る。
-- DEBUG デモは `DemoScenarioClient` 経由で Prototype シナリオを使い、`HimatchPrototypeScenario` と共に `#if DEBUG` で Release から除外した（この設計の 3.6 の意図どおりに修正）。デモの自動提案は所有者 `demo` だけを `AutomaticSchedulingEffects.routingDemo` で Prototype へ振り分け、実アカウントの Adapter は変えない。アカウント境界ではお誘いの画面状態、誘うカードの選択、詳細、設定・許可のシートも破棄し、作成・返事・取消の結果を開始時の所有者で照合する。
+- タブは `home`・`plans`・`friends` の3つ。設定はホーム上部の自分のアイコンから `settingsPresented` のシートで開き、ログアウトと削除受付で閉じる。
+- 作成・返事・暇の登録・お知らせ・送信結果・友達追加・設定のシートは `MainTabView` に付け、どのタブからも開く。`startInvitation` はタブを変えない。
+- お誘いの詳細（`hostingDetailID`）は、ホームと予定タブの NavigationStack の遷移先とし、選択中のタブだけが表示する。タブの切替と取消の成功で閉じる。カレンダー画面は予定タブの遷移先とする。
+- 自動提案の提案・回答済みの提案・確定予定はお知らせに既存の `SchedulingProposalCard` で出し、回答・取消・通報・ブロックは所有機能の Action を送る。ホームと予定タブには行を作らない。
+- 提案してよい友達の選択画面（`permissionPicker`、`showPermissionPicker`）は、設定シートの自動提案の区分（`ProposalSettingsSection`）と友達プロフィールから、開いた側の NavigationStack に push する（`permissionPickerOrigin`）。保存は `AutomaticSchedulingEffects.execute(.permission)` を友達ごとに順に送り、成功後に `automaticScheduling(.refresh)` を送る。友達ごとの許可のスイッチは置かない。
+- DEBUG デモは `DemoScenarioClient` 経由で Prototype シナリオを使い、`HimatchPrototypeScenario` と共に `#if DEBUG` で Release から除外した（この設計の 3.6 の意図どおりに修正）。デモの自動提案は所有者 `demo` だけを `AutomaticSchedulingEffects.routingDemo` で Prototype へ振り分け、実アカウントの Adapter は変えない。アカウント境界ではお誘いの画面状態、誘うカードの選択、お誘いの詳細、設定シート、選択画面と未保存の選択も破棄し、作成・返事・取消の結果を開始時の所有者で照合する。
 
-区分、遷移、表示の詳細は [ios-first-match-flow の設計](../ios-first-match-flow/design.md)「HomeDashboard」「PlansDashboard」「タブ・設定・詳細の遷移」に従う。
+区分、遷移、表示の詳細は [ios-first-match-flow の設計](../ios-first-match-flow/design.md)「HomeDashboard」「PlansDashboard」「タブと設定（AppFeature・MainTabView）」「ProposalPermissionPickerFeature」「アカウント境界（AppFeature）」に従う。
