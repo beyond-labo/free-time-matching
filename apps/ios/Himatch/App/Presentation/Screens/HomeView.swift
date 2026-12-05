@@ -1,8 +1,8 @@
 import ComposableArchitecture
 import SwiftUI
 
-/// Home tab: what to do next, built from the `HomeDashboard` projection (requirements 2, 3, 6–8).
-/// The 14-day timeline moved to `AvailabilityCalendarView`, one tap away.
+/// Home tab: what to do now, decided plans and the invite card, built from the `HomeDashboard` projection
+/// (requirements 2–4, 8). Availability and the 14-day timeline live in the 予定 tab.
 struct HomeView: View {
     @Bindable var store: StoreOf<AppFeature>
     @Environment(\.calendar) private var calendar
@@ -18,8 +18,8 @@ struct HomeView: View {
                             record: store.firstMatchRecord, now: now, calendar: calendar
                         )
                         content(dashboard, snapshot: snapshot, now: now)
-                            .safeAreaInset(edge: .bottom) { primaryAction(dashboard.primaryAction) }
                             .toolbar {
+                                ToolbarItem(placement: .topBarLeading) { profileButton(snapshot) }
                                 ToolbarItem(placement: .topBarTrailing) { bell(count: dashboard.noticeCount) }
                             }
                     } else {
@@ -38,26 +38,15 @@ struct HomeView: View {
                     }
                 }
                 .animation(.default, value: store.participationBanner)
-                .sheet(item: Binding(get: { store.sentInvitation }, set: { if $0 == nil { store.send(.sentInvitationDismissed) } })) { invitation in
-                    InvitationSentView(invitation: invitation, now: now) { store.send(.sentInvitationDismissed) }
-                }
             }
             .background(HimatchColor.background)
             .navigationTitle("ホーム")
-            .navigationDestination(isPresented: Binding(get: { store.calendarPresented }, set: { store.send(.showCalendar($0)) })) {
-                AvailabilityCalendarView(store: store)
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(item: Binding(get: { store.selectedTab == .home ? store.hostingDetailID : nil }, set: { store.send(.showHostingDetail($0)) })) { id in
+                HostingDetailView(hostingID: id, store: store)
             }
-            .sheet(item: $store.scope(state: \.availabilityEditor, action: \.availabilityEditor)) { editorStore in
-                AvailabilityEditorView(store: editorStore)
-            }
-            .sheet(item: $store.scope(state: \.composer, action: \.composer)) { composerStore in
-                InvitationComposerView(store: composerStore)
-            }
-            .sheet(item: $store.scope(state: \.reply, action: \.reply)) { replyStore in
-                InvitationReplyView(store: replyStore, profileName: store.profileName)
-            }
-            .sheet(isPresented: Binding(get: { store.inboxPresented }, set: { store.send(.showInbox($0)) })) {
-                InboxView(store: store)
+            .navigationDestination(item: Binding(get: { store.selectedTab == .home ? store.proposalDetailID : nil }, set: { store.send(.showProposalDetail($0)) })) { id in
+                ProposalDetailView(proposalID: id, store: store)
             }
             .task { store.send(.homeAppeared) }
         }
@@ -76,7 +65,7 @@ struct HomeView: View {
                     }
                     .himatchCard(tint: HimatchColor.attention)
                 }
-                ForEach(Array(dashboard.sections.enumerated()), id: \.element.kind) { _, section in
+                ForEach(dashboard.sections, id: \.kind) { section in
                     sectionView(section, snapshot: snapshot, now: now)
                 }
 #if DEBUG
@@ -92,86 +81,46 @@ struct HomeView: View {
     @ViewBuilder
     private func sectionView(_ section: HomeDashboard.Section, snapshot: AppSnapshot, now: Date) -> some View {
         switch section {
-        case let .friendRequests(requests):
+        case let .todo(items):
             VStack(alignment: .leading, spacing: HimatchSpacing.xs) {
-                SectionHeader("友達申請")
-                FriendRequestsSection(requests: requests, store: store)
-            }
-        case let .invitationsToAnswer(invitations):
-            VStack(alignment: .leading, spacing: HimatchSpacing.xs) {
-                SectionHeader("届いたお誘い")
-                ForEach(invitations) { invitation in
-                    ReceivedInvitationCard(invitation: invitation, now: now) { store.send(.openReply(invitation.id)) }
+                SectionHeader("やること")
+                TodoSection(items: items, now: now, store: store)
+                let scheduling = store.automaticScheduling
+                if scheduling.showsStatus {
+                    SchedulingStatusView(store: store.scope(state: \.automaticScheduling, action: \.automaticScheduling))
                 }
             }
-        case let .proposals(proposals, proposalsOff):
-            VStack(alignment: .leading, spacing: HimatchSpacing.xs) {
-                SectionHeader("遊ぶ時間の提案")
-                if proposalsOff {
-                    HStack(spacing: HimatchSpacing.s) {
-                        Label("自動提案はオフです", systemImage: "sparkles").font(HimatchFont.supporting)
-                        Spacer()
-                        Button("オンにする") { store.send(.automaticScheduling(.send(.settings(true)))) }
-                            .disabled(!store.automaticScheduling.canMutate)
-                            .buttonStyle(.himatchSecondary(tint: HimatchColor.accent, fullWidth: false))
-                    }
-                    .himatchCard()
-                }
-                ForEach(proposals) { proposal in
-                    SchedulingProposalCard(store: schedulingStore, proposal: proposal).himatchCard()
-                }
-                SchedulingStatusView(store: schedulingStore)
-            }
-        case let .guide(step, _):
-            FirstMatchGuideCard(step: step, friends: snapshot.friends, store: store)
         case let .confirmedPlans(proposals):
             VStack(alignment: .leading, spacing: HimatchSpacing.xs) {
                 SectionHeader("決まった予定")
                 ForEach(proposals) { proposal in
-                    SchedulingProposalCard(store: schedulingStore, proposal: proposal).himatchCard()
+                    ConfirmedPlanRow(proposal: proposal, now: now) { store.send(.showProposalDetail(proposal.id)) }
                 }
             }
-        case let .myInvitations(hostings):
+        case let .invite(candidates):
+            InviteCard(friends: snapshot.friends, candidates: candidates, now: now, store: store)
+        case let .connectFriends(codeShared):
+            ConnectFriendsCard(codeShared: codeShared, store: store)
+        case let .openInvitations(hostings):
             VStack(alignment: .leading, spacing: HimatchSpacing.xs) {
-                SectionHeader("あなたのお誘い")
+                SectionHeader("お誘い中")
                 ForEach(hostings) { hosting in
-                    MyInvitationCard(hosting: hosting, now: now) { store.send(.cancelHosting(hosting.id)) }
+                    OpenInvitationRow(hosting: hosting, now: now) { store.send(.showHostingDetail(hosting.id)) }
                 }
-            }
-        case let .timeCandidates(candidates):
-            VStack(alignment: .leading, spacing: HimatchSpacing.xs) {
-                SectionHeader("自分で誘う")
-                TimeCandidateChips(candidates: candidates, now: now, store: store).himatchCard()
-            }
-        case let .availability(slots, busyIDs):
-            VStack(alignment: .leading, spacing: HimatchSpacing.xs) {
-                HStack {
-                    SectionHeader("あなたの暇（非公開）")
-                    Button { store.send(.showCalendar(true)) } label: { Label("カレンダー", systemImage: "calendar") }
-                        .font(.subheadline.weight(.semibold))
-                        .frame(minHeight: HimatchMetrics.minTapTarget)
-                }
-                MyAvailabilitySection(slots: slots, busyIDs: busyIDs, canInvite: !snapshot.friends.isEmpty, now: now, store: store)
             }
         }
     }
 
-    private var schedulingStore: StoreOf<AutomaticSchedulingFeature> {
-        store.scope(state: \.automaticScheduling, action: \.automaticScheduling)
-    }
-
-    private func primaryAction(_ action: HomeDashboard.PrimaryAction) -> some View {
-        Button { store.send(.primaryActionTapped) } label: {
-            switch action {
-            case .inviteFriendCode: Label("友達を招待する", systemImage: "person.badge.plus")
-            case .registerAvailability: Label("暇を登録", systemImage: "calendar.badge.plus")
+    /// The user's own icon and name open 設定 (13.1).
+    private func profileButton(_ snapshot: AppSnapshot) -> some View {
+        Button { store.send(.showSettings(true)) } label: {
+            HStack(spacing: HimatchSpacing.xs) {
+                IconAvatar(systemImage: snapshot.profileIcon, size: 30)
+                Text(snapshot.profileName).font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary).lineLimit(1)
             }
+            .frame(minHeight: HimatchMetrics.minTapTarget)
         }
-        .buttonStyle(.himatchPrimary)
-        .padding(.horizontal, HimatchSpacing.m)
-        .padding(.vertical, HimatchSpacing.s)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .background(.bar)
+        .accessibilityLabel("\(snapshot.profileName)、設定")
     }
 
     private func bell(count: Int) -> some View {

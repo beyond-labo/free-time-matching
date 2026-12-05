@@ -1,7 +1,7 @@
 ---
 type: Design
 title: "iOS アプリ基盤設計"
-description: "TCA と Clean Architecture による起動・認証・プロフィール・3タブの設計"
+description: "TCA と Clean Architecture による起動・認証・プロフィール・3タブと設定シートの設計"
 status: stable
 sources:
   - id: ios-app-foundation-research
@@ -30,7 +30,7 @@ TCA の `AppFeature` と `AppView` に、起動時セッション復元、native
 
 ### Goals
 
-- 登録前説明から3タブまでを状態として一貫して表す。
+- 登録前説明から3タブ（ホーム・予定・友達）と設定シートまでを状態として一貫して表す。
 - Apple 認証 UI、Application Port、プロトタイプ Adapter を分離する。
 - 後続機能が Root Store に業務データを重複させず合成できる入口を作る。
 
@@ -43,7 +43,7 @@ TCA の `AppFeature` と `AppView` に、起動時セッション復元、native
 
 ### This Spec Owns
 
-- アプリ起動状態、Onboarding、ProfileSetup、3タブとルート Composition。
+- アプリ起動状態、Onboarding、ProfileSetup、3タブと設定シートの入口、ルート Composition。
 - `AuthenticationPort`、`ProfileRepository`、セッション状態、入力・失敗型。
 - TCA 1.26.1 と filesystem-synchronized Xcode group の導入。
 
@@ -114,6 +114,8 @@ apps/ios/HimatchTests/AppFoundation/
 
 `AppFeature.State` は `onboarding`、`profileSetup`、`mainTab` の排他的 route と共通 suspension 状態だけを持つ。各子機能は delegate action で完了を親へ通知する。
 
+`mainTab` のタブは `home`・`plans`・`friends` の3つで、既定は `home`。設定はタブに置かず、`settingsPresented` と `showSettings(Bool)` により、ホーム上部の自分のアイコンと表示名から NavigationStack 付きのシートで開く。ログアウトとアカウント削除の受付時はシートを閉じてから route を登録前画面へ戻す。各タブの区分と内容は後続仕様が持ち、配置の詳細は [ios-first-match-flow の設計](../ios-first-match-flow/design.md)「タブ・設定・詳細の遷移」に従う。
+
 ```swift
 struct AppleAuthorizationInput: Equatable, Sendable {
     let identityToken: String
@@ -136,7 +138,7 @@ Apple requestにはraw nonceのSHA-256を設定し、Supabaseにはidentity toke
 |---|---|---|
 | 1.1-1.5 | OnboardingFeature, AuthenticationPort | Reducer / View tests |
 | 2.1-2.4 | ProfileSetupFeature, ProfileRepository | validation / UseCase tests |
-| 3.1-3.3 | AppFeature, MainTabFeature | route transition tests |
+| 3.1-3.3 | AppFeature, MainTabView, SettingsView（シート） | route transition / settings sheet tests |
 | 4.1-4.5 | CommonUiState, reusable views | state and accessibility inspection |
 | 5.1-5.5 | AuthenticationPort, AppFeature, Composition | restore / refresh / invalidation tests |
 
@@ -145,7 +147,7 @@ Apple requestにはraw nonceのSHA-256を設定し、Supabaseにはidentity toke
 - すべての iOS テストは Swift Testing で記述し、XCTest を import しない。
 - Domain/Application: 表示名、Port 成功・失敗、キャンセルの翻訳。
 - Presentation: TestStore で onboarding → profile → tabs、失敗・再試行、logout。
-- Integration: Simulator で起動し DEBUG デモ導線から3タブへ到達。
+- Integration: Simulator で起動し DEBUG デモ導線から3タブへ到達し、ホーム上部から設定シートを開ける。
 - Project: TCA resolve、全 Swift ファイルの target membership、既存 CI/CD test。
 
 ## Security Considerations

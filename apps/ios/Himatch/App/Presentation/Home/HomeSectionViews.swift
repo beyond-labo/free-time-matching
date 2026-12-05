@@ -1,363 +1,324 @@
 import ComposableArchitecture
 import SwiftUI
 
-// MARK: - 友達申請
+// MARK: - やること
 
-struct FriendRequestsSection: View {
-    let requests: [FriendRequest]
-    let store: StoreOf<AppFeature>
-
-    var body: some View {
-        VStack(spacing: HimatchSpacing.xs) {
-            ForEach(requests) { request in
-                HStack(spacing: HimatchSpacing.s) {
-                    IconAvatar(systemImage: request.person.icon, size: 36)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("\(request.person.displayName)さん").font(HimatchFont.cardTitle)
-                        Text("から友達申請が届きました").font(HimatchFont.supporting).foregroundStyle(.secondary)
-                    }
-                    .accessibilityElement(children: .combine)
-                    Spacer()
-                    Button("承認") { store.send(.acceptRequest(request.id)) }
-                        .buttonStyle(.himatchSecondary(tint: HimatchColor.accent, fullWidth: false))
-                        .disabled(store.isLoading)
-                }
-                .himatchCard(tint: HimatchColor.attention)
-            }
-        }
-    }
-}
-
-// MARK: - 届いたお誘い
-
-struct ReceivedInvitationCard: View {
-    let invitation: Hosting
+/// One line per thing only the user can move forward; the explanation lives on the screen the row opens (2.2, 2.7).
+struct TodoSection: View {
+    let items: [HomeDashboard.TodoItem]
     let now: Date
-    let onOpen: () -> Void
+    let store: StoreOf<AppFeature>
 
     @Environment(\.calendar) private var calendar
 
-    private var needsAnswer: Bool { HomeDashboard.needsAnswer(invitation, now: now) }
-    private var acceptedRange: TimeIntervalRange? {
-        invitation.myInvitation?.status == .accepted ? invitation.myInvitation?.intervals?.first : nil
-    }
-    private var isClosed: Bool { invitation.status != .recruiting || now >= invitation.answerDeadline }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: HimatchSpacing.s) {
-            HStack(spacing: HimatchSpacing.s) {
-                IconAvatar(systemImage: invitation.host?.icon ?? "person.fill", size: 40, tint: HimatchColor.hosting)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(invitation.host?.displayName ?? "友達")さんから").font(HimatchFont.cardTitle)
-                    Text(invitation.summary).font(HimatchFont.supporting).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 0)
-                statusBadge
-            }
-            Text(AvailabilityFormatting.friendlyRange(invitation.candidateRange, calendar: calendar, now: now))
-                .font(HimatchFont.emphasizedValue)
-            CandidateTimeBar(candidate: invitation.candidateRange, highlights: acceptedRange.map { [$0] } ?? [])
-            if let acceptedRange {
-                Text("あなたの参加OK：\(AvailabilityFormatting.timeSpan(acceptedRange, calendar: calendar))")
-                    .font(HimatchFont.supporting)
-            }
-            if !isClosed {
-                Text("返事の期限 \(AvailabilityFormatting.friendlyMoment(invitation.answerDeadline, calendar: calendar, now: now))まで")
-                    .font(HimatchFont.caption).foregroundStyle(.secondary)
-                if needsAnswer {
-                    Button("返事をする", action: onOpen).buttonStyle(.himatchPrimary)
-                } else {
-                    Button("返事を変える", action: onOpen).buttonStyle(.himatchSecondary(tint: HimatchColor.accent))
-                }
-            }
-        }
-        .himatchCard(tint: needsAnswer ? HimatchColor.hosting : (acceptedRange != nil ? HimatchColor.plan : nil))
-    }
-
-    @ViewBuilder private var statusBadge: some View {
-        if invitation.status == .cancelled {
-            StatusBadge(title: "取り消されました", systemImage: "xmark.circle")
-        } else if isClosed {
-            StatusBadge(title: "期限切れ", systemImage: "clock")
-        } else if acceptedRange != nil {
-            StatusBadge(title: "参加OK済み", systemImage: "checkmark.circle.fill", tint: HimatchColor.plan)
-        } else if invitation.myInvitation?.status == .declined {
-            StatusBadge(title: "見送り", systemImage: "moon.zzz")
-        } else {
-            StatusBadge(title: "返事する", systemImage: "envelope.badge", tint: HimatchColor.hosting)
-        }
-    }
-}
-
-// MARK: - はじめての予定
-
-struct FirstMatchGuideCard: View {
-    let step: FirstMatchStep
-    let friends: [FriendProfile]
-    let store: StoreOf<AppFeature>
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: HimatchSpacing.s) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("はじめての予定").font(HimatchFont.sectionTitle).accessibilityAddTraits(.isHeader)
-                    Text("友達と共通の暇が見つかると、遊ぶ時間を提案します").font(HimatchFont.supporting).foregroundStyle(.secondary)
-                }
-                Spacer()
-                StatusBadge(title: "\(step.completedCount)/3", systemImage: "flag.checkered", tint: HimatchColor.accent)
-                Button { store.send(.dismissGuide) } label: {
-                    Image(systemName: "xmark").frame(width: HimatchMetrics.minTapTarget, height: HimatchMetrics.minTapTarget)
-                }
-                .foregroundStyle(.secondary)
-                .accessibilityLabel("案内を閉じる")
-            }
-            ProgressView(value: Double(step.completedCount), total: 3).tint(HimatchColor.accent)
-                .accessibilityHidden(true)
-            row(1, "友達とつながる", state: state(for: 1)) {
-                if case let .connectFriends(codeShared) = step {
-                    Text("招待コードを送り、相手の申請を承認すると友達になります。")
-                        .font(HimatchFont.supporting).foregroundStyle(.secondary)
-                    if codeShared {
-                        Label("コードを送りました。相手の申請を待っています。", systemImage: "hourglass")
-                            .font(HimatchFont.supporting.weight(.semibold)).foregroundStyle(HimatchColor.hosting)
-                    }
-                } else {
-                    Text("\(friends.count)人とつながっています").font(HimatchFont.supporting).foregroundStyle(.secondary)
-                }
-            }
-            row(2, "暇を登録して自動提案を許可", state: state(for: 2)) {
-                if case let .prepareProposals(readiness) = step { preparation(readiness) }
-            }
-            row(3, "提案に参加OK", state: state(for: 3)) {
-                if case let .answerProposal(hasPending) = step {
-                    Text(hasPending
-                         ? "届いた提案に参加OKすると、相手もOKした時点で予定が決まります。"
-                         : "共通の暇が見つかると、ここに提案が届きます。待たずに自分で誘うこともできます。")
-                        .font(HimatchFont.supporting).foregroundStyle(.secondary)
+        VStack(spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                if index > 0 { Divider().padding(.leading, HimatchSpacing.m + 10 + HimatchSpacing.s) }
+                switch item {
+                case let .proposal(proposal):
+                    TodoRow(
+                        tint: HimatchColor.accent,
+                        title: "遊ぶ時間の提案",
+                        detail: [
+                            AvailabilityFormatting.friendlyRange(proposal.interval, calendar: calendar, now: now),
+                            "返事は\(AvailabilityFormatting.friendlyMoment(proposal.start, calendar: calendar, now: now))まで",
+                        ].joined(separator: "・"),
+                        action: "返事する"
+                    ) { store.send(.showProposalDetail(proposal.id)) }
+                case let .friendRequest(request):
+                    TodoRow(
+                        tint: HimatchColor.accent,
+                        title: "\(request.person.displayName)さんから友達申請",
+                        detail: "承認すると友達になります",
+                        action: "確認する"
+                    ) { store.send(.selectTab(.friends)) }
+                case let .answer(invitation):
+                    TodoRow(
+                        tint: HimatchColor.hosting,
+                        title: "\(invitation.host?.displayName ?? "友達")さんからお誘い",
+                        detail: [
+                            AvailabilityFormatting.friendlyRange(invitation.candidateRange, calendar: calendar, now: now),
+                            invitation.summary,
+                            "返事は\(AvailabilityFormatting.friendlyMoment(invitation.answerDeadline, calendar: calendar, now: now))まで",
+                        ].joined(separator: "・"),
+                        action: "返事する"
+                    ) { store.send(.openReply(invitation.id)) }
+                case let .prepare(step):
+                    prepareRow(step)
                 }
             }
         }
-        .himatchCard()
+        .background(RoundedRectangle(cornerRadius: HimatchRadius.card, style: .continuous).fill(HimatchColor.surface))
     }
 
+    /// The unfinished steps before automatic proposals can arrive (3.4).
     @ViewBuilder
-    private func preparation(_ readiness: FirstMatchReadiness) -> some View {
-        let scheduling = store.automaticScheduling
-        VStack(alignment: .leading, spacing: HimatchSpacing.xs) {
-            Text("暇の時間や友達の名前は相手に見えません。双方が許可した友達とだけ提案します。")
-                .font(HimatchFont.supporting).foregroundStyle(.secondary)
-            checklist("空いている時間を登録", done: readiness.hasAvailability) {
-                Button("暇を登録") { store.send(.registerAvailabilityTapped) }
-            }
-            checklist("自動提案をオンにする", done: readiness.proposalsEnabled) {
-                Button("オンにする") { store.send(.automaticScheduling(.send(.settings(true)))) }
-                    .disabled(!scheduling.canMutate)
-            }
-            checklist("提案してよい友達を許可", done: readiness.hasPermittedFriend) {
-                if friends.count <= 2 {
-                    ForEach(friends) { friend in
-                        Button("\(friend.displayName)さんを許可") {
-                            store.send(.automaticScheduling(.send(.permission(friend.id, true))))
-                        }
-                        .disabled(!scheduling.canMutate)
-                    }
-                } else {
-                    Button("友達を選ぶ") { store.send(.selectTab(.friends)) }
-                }
-            }
-            if scheduling.isLoading || scheduling.isSending || scheduling.error != nil {
-                SchedulingStatusView(store: store.scope(state: \.automaticScheduling, action: \.automaticScheduling))
-            }
+    private func prepareRow(_ step: HomeDashboard.PrepareItem) -> some View {
+        switch step {
+        case .registerAvailability:
+            TodoRow(
+                tint: HimatchColor.availability,
+                title: "暇を登録する",
+                detail: "共通の暇から提案が届きます。暇は相手に見えません",
+                action: "登録する"
+            ) { store.send(.registerAvailabilityTapped) }
+        case .enableProposals:
+            TodoRow(
+                tint: HimatchColor.availability,
+                title: "自動提案をオンにする",
+                detail: "許可した友達とだけ、遊ぶ時間を提案します",
+                action: "オンにする"
+            ) { store.send(.automaticScheduling(.send(.settings(true)))) }
+            .disabled(!store.automaticScheduling.canMutate)
+        case .permitFriends:
+            TodoRow(
+                tint: HimatchColor.availability,
+                title: "提案してよい友達を選ぶ",
+                detail: "相手も許可すると提案の対象になります",
+                action: "選ぶ"
+            ) { store.send(.showPermissionSheet(true)) }
         }
-    }
-
-    private func checklist<Action: View>(_ title: String, done: Bool, @ViewBuilder action: () -> Action) -> some View {
-        HStack(spacing: HimatchSpacing.xs) {
-            Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle(done ? HimatchColor.plan : .secondary)
-                .accessibilityHidden(true)
-            Text(title).font(HimatchFont.supporting.weight(.semibold))
-            Spacer(minLength: HimatchSpacing.xs)
-            if !done {
-                VStack(alignment: .trailing, spacing: HimatchSpacing.xxs) { action() }
-                    .buttonStyle(.himatchSecondary(tint: HimatchColor.accent, fullWidth: false))
-            }
-        }
-        .frame(minHeight: HimatchMetrics.minTapTarget)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(title)、\(done ? "済み" : "まだ")")
-    }
-
-    private enum StepState { case done, current, later }
-
-    private func state(for number: Int) -> StepState {
-        let current = step.completedCount + 1
-        return number < current ? .done : (number == current ? .current : .later)
-    }
-
-    private func row<Content: View>(_ number: Int, _ title: String, state: StepState, @ViewBuilder content: () -> Content) -> some View {
-        HStack(alignment: .top, spacing: HimatchSpacing.s) {
-            ZStack {
-                Circle().fill(state == .done ? HimatchColor.plan : (state == .current ? HimatchColor.accent : HimatchColor.unavailable))
-                if state == .done {
-                    Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(.white)
-                } else {
-                    Text("\(number)").font(.caption.weight(.bold)).foregroundStyle(state == .current ? .white : .secondary)
-                }
-            }
-            .frame(width: 26, height: 26)
-            .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: HimatchSpacing.xxs) {
-                Text(title).font(HimatchFont.cardTitle).foregroundStyle(state == .later ? .secondary : .primary)
-                if state != .later { content() }
-            }
-            Spacer(minLength: 0)
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("ステップ\(number) \(title)、\(state == .done ? "完了" : (state == .current ? "いまここ" : "これから"))")
     }
 }
 
-struct TimeCandidateChips: View {
+struct TodoRow: View {
+    let tint: Color
+    let title: String
+    let detail: String
+    let action: String
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: onTap) {
+            HStack(spacing: HimatchSpacing.s) {
+                Circle().fill(tint).frame(width: 10, height: 10).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.body.weight(.semibold)).foregroundStyle(Color.primary)
+                    Text(detail).font(HimatchFont.caption.monospacedDigit()).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: HimatchSpacing.xs)
+                Text(action).font(.subheadline.weight(.bold)).foregroundStyle(HimatchColor.accent)
+            }
+            .padding(.horizontal, HimatchSpacing.m)
+            .padding(.vertical, HimatchSpacing.s)
+            .frame(minHeight: 56)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title)。\(detail)")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint(action)
+    }
+}
+
+// MARK: - 誘うカード
+
+/// だれと → いつ → 誘う, the only invitation entry on Home (4.1–4.7).
+struct InviteCard: View {
+    let friends: [FriendProfile]
     let candidates: [TimeCandidate]
     let now: Date
     let store: StoreOf<AppFeature>
 
     @Environment(\.calendar) private var calendar
 
-    var body: some View {
-        FlowLayout(spacing: HimatchSpacing.xs) {
-            ForEach(candidates) { candidate in
-                CandidateChip(
-                    title: candidate.title,
-                    detail: AvailabilityFormatting.friendlyRange(candidate.range, calendar: calendar, now: now),
-                    isSelected: false
-                ) { store.send(.startInvitation(.candidate(candidate))) }
-            }
-            CandidateChip(title: "日時を選ぶ", detail: "14日先まで", isSelected: false) {
-                store.send(.startInvitation(.blank))
-            }
-        }
-    }
-}
-
-// MARK: - あなたのお誘い
-
-struct MyInvitationCard: View {
-    let hosting: Hosting
-    let now: Date
-    let onCancel: () -> Void
-
-    @Environment(\.calendar) private var calendar
-    @State private var confirmCancel = false
+    private var selection: HomeInviteSelection { store.homeInvite }
 
     var body: some View {
-        let participants = hosting.participants
         VStack(alignment: .leading, spacing: HimatchSpacing.s) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(AvailabilityFormatting.friendlyRange(hosting.candidateRange, calendar: calendar, now: now))
-                        .font(HimatchFont.emphasizedValue)
-                    Text(hosting.summary).font(HimatchFont.supporting).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 0)
-                if participants.isEmpty {
-                    StatusBadge(title: "返事待ち", systemImage: "hourglass", tint: HimatchColor.hosting)
-                } else {
-                    StatusBadge(title: "参加OK \(participants.count)人", systemImage: "checkmark.circle.fill", tint: HimatchColor.plan)
-                }
-            }
-            CandidateTimeBar(candidate: hosting.candidateRange, highlights: participants.flatMap(\.approvedIntervals))
-            if participants.isEmpty {
-                Text("参加OKの返事が届くと、ここに名前と時間が出ます。返事がない人や見送った人は表示されません。")
-                    .font(HimatchFont.supporting).foregroundStyle(.secondary)
-            }
-            ForEach(participants) { participant in
-                HStack(spacing: HimatchSpacing.s) {
-                    FriendLabel(friend: participant.friend)
-                    Spacer()
-                    Text(participant.approvedIntervals.map { AvailabilityFormatting.timeSpan($0, calendar: calendar) }.joined(separator: "、"))
-                        .font(.subheadline.monospacedDigit())
-                    Text("参加OK").font(.caption.weight(.semibold)).foregroundStyle(HimatchColor.plan)
-                }
-                .accessibilityElement(children: .combine)
-            }
-            if let everyone = HostingPolicy.everyoneAvailable(candidate: hosting.candidateRange, participants: participants) {
-                StatusBadge(title: "全員そろう時間 \(AvailabilityFormatting.timeSpan(everyone, calendar: calendar))", systemImage: "person.3.fill", tint: HimatchColor.plan)
-            }
-            if !participants.isEmpty {
-                InfoRow(icon: "bubble.left.and.bubble.right", title: "あとはいつもの連絡手段で", detail: "場所や集合のことは、LINE など普段の連絡手段で相談してください。", tint: HimatchColor.plan)
-            }
-            Button("お誘いを取り消す", role: .destructive) { confirmCancel = true }
-                .font(.subheadline.weight(.semibold))
-                .frame(minHeight: HimatchMetrics.minTapTarget)
-                .confirmationDialog("このお誘いを取り消しますか？", isPresented: $confirmCancel, titleVisibility: .visible) {
-                    Button("取り消す", role: .destructive, action: onCancel)
-                } message: {
-                    Text("友達の返事も無効になります。あなたの暇は残ります。")
-                }
-        }
-        .himatchCard(tint: participants.isEmpty ? HimatchColor.hosting : HimatchColor.plan)
-    }
-}
-
-// MARK: - あなたの暇
-
-struct MyAvailabilitySection: View {
-    let slots: [AvailabilitySlot]
-    let busyIDs: Set<UUID>
-    let canInvite: Bool
-    let now: Date
-    let store: StoreOf<AppFeature>
-
-    @Environment(\.calendar) private var calendar
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if store.isAvailabilityLoading {
-                ProgressView("あなたの暇を読み込み中…").frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(minHeight: 52)
-            } else if store.availabilityLoadError {
-                HStack {
-                    Text("あなたの暇を読み込めませんでした").font(HimatchFont.supporting)
-                    Spacer()
-                    Button("再読み込み") { store.send(.reloadAvailability) }
-                }
-                .frame(minHeight: 52)
-            } else if slots.isEmpty {
-                Text("空いている時間を登録すると、自動提案と誘う候補に使われます。暇の時間は相手に見えません。")
-                    .font(HimatchFont.supporting).foregroundStyle(.secondary)
-                    .padding(.vertical, HimatchSpacing.xs)
-            }
-            ForEach(Array(slots.enumerated()), id: \.element.id) { index, slot in
-                if index > 0 { Divider() }
-                HStack(spacing: HimatchSpacing.s) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(AvailabilityFormatting.friendlyRange(slot.interval, calendar: calendar, now: now))
-                            .font(.body.weight(.semibold).monospacedDigit())
-                        if busyIDs.contains(slot.id) {
-                            Text("お誘い中の時間を含みます").font(HimatchFont.caption).foregroundStyle(HimatchColor.hosting)
+            Text("だれと遊ぶ？").font(HimatchFont.sectionTitle).accessibilityAddTraits(.isHeader)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: HimatchSpacing.s) {
+                    ForEach(friends) { friend in
+                        FriendPickButton(friend: friend, isSelected: selection.friendIDs.contains(friend.id)) {
+                            store.send(.inviteFriendToggled(friend.id))
                         }
                     }
-                    Spacer()
-                    if canInvite, !busyIDs.contains(slot.id) {
-                        Button("この時間で誘う") {
-                            store.send(.startInvitation(.range(QuarterRange(start: max(slot.interval.start, AvailabilityPolicy.nextQuarterHour(after: now, calendar: calendar)), end: slot.interval.end))))
+                    Button { store.send(.showAddFriend(true)) } label: {
+                        VStack(spacing: HimatchSpacing.xxs) {
+                            Image(systemName: "plus")
+                                .font(.title3.weight(.semibold))
+                                .frame(width: 48, height: 48)
+                                .background(Circle().strokeBorder(HimatchColor.separator, style: StrokeStyle(lineWidth: 1.5, dash: [4])))
+                            Text("追加").font(HimatchFont.caption)
                         }
-                        .buttonStyle(.himatchSecondary(tint: HimatchColor.accent, fullWidth: false))
+                        .frame(minWidth: 60)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("友達を追加")
+                }
+                .padding(.vertical, 2)
+            }
+            if selection.friendIDs.isEmpty {
+                Text("一緒に遊びたい人を選んでください。何人でも選べます。")
+                    .font(HimatchFont.supporting).foregroundStyle(.secondary)
+            } else {
+                Text("いつ？").font(HimatchFont.cardTitle).accessibilityAddTraits(.isHeader)
+                FlowLayout(spacing: HimatchSpacing.xs) {
+                    ForEach(candidates) { candidate in
+                        CandidateChip(
+                            title: candidate.title,
+                            detail: AvailabilityFormatting.friendlyRange(candidate.range, calendar: calendar, now: now),
+                            isSelected: selection.isSelected(candidate)
+                        ) { store.send(.inviteTimeSelected(.candidate(candidate))) }
+                    }
+                    CandidateChip(title: "ほかの日時", detail: "14日先まで", isSelected: selection.time == .custom) {
+                        store.send(.inviteTimeSelected(.custom))
                     }
                 }
-                .frame(minHeight: 56)
+                Button { store.send(.inviteTapped) } label: {
+                    Label(
+                        selection.missingItem?.message ?? "\(selection.friendIDs.count)人を誘う",
+                        systemImage: "paperplane.fill"
+                    )
+                }
+                .buttonStyle(.himatchPrimary)
+                .disabled(selection.missingItem != nil)
             }
-            Button {
-                store.send(.registerAvailabilityTapped)
-            } label: {
-                Label("暇を追加", systemImage: "plus")
-            }
-            .font(.subheadline.weight(.semibold))
-            .frame(minHeight: HimatchMetrics.minTapTarget)
         }
         .himatchCard()
+    }
+}
+
+private struct FriendPickButton: View {
+    let friend: FriendProfile
+    let isSelected: Bool
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: onTap) {
+            VStack(spacing: HimatchSpacing.xxs) {
+                IconAvatar(systemImage: friend.icon, size: 48, tint: isSelected ? HimatchColor.accent : HimatchColor.secondaryText)
+                    .overlay(Circle().strokeBorder(isSelected ? HimatchColor.accent : .clear, lineWidth: 2.5))
+                    .overlay(alignment: .bottomTrailing) {
+                        if isSelected {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.body)
+                                .foregroundStyle(.white, HimatchColor.accent)
+                                .background(Circle().fill(HimatchColor.elevatedSurface))
+                        }
+                    }
+                Text(friend.displayName)
+                    .font(HimatchFont.caption.weight(isSelected ? .semibold : .regular))
+                    .lineLimit(1)
+                    .foregroundStyle(isSelected ? HimatchColor.accent : Color.primary)
+            }
+            .frame(minWidth: 60, maxWidth: 76)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(friend.displayName)さん")
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+// MARK: - 友達をつなげる案内
+
+/// Shown instead of the invite card while there is no friend yet (3.1, 3.2).
+struct ConnectFriendsCard: View {
+    let codeShared: Bool
+    let store: StoreOf<AppFeature>
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: HimatchSpacing.s) {
+            Text("まず、遊ぶ友達を1人つなげよう").font(HimatchFont.sectionTitle).accessibilityAddTraits(.isHeader)
+            Text("招待コードを送って、相手がアプリで入力すると申請が届きます。承認すると友達になり、誘えるようになります。")
+                .font(HimatchFont.supporting).foregroundStyle(.secondary)
+            if codeShared {
+                Label("コードを送りました。相手からの申請を待っています。", systemImage: "hourglass")
+                    .font(HimatchFont.supporting.weight(.semibold)).foregroundStyle(HimatchColor.hosting)
+            }
+            if let code = store.snapshot?.inviteCode, !code.value.isEmpty {
+                ShareLink(item: "\(HimatchApp.displayName)で友達になろう！ 招待コード：\(code.value)") {
+                    Label(codeShared ? "もう一度コードを送る" : "招待コードを送る", systemImage: "square.and.arrow.up")
+                }
+                .buttonStyle(.himatchPrimary)
+                .simultaneousGesture(TapGesture().onEnded { store.send(.inviteCodeShared) })
+            } else {
+                Button { store.send(.showAddFriend(true)) } label: {
+                    Label("招待コードを送る", systemImage: "square.and.arrow.up")
+                }
+                .buttonStyle(.himatchPrimary)
+            }
+            Button("コードを受け取った") { store.send(.showAddFriend(true)) }
+                .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity, minHeight: HimatchMetrics.minTapTarget)
+        }
+        .himatchCard()
+    }
+}
+
+// MARK: - お誘い中
+
+/// One line per own recruiting invitation; names and times are on the detail screen (2.5, 8.2).
+struct OpenInvitationRow: View {
+    let hosting: Hosting
+    let now: Date
+    let onTap: () -> Void
+
+    @Environment(\.calendar) private var calendar
+
+    var body: some View {
+        let count = hosting.participants.count
+        Button(action: onTap) {
+            HStack(spacing: HimatchSpacing.s) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(AvailabilityFormatting.friendlyRange(hosting.candidateRange, calendar: calendar, now: now))
+                        .font(.body.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(Color.primary)
+                    Text(hosting.summary).font(HimatchFont.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: HimatchSpacing.xs)
+                if count == 0 {
+                    StatusBadge(title: "返事待ち", systemImage: "hourglass", tint: HimatchColor.hosting)
+                } else {
+                    StatusBadge(title: "参加OK \(count)人", systemImage: "checkmark.circle.fill", tint: HimatchColor.plan)
+                }
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .frame(minHeight: 56)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .himatchCard()
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("お誘いの詳細を開きます")
+    }
+}
+
+// MARK: - 決まった予定
+
+/// One decided plan; the detail screen holds cancel and feedback (8.6).
+struct ConfirmedPlanRow: View {
+    let proposal: SchedulingProposal
+    let now: Date
+    let onTap: () -> Void
+
+    @Environment(\.calendar) private var calendar
+
+    var body: some View {
+        Button(action: onTap) {
+            HStack(spacing: HimatchSpacing.s) {
+                Image(systemName: "calendar.badge.checkmark").foregroundStyle(HimatchColor.plan).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(AvailabilityFormatting.friendlyRange(proposal.interval, calendar: calendar, now: now))
+                        .font(.body.weight(.semibold).monospacedDigit()).foregroundStyle(Color.primary)
+                    Text(proposal.peer.map { "\($0.nickname)さんとオンラインで遊ぶ" } ?? "オンラインで遊ぶ")
+                        .font(HimatchFont.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: HimatchSpacing.xs)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
+            .padding(HimatchSpacing.m)
+            .frame(minHeight: 56)
+            .background(RoundedRectangle(cornerRadius: HimatchRadius.card, style: .continuous).fill(HimatchColor.surface))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("予定の詳細を開く")
     }
 }
 
@@ -391,4 +352,9 @@ struct ParticipationNoticeBannerView: View {
             onDismiss()
         }
     }
+}
+
+extension AutomaticSchedulingFeature.State {
+    /// The shared status view has something to say (loading, sending, an error or a message); otherwise it is left out.
+    var showsStatus: Bool { isLoading || isSending || error != nil || message != nil }
 }

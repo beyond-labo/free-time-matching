@@ -279,17 +279,39 @@ private struct MainTabView: View {
             )
         ) {
             HomeView(store: store)
-                .tabItem { Label("ホーム", systemImage: "calendar") }
+                .tabItem { Label("ホーム", systemImage: "house") }
                 .tag(AppFeature.State.Tab.home)
+            PlansView(store: store)
+                .tabItem { Label("予定", systemImage: "calendar") }
+                .tag(AppFeature.State.Tab.plans)
             FriendsView(store: store)
                 .tabItem { Label("友達", systemImage: "person.2") }
                 .tag(AppFeature.State.Tab.friends)
-            SettingsView(store: store)
-                .tabItem { Label("設定", systemImage: "gearshape") }
-                .tag(AppFeature.State.Tab.settings)
         }
+        // Shared sheets open from any tab without switching it (ios-first-match-flow 13.1).
         .sheet(isPresented: Binding(get: { store.addFriendPresented }, set: { store.send(.showAddFriend($0)) })) {
             AddFriendView(store: store)
+        }
+        .sheet(isPresented: Binding(get: { store.settingsPresented }, set: { store.send(.showSettings($0)) })) {
+            SettingsView(store: store)
+        }
+        .sheet(isPresented: Binding(get: { store.permissionSheetPresented }, set: { store.send(.showPermissionSheet($0)) })) {
+            ProposalPermissionSheet(store: store)
+        }
+        .sheet(item: $store.scope(state: \.availabilityEditor, action: \.availabilityEditor)) { editorStore in
+            AvailabilityEditorView(store: editorStore)
+        }
+        .sheet(item: $store.scope(state: \.composer, action: \.composer)) { composerStore in
+            InvitationComposerView(store: composerStore)
+        }
+        .sheet(item: $store.scope(state: \.reply, action: \.reply)) { replyStore in
+            InvitationReplyView(store: replyStore, profileName: store.profileName)
+        }
+        .sheet(isPresented: Binding(get: { store.inboxPresented }, set: { store.send(.showInbox($0)) })) {
+            InboxView(store: store)
+        }
+        .sheet(item: Binding(get: { store.sentInvitation }, set: { if $0 == nil { store.send(.sentInvitationDismissed) } })) { invitation in
+            InvitationSentView(invitation: invitation, now: Date()) { store.send(.sentInvitationDismissed) }
         }
     }
 }
@@ -451,6 +473,11 @@ private struct SettingsView: View {
                 }
             }
             .navigationTitle("設定")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("閉じる") { store.send(.showSettings(false)) }
+                }
+            }
             .sheet(isPresented: Binding(
                 get: { store.deleteConfirmationPresented },
                 set: { store.send(.showDeleteConfirmation($0)) }

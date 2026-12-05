@@ -85,6 +85,10 @@ kiro:
 
 ## Change Log
 
+### 2026-12-05
+
+[ios-first-match-flow](../ios-first-match-flow/requirements.md) の要件改訂（Requirement 2・3・13、ホームの見直しを自動提案が主軸の構成へ統合するユーザー決定）に伴い、Requirement 3.1 のタブをホーム・友達・設定からホーム・予定・友達に変え、設定をホーム上部の自分のアイコンから開くシートにした（同仕様タスク 11.1）。受け入れ条件の意味が変わったため要件・設計・タスクの承認を外した。設計の State and Contracts・対応表・検証とタスク4、brief を同じ構成へ同期した。タスク4は未完のままで、実装は ios-first-match-flow のタスク 11.5 が行う。再承認はユーザーの判断を待つ。
+
 ### 2026-09-21
 
 ユーザーのiOS戦略決定を受け、テスト記述をSwift Testingへ統一した。TCAのmacroを非対話CIで使うため、固定済み`Package.resolved`とmacro validation省略をセットにし、依存更新時の再レビューを必須とした。

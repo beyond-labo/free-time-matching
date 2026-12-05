@@ -16,7 +16,7 @@ struct InvitationSentView: View {
                         IconAvatar(systemImage: "paperplane.fill", size: 72, tint: HimatchColor.plan)
                         Text("お誘いを送りました")
                             .font(HimatchFont.hero)
-                        Text("参加OKの返事が届くと、ホームに名前と時間が表示されます。")
+                        Text("参加OKが届くと、ホームの「お誘い中」に人数が出ます。名前と時間はお誘いの詳細で見られます。")
                             .font(HimatchFont.body)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
@@ -43,7 +43,7 @@ struct InvitationSentView: View {
             }
             .background(HimatchColor.background)
             .safeAreaInset(edge: .bottom) {
-                Button("ホームへ", action: onDone)
+                Button("閉じる", action: onDone)
                     .buttonStyle(.himatchPrimary)
                     .padding(HimatchSpacing.m)
                     .background(.bar)

@@ -9,6 +9,7 @@ sources:
     title: iOS 初版仕様間レビュー
 kiro:
   depends_on:
+    - .kiro/specs/ios-first-match-flow/requirements.md
     - .kiro/specs/automatic-friend-scheduling/requirements.md
     - .kiro/specs/ios-app-integration/brief.md
 ---
@@ -24,7 +25,7 @@ AutomaticSchedulingの実Clientを共通認証へ注入し、起動/foreground/�
 
 ## Introduction
 
-各機能の所有権を維持しながら、Home、受信箱、プロフィール、ブロック・削除の横断表示とプロトタイプ動作を一つの Composition で統合する。
+各機能の所有権を維持しながら、ホーム、予定タブ、受信箱、プロフィール、ブロック・削除の横断表示とプロトタイプ動作を一つの Composition で統合する。
 
 ## Requirements
 
@@ -34,10 +35,11 @@ AutomaticSchedulingの実Clientを共通認証へ注入し、起動/foreground/�
 
 #### Acceptance Criteria
 
-1. The iOS app shall Home に自分の暇を所有元 ID 付きの読み取り投影として表示し、AutomaticSchedulingの提案と確定予定を実Backendの読み取り投影として表示し、旧Hostingの確定fixtureだけDEBUGに限定する。区分の順序と案内は [ios-first-match-flow](../ios-first-match-flow/requirements.md) Requirement 2・3 に従う
-2. The iOS app shall 統合受信箱に友達申請・AutomaticSchedulingの提案/確定/取消と、既存Hosting更新を要対応・進行中・終了として表示し、入口に未対応の友達申請・未回答の提案・未回答のお誘い・未読の参加OKの合計件数を表示する
+1. The iOS app shall ホームに「やること」（自分が未回答の提案、友達申請、返事が必要な届いたお誘い、自動提案の準備で未の項目）、決まった予定（AutomaticScheduling の確定予定の直近3件）、誘うカードまたは友達をつなげる案内、お誘い中（自分の募集中のお誘いと参加OKの人数）を [ios-first-match-flow](../ios-first-match-flow/requirements.md) Requirement 2・3・8.6 の順序と条件で所有元 ID 付きの読み取り投影として表示する。提案と確定予定は AutomaticScheduling の実Backendの読み取り投影とし、旧Hostingの確定fixtureだけDEBUGに限定する。ホームに自分の暇の一覧と時間軸を置かない
+2. The iOS app shall 統合受信箱（お知らせ）に友達申請・AutomaticSchedulingの提案/確定/取消と、既存Hosting更新を要対応・進行中・終了として表示し、ホーム上部のお知らせの入口に未対応の友達申請・未回答の提案・未回答のお誘い・未読の参加OKの合計件数を表示する（ios-first-match-flow Requirement 2.6）
 3. The iOS app shall 友達プロフィールからAutomaticSchedulingの実確定予定を確認・取消できるようにし、旧Hostingの確定fixtureと区別する
 4. The iOS app shall 投影からの変更操作を所有機能の Navigation / UseCase へ委譲する
+5. The iOS app shall 予定タブに、決まった予定（AutomaticScheduling の確定予定の全件）、お誘い中（自分の募集中のお誘い）、返事したもの（参加OKまたは見送りを返した提案と届いたお誘いのうち終了前のもの）、あなたの暇（非公開）を ios-first-match-flow Requirement 13.2 の順で所有元 ID 付きの読み取り投影として表示し、該当がない区分は空であることを文で示す
 
 ### Requirement 2: 共有プロトタイプ整合性
 
@@ -58,7 +60,7 @@ AutomaticSchedulingの実Clientを共通認証へ注入し、起動/foreground/�
 #### Acceptance Criteria
 
 1. The AppCompositionRoot shall 全 Adapter、UseCase、Reducer を生成して Root Store へ注入する
-2. The iOS app shall ホーム・友達・設定と各詳細を所有 ID / delegate action で遷移させる
+2. The iOS app shall ホーム・予定・友達の3タブ、ホーム上部の自分のアイコンから開く設定シート、提案とお誘いの詳細、各詳細を所有 ID / delegate action で遷移させる（ios-first-match-flow Requirement 13.1、13.4）
 3. The repository verification shall filesystem-synchronized app/test group、TCA 1.26.1、Package.resolved、entitlements の存在と整合を検査する
 4. The integration tests shall DEBUG のデモ開始（友達なし・友達あり）、暇登録、友達確認、自動提案の許可・提案・双方の参加OKによる確定、募集、回答、デモ友達の参加OKと受け取り表示、確定、通報、ブロック、削除受付の主要経路を fixture で検証し、旧Hostingのfixture確定をReleaseの提供機能として扱わず、自動提案の実確定は別の実契約試験で検証する
 5. The repository verification shall iOSテストがSwift Testingを使用し、XCTestのimportまたはXCTestCase継承を含まないことを検査する

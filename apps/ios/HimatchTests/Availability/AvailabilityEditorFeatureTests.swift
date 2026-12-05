@@ -286,6 +286,41 @@ struct AvailabilityEditorFeatureTests {
         #expect(store.state.visibility == .privateUntilAccepted)
     }
 
+    @Test("DEBUGデモで開いた編集はサインイン中の実clientではなくデモのclientへ保存する")
+    func demoEditorSavesToDemoScenario() async {
+        var live = HimatchClient.productionPlaceholder
+        live.addAvailability = { _ in
+            Issue.record("デモ中は実clientへ送らない")
+            return .empty()
+        }
+        let demoSaved = LockIsolated<AvailabilitySlot?>(nil)
+        var demoBusiness = HimatchClient.productionPlaceholder
+        demoBusiness.addAvailability = { slot in
+            demoSaved.setValue(slot)
+            var snapshot = AppSnapshot.empty(profileName: "ひまり")
+            snapshot.availability = [slot]
+            return snapshot
+        }
+        var demo = DemoScenarioClient.live(HimatchPrototypeScenario(seed: .noFriends))
+        demo.business = demoBusiness
+        var state = editor(anchor: date(3, 22, 0))
+        state.usesDemoScenario = true
+        let store = TestStore(initialState: state) {
+            AvailabilityEditorFeature()
+        } withDependencies: {
+            $0.date.now = AvailabilityTestClock.now
+            $0.himatchClient = live
+            $0.demoScenarioClient = demo
+        }
+
+        await store.send(.saveTapped) { $0.isSaving = true }
+        var expected = AppSnapshot.empty(profileName: "ひまり")
+        expected.availability = [store.state.slot]
+        await store.receive(.saveSucceeded(expected)) { $0.isSaving = false }
+        await store.receive(.delegate(.saved(expected)))
+        #expect(demoSaved.value?.id == slotID)
+    }
+
     @Test("保存前に開始時刻を過ぎた場合は送信せず、次の15分へ合わせられる")
     func staleStartIsRevalidatedBeforeSave() async {
         var client = HimatchClient.productionPlaceholder

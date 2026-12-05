@@ -89,6 +89,8 @@ struct InvitationReplyView: View {
                     }
                 }
                 .pickerStyle(.menu)
+                // Keep "16:30" on one line; menu pickers otherwise shrink and wrap digit by digit.
+                .fixedSize(horizontal: true, vertical: false)
                 .frame(minHeight: HimatchMetrics.minTapTarget)
             }
         }

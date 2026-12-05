@@ -88,7 +88,9 @@ struct AppFeatureDemoDependencyTests {
         store.exhaustivity = .off
 
         await store.send(.inviteFriendFromProfile(friend.id))
-        await store.receive(\.startInvitation) { $0.selectedTab = .home }
+        // The composer is a shared sheet, so the tab stays where the user was (ios-first-match-flow 13.1).
+        await store.receive(\.startInvitation)
+        #expect(store.state.selectedTab == .friends)
         #expect(store.state.composer?.selectedFriendIDs == [friend.id])
     }
 }

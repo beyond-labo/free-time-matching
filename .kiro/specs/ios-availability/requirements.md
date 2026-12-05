@@ -1,7 +1,7 @@
 ---
 type: Requirements
 title: "iOS 暇時間要件"
-description: "ホームから開く時間軸と非公開を初期値にした暇時間の登録・編集要件"
+description: "予定タブから開く時間軸と非公開を初期値にした暇時間の登録・編集要件"
 status: stable
 sources:
   - id: user-ios-first-release
@@ -12,6 +12,7 @@ sources:
     title: タップと長押しドラッグによる最小操作の暇時間入力
 kiro:
   depends_on:
+    - .kiro/specs/ios-first-match-flow/requirements.md
     - .kiro/specs/automatic-friend-scheduling/requirements.md
     - .kiro/specs/ios-availability/brief.md
     - .kiro/specs/ios-app-foundation/requirements.md
@@ -40,21 +41,21 @@ kiro:
 
 ### Requirement 1: カレンダー画面のリストとカレンダー
 
-リストとカレンダーはホームの主表示ではなく、ホームから1回の操作で開くカレンダー画面に置く（[ios-first-match-flow](../ios-first-match-flow/requirements.md) Requirement 2.2）。以下の「ホーム」はこの画面を指し、操作仕様は変えない。
+リストとカレンダーはホームに置かず、予定タブのあなたの暇（非公開）の区分の見出しから1回の操作で開くカレンダー画面に置く（[ios-first-match-flow](../ios-first-match-flow/requirements.md) Requirement 2.3、13.3）。以下の操作仕様は置き場所によらず変えない。
 
 **Objective:** As a 利用者, I want 今後の自分の暇と予定を時系列で見たい, so that 登録する日時を直感的に選べる
 
 #### Acceptance Criteria
 
-1. The iOS app shall ホームをリストで初期表示し、明示的な「リスト／カレンダー」操作で今日の0時を起点とする14日間の日・週カレンダーへ切り替えられるようにする
-2. The iOS app shall Release のホームで自分の暇枠と募集中候補を表示し、友達の暇、オンライン状態、最終アクセスを表示しない。自動提案の確定予定はAutomaticSchedulingの実Backend投影として表示し、旧Hostingの確定予定fixtureはDEBUGに限定する
+1. The iOS app shall カレンダー画面をリストで初期表示し、明示的な「リスト／カレンダー」操作で今日の0時を起点とする14日間の日・週カレンダーへ切り替えられるようにする
+2. The iOS app shall Release のカレンダー画面で自分の暇枠と募集中候補を表示し、友達の暇、オンライン状態、最終アクセスを表示しない。自動提案の確定予定はAutomaticSchedulingの実Backend投影として表示し、旧Hostingの確定予定fixtureはDEBUGに限定する
 3. When 利用者が日表示の時間軸をタップした, the iOS app shall その位置を含む15分枠を画面内で選択し、編集シートを自動で開かない
 4. If 暇枠がない, the iOS app shall 通信失敗と区別して登録を促す空状態を表示する
 5. When 利用者が日表示の時間軸を長押しして上下へドラッグした, the iOS app shall 開始位置と現在位置を含む連続範囲を15分境界へ合わせて選択する
 6. When 長押し成立前に利用者が縦方向へ移動した, the iOS app shall 範囲選択を開始せず時間軸のスクロールを優先する
 7. While 範囲を選択または調整している, the iOS app shall 15分の区切り、選択範囲、開始・終了時刻、長さ、調整ハンドルを即時表示する
 8. The iOS app shall リストを日付別かつ開始時刻順に並べ、暇・自動提案・実確定予定を文字で区別し、既存の手動募集中・DEBUGの予定は互換性表示として分け、終了済み項目を除外する
-9. When リストとカレンダーを切り替えた, the iOS app shall 選択日、未保存の時間範囲、カレンダーのスクロール位置を同じホームセッション内で保持する。表示形式の設定を再起動後へ永続化しない
+9. When リストとカレンダーを切り替えた, the iOS app shall 選択日、未保存の時間範囲、カレンダーのスクロール位置を同じカレンダー画面のセッション内で保持する。表示形式の設定を再起動後へ永続化しない
 10. The iOS app shall リストから既存の項目詳細、暇登録、自動提案の確認へ進めるようにし、既存の手動招待は互換性導線として区別し、暇を参加OKや最終確定へ読み替えない
 11. When 時間範囲を選択する操作モードへ移った, the iOS app shall カレンダーへ切り替える。Siri と外部 focus の日時引継ぎでは既存の表示形式と入力保持の経路を維持する
 12. While 保存中である, the iOS app shall 表示形式の切替を無効にする
@@ -65,7 +66,7 @@ kiro:
 
 #### Acceptance Criteria
 
-1. When ホームの暇の区分・案内・主操作「暇を登録」、カレンダー画面から新規登録、または詳細調整を開始した, the iOS app shall 時間軸から引き継いだ表示日時を15分境界へ丸め、位置指定がない場合は現在の次の15分境界を開始とし、2時間後の終了と未選択カテゴリを初期値にする
+1. When 予定タブのあなたの暇の区分の追加、ホームの「やること」の「暇を登録する」（[ios-first-match-flow](../ios-first-match-flow/requirements.md) Requirement 3.4、13.3）、カレンダー画面から新規登録、または詳細調整を開始した, the iOS app shall 時間軸から引き継いだ表示日時を15分境界へ丸め、位置指定がない場合は現在の次の15分境界を開始とし、2時間後の終了と未選択カテゴリを初期値にする
 2. The iOS app shall 開始と終了を15分単位で調整し、日付またぎを許可する
 3. If 終了が開始以前、開始が過去、または14日範囲外である, the iOS app shall 保存を止めて理由を表示する
 4. If 新規範囲が既存の暇と重複または接する, the iOS app shall 連続する暇時間の和集合として登録し、属性が異なる場合は統合後のカテゴリを保存前に選ばせ、第一段階の公開設定は非公開にする

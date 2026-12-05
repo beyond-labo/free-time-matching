@@ -99,6 +99,7 @@ APNsとjoseの署名契約は通知Adapter実装時に一次資料で確認す�
 
 ## 変更記録
 
+- 2026-12-05: [ios-first-match-flow](../ios-first-match-flow/requirements.md) の要件改訂（Requirement 2・3・13。ホームの見直しを自動提案が主軸の構成へ統合するユーザー決定）に伴い、同仕様タスク 11.1 として Requirement 6.4 を、未回答の提案はホームの「やること」、確定予定はホームの決まった予定（直近3件）と予定タブ（全件）、回答済みの提案は予定タブの返事したもの、全体許可は設定シートと「やること」の行、友達別許可は友達画面と許可シート、に改めた。自動提案の対象判定・提案・回答・確定・取消・通知・Backend の契約は変えていない。受け入れ条件の意味が変わったため要件・設計・タスクの承認を外した。設計の iOS 状態と変更ファイル表を同期し、旧検証が新しい 6.4 を証明しないためタスク3・5の対象から 6.4 を外して未完のタスク6に分けた（タスク3・5のその他の完了は維持）。再承認はユーザーの判断を待つ。
 - 2026-11-08: `ios-first-match-flow` の統合に伴い、`AppFeature.swift`、`AppView.swift`、`AppCompositionRoot.swift`、`SystemActionReviewView.swift`、`AvailabilityModels.swift`、`docs/architecture/ios-architecture.md` を再照合した。Home の区分と手動のお誘い導線、表示用語、アカウント境界、DEBUG デモ経路は変わったが、自動提案の初期 off・相互許可・匿名投影・1回回答・双方 OK 確定・owner/revision による旧結果破棄・実 Backend 境界は不変。DEBUG の `AutomaticSchedulingEffects.routingDemo` は所有者 `"demo"` のみ Prototype へ送り、実アカウントと Release は live effects を使う。
 
 - 2026-10-29: ユーザーの方針に基づいてホスト主導のMVPを自動提案・双方OKによる確定へ置換。実装コードも依頼範囲に含む追加指示を受領。既存仕様の影響工程の承認を失効し、再同期対象をspec.jsonへ記録した。

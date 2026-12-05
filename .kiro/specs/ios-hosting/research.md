@@ -46,6 +46,7 @@ kiro:
 
 ## Change Log
 
+- 2026-12-05: [ios-first-match-flow](../ios-first-match-flow/requirements.md) の要件改訂（Requirement 2・3・13。ホームの見直しを自動提案が主軸の構成へ統合するユーザー決定）に伴い、同仕様タスク 11.1 として Requirement 6.1 のホーム表示を、返事が必要なお誘いは「やること」、自分のお誘いは参加OKの人数とともにお誘い中、参加者の名前と時間・全員そろう時間・取消はお誘いの詳細、返事の変更・撤回は予定タブの返事したもの、に改めた。同じ根拠で、廃止された「自分で誘う」と時間候補の区分を指す Introduction・1.1 の入口を誘うカードと予定タブの暇に、2.2 の送信結果の説明をお誘い中と詳細に直した。要件・設計・タスクの承認は変更前から未承認のまま。設計の Overview・Architecture・ファイル構成・対応表・検証と旧節「はじめての予定動線による変更」を「画面の責務」に置き換え、brief を同期した。タスク2・3は新しい入口と表示を旧検証が証明しないため未完に戻し、ios-first-match-flow タスク 11.3〜11.7 の完了後に再評価する。再承認はユーザーの判断を待つ。
 - 2026-11-08: `ios-first-match-flow` 統合の意味照合で、Introduction・Requirement 1.1/1.7・設計本文に旧「ホームと同じ時間軸」と未実装の `HostingCreationFeature` / `HostingDetailFeature` が現行指示として残っていたため、二次カレンダーからの範囲引継ぎ、友達プロフィールから composer への直接遷移、`InvitationComposerFeature` / `InvitationReplyFeature`、Root の owner 照合に置換した。
 - 2026-11-08: [ios-first-match-flow](../ios-first-match-flow/requirements.md) の要件改訂（自動提案を主軸、手動のお誘いを副経路）に伴い、作成の開始経路・会い方の初期値・送信結果の文言・返事の選択肢・画面上の名称の受け入れ条件と設計の補足を更新した。要件の意味が変わったため要件以降の承認を外し、再承認を待つ。
 - 2026-11-08: 独立レビューで、実Backendで参加OK後の時間変更・取消（Requirement 3.4）が `hosting_conflict`（HTTP 409）になる不具合を確認した。原因は `hosting_respond_before_scheduling` が参加OK済みの招待の変更を版に関係なく拒否していたこと。版一致時は受け付ける migration `202611080001_hosting_response_change.sql` で修正し、pgTAP で変更・取消・再参加と版不一致の拒否を確認した。既存要件を満たすためのバグ修正で、要件は変えていない。

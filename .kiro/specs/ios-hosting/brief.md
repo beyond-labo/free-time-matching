@@ -30,17 +30,17 @@ kiro:
 
 ## Desired Outcome
 
-ホストがホームの各入口またはカレンダーの選択範囲から作成画面を開き、日時・友達・会い方を確認してお誘いを送る。相手は全部・前半・後半・時間指定から選び、1回で参加 OK または見送りを返せる。取消までを実 Backend で扱い、予定確定は AutomaticScheduling へ委譲する。
+ホストがホームの誘うカード、予定タブの暇、友達、またはカレンダーの選択範囲から作成画面を開き、日時・友達・会い方を確認してお誘いを送る。相手は全部・前半・後半・時間指定から選び、1回で参加 OK または見送りを返せる。取消までを実 Backend で扱い、予定確定は AutomaticScheduling へ委譲する。
 
 ## Approach
 
-カレンダーから始める場合だけ Availability の選択範囲を引き継ぎ、それ以外は時間候補・登録済み暇・友達を `InvitationComposerFeature` へ直接渡す。返事は `InvitationReplyFeature` と `ReplyChoicePolicy`、API・operationID・owner 照合は Root の `AppFeature`、通信は実 Backend Adapter が担う。Prototype はデモ専用に残し、実サーバー安全性の証拠にはしない。
+カレンダーから始める場合だけ Availability の選択範囲を引き継ぎ、それ以外は誘うカードで選んだ友達と時間・登録済み暇・友達を `InvitationComposerFeature` へ直接渡す。返事は `InvitationReplyFeature` と `ReplyChoicePolicy`、API・operationID・owner 照合は Root の `AppFeature`、通信は実 Backend Adapter が担う。Prototype はデモ専用に残し、実サーバー安全性の証拠にはしない。
 
 ## Scope
 
 ### In
 
-- ホームの「自分で誘う」・時間候補・登録済み暇・友達、またはカレンダー選択範囲からのお誘い作成、オンライン／オフライン、定型カテゴリ、候補期間、友達選択。
+- ホームの誘うカード（だれと → いつ）・予定タブの暇・友達、またはカレンダー選択範囲からのお誘い作成、オンライン／オフライン、定型カテゴリ、候補期間、友達選択。
 - 配信人数や不一致理由を表示しない募集完了。
 - 招待未回答、回答済み、取消、期限切れの詳細。
 - 全部・前半・後半・時間指定から選ぶ返事、見送り、返事変更・撤回。
@@ -55,7 +55,7 @@ kiro:
 
 - Hosting / HostingInvitation / Participation / ReplyChoicePolicy / TimeCandidatePolicy。
 - BackendHostingAdapter / HimatchClient の Hosting 操作。
-- InvitationComposerFeature / InvitationReplyFeature / HomeDashboard / AppFeature。
+- InvitationComposerFeature / InvitationReplyFeature / HomeDashboard / PlansDashboard / HostingDetailView / AppFeature。
 
 ## Out of Boundary
 

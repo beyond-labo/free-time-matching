@@ -29,13 +29,13 @@ AutomaticSchedulingの実Clientを共通認証へ注入し、起動/foreground/�
   - _Boundary: HimatchPrototypeScenario_
 
 - [ ] 2. 横断読み取り投影を実装する
-  - `AppFeature` の所有機能別 State から `HomeDashboard` と統合受信箱を投影し、変更操作を Store の Action で所有機能へ route する。旧Hostingの確定fixtureはDEBUGに限定し、AutomaticSchedulingの実確定予定は所有元Reducerの State / ActionをHome/Inboxから参照する。
-  - _Requirements: 1.1, 1.2, 1.3, 1.4_
-  - _Boundary: HomeDashboard, AppFeature, AppView_
+  - `AppFeature` の所有機能別 State から `HomeDashboard`、`PlansDashboard`、統合受信箱を投影し、変更操作を Store の Action で所有機能へ route する。旧Hostingの確定fixtureはDEBUGに限定し、AutomaticSchedulingの提案と実確定予定は所有元Reducerの State / Actionをホーム・予定タブ・Inboxから参照する。ホームと予定タブの投影の実装は ios-first-match-flow タスク 11.4 が行う。
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5_
+  - _Boundary: HomeDashboard, PlansDashboard, AppFeature, AppView_
   - _Depends: 1_
 
 - [ ] 3. Root Composition と Navigation を接続する
-  - 全Adapter / UseCase / Reducerを注入し、通常Debug/Releaseでは認証・プロフィール・削除・Friendship・本人の暇時間・Hostingを実Backendへ固定し、3タブと各詳細をdelegate actionで遷移できる。暇OR登録と招待の成功・失敗をBackend応答で判定する。
+  - 全Adapter / UseCase / Reducerを注入し、通常Debug/Releaseでは認証・プロフィール・削除・Friendship・本人の暇時間・Hostingを実Backendへ固定し、ホーム・予定・友達の3タブ、ホーム上部から開く設定シート、提案とお誘いの詳細をdelegate actionで遷移できる（実装は ios-first-match-flow タスク 11.5）。暇OR登録と招待の成功・失敗をBackend応答で判定する。
   - プロフィール確定後の友達・暇時間の取得を並行し、領域別の読み込み・失敗・再試行を実装して、全画面の操作を塞がないことを検証する。
   - _Requirements: 3.1, 3.2, 3.6, 3.8, 3.9, 3.10, 3.11, 3.12_
   - Siriの実依存共有、認証後FIFO復帰、本人変更時失効の実装と検証は ios-siri-actions タスク3/5/6へ集約する。既存の本仕様全体の未完了状態は維持する。

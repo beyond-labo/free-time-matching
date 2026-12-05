@@ -9,6 +9,7 @@ sources:
     title: ホストなしの自動提案と双方OKでの予定確定
 kiro:
   depends_on:
+    - .kiro/specs/ios-first-match-flow/requirements.md
     - .kiro/specs/automatic-friend-scheduling/brief.md
     - .kiro/steering/product.md
 ---
@@ -87,7 +88,7 @@ kiro:
 1. The system shall 提案、確定、取消をアプリ内で永続化し、許可された端末にPush配信する。配信失敗・拒否でも業務状態と受信箱を維持し、確定時には両者の通知を保存する。
 2. The iOS app shall Push拒否でも受信箱から回答・予定確認・取消を完了できるようにする。
 3. The system shall ロック画面の通知本文に相手名・暇時間を含めず、通知を開くと認証と最新状態を確認する。
-4. The iOS app shall ホームで本人暇・提案・実Backendの確定予定を区別し、設定と友達画面から許可を管理できるようにする。
+4. The iOS app shall 自分が未回答の提案をホームの「やること」に、実Backendの確定予定をホームの決まった予定（直近3件）と予定タブの決まった予定（全件）に、回答済みの提案を予定タブの返事したものに表示し、本人暇（予定タブのあなたの暇）と区別する。全体の許可はホーム上部から開く設定シートと「やること」の準備の行から、友達別の許可は友達画面と「提案してよい友達を選ぶ」シートから管理できるようにする（[ios-first-match-flow](../ios-first-match-flow/requirements.md) Requirement 2.2、3.4、8.6、13.2）。
 5. The iOS app shall 音声や画面の暇登録だけで参加OKを生成せず、既存手動募集の入口を第一段階の必須操作として要求しない。
 
 ### Requirement 7: 頻度制限

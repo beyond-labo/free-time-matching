@@ -81,3 +81,7 @@ Root Composition と友達状態の統合を iPhone 17 Pro Max Simulator でビ�
 ## はじめての予定動線への同期（2026-11-08）
 - 2026-11-08: 意味照合で設計本文の旧 `demoClient` の Root への注入表現を、現行の `@Dependency(\.demoScenarioClient)` と所有者 `"demo"` だけを Prototype へ送る `AutomaticSchedulingEffects.routingDemo` に置換した。通常 Debug/Release、実アカウント、Siri の実 Backend 契約は不変。
 - 2026-11-08: [ios-first-match-flow](../ios-first-match-flow/requirements.md) の要件改訂（自動提案を主軸、手動のお誘いを副経路）に伴い、ホームの区分順・お知らせ件数・デモの主要経路の受け入れ条件と設計の補足を更新した。根拠は同日のユーザー決定と独立レビュー。AppFeature・AppView・Composition の変更は既存の認証・session世代・Adapter 注入の契約を変えず、DEBUG デモの所有者 `demo` だけを Prototype の自動提案へ振り分ける。要件の意味が変わったため要件以降の承認を外し、再承認を待つ。
+
+## ホームの見直しへの同期（2026-12-05）
+- [ios-first-match-flow](../ios-first-match-flow/requirements.md) の要件改訂（Requirement 2・3・13。ホームの見直しを自動提案が主軸の構成へ統合するユーザー決定）に伴い、同仕様タスク 11.1 として Requirement 1.1 のホーム投影を「やること」（未回答の提案・申請・返事・自動提案の準備）、決まった予定（確定予定の直近3件）、誘うカードまたは友達をつなげる案内、お誘い中に変え、自分の暇の一覧をホームから外した。予定タブの投影を Requirement 1.5 として加え（決まった予定は自動提案の確定予定の全件）、1.2 のお知らせ件数の入口をホーム上部と明記し、3.2 の遷移先をホーム・予定・友達の3タブ、設定シート、提案とお誘いの詳細にした。
+- 要件・設計・タスクの承認は変更前から未承認のまま。設計の Overview・Architecture・ファイル構成・Contracts・対応表と、旧節「はじめての予定動線による変更」を「Root Navigation と投影」に置き換え、タスク2・3の成果に予定タブ、設定シート、詳細を加えた。タスクは変更前から未完。再承認はユーザーの判断を待つ。

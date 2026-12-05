@@ -1,7 +1,7 @@
 ---
 type: Requirements
 title: "iOS アプリ基盤要件"
-description: "登録前説明、認証境界、プロフィール、3タブ、共通状態の要件"
+description: "登録前説明、認証境界、プロフィール、3タブと設定シート、共通状態の要件"
 status: stable
 sources:
   - id: user-ios-first-release
@@ -12,6 +12,7 @@ sources:
     title: SignInWithAppleButton
 kiro:
   depends_on:
+    - .kiro/specs/ios-first-match-flow/requirements.md
     - .kiro/specs/automatic-friend-scheduling/requirements.md
     - .kiro/specs/ios-app-foundation/brief.md
     - docs/architecture/ios-architecture.md
@@ -28,11 +29,11 @@ kiro:
 
 ## Introduction
 
-iOS 初版の入口として、暇時間の非公開原則を登録前に説明し、Sign in with Apple のクライアント認証境界、初期プロフィール、ホーム・友達・設定の3タブ、共通の異常状態を実装する。
+iOS 初版の入口として、暇時間の非公開原則を登録前に説明し、Sign in with Apple のクライアント認証境界、初期プロフィール、ホーム・予定・友達の3タブと設定シート、共通の異常状態を実装する。
 
 ## Boundary Context
 
-- **In scope**: 初回説明、native Apple認証、Supabaseセッション、プロフィールAPI、3タブ、共通画面状態、DEBUGプロトタイプ利用導線。
+- **In scope**: 初回説明、native Apple認証、Supabaseセッション、プロフィールAPI、3タブと設定シートの入口、共通画面状態、DEBUGプロトタイプ利用導線。
 - **Out of scope**: メール・パスワード認証、Push 許可、各タブの業務機能、Android。
 - **Adjacent expectations**: BackendはSupabase JWTを検証し、本人プロフィールと削除APIを提供する。後続仕様は基盤のNavigationとCompositionを利用する。
 
@@ -63,11 +64,11 @@ iOS 初版の入口として、暇時間の非公開原則を登録前に説明�
 
 ### Requirement 3: 3タブと役割別遷移
 
-**Objective:** As a 利用者, I want ホーム・友達・設定から主要操作へ移動したい, so that 主催者と参加者で別アプリを使わずに済む
+**Objective:** As a 利用者, I want ホーム・予定・友達のタブと設定から主要操作へ移動したい, so that 主催者と参加者で別アプリを使わずに済む
 
 #### Acceptance Criteria
 
-1. When 初期プロフィールが完了した, the iOS app shall ホーム、友達、設定の3タブを表示する
+1. When 初期プロフィールが完了した, the iOS app shall ホーム、予定、友達の3タブを表示し、設定をホーム上部の自分のアイコンから開くシートで表示する（[ios-first-match-flow](../ios-first-match-flow/requirements.md) Requirement 13.1）
 2. The iOS app shall 各機能の詳細を共通 Navigation 境界から表示し、業務データをアプリ全体状態へ重複保持しない
 3. When ログアウトした, the iOS app shall Supabaseセッションと認証済み画面状態を破棄して登録前画面へ戻す
 
