@@ -66,7 +66,7 @@ kiro:
 6. The iOS app shall お知らせの入口に、未対応の友達申請、自分が未回答の自動提案、未回答のお誘い、未読の参加OKの合計件数を表示する
 7. The iOS app shall 「やること」とお誘い中の行に、説明文を常時表示せず、説明は行から開いた画面に置く
 8. When ホームで引き下げ更新をした, the iOS app shall 友達、自分の暇、お誘い、自動提案をまとめて再取得する
-9. The iOS app shall 自動提案の準備の案内、提案、自動提案で決まった予定をホームと予定タブに表示しない
+9. The iOS app shall 自動提案の準備の案内、提案、自動提案で決まった予定をホームと予定タブの区分に表示しない。予定タブから開くカレンダー画面の時間軸の表示項目は [ios-availability](../ios-availability/requirements.md) Requirement 1.2 に従う
 
 ### Requirement 3: 友達がいないときの案内
 **Objective:** As a 初回利用者, I want 最初に何をすればよいかを1つだけ示してほしい, so that 段階の説明を読まずに友達とつながれる

@@ -4,7 +4,6 @@ import SwiftUI
 /// Select the friends automatic proposals may pair you with, then save once (14.3–14.6, 14.8, 14.9).
 struct ProposalPermissionPickerView: View {
     let store: StoreOf<ProposalPermissionPickerFeature>
-    /// Whether the global setting is on; read from the parent so it updates after 「オンにする」.
 
     var body: some View {
         List {

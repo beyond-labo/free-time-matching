@@ -155,3 +155,7 @@ MCPの最終xcresultは `/Users/hiiragi589/Library/Developer/XcodeBuildMCP/works
 
 ユーザーのバージョン更新・PR作成依頼に従い、iOSのDebug/Release表示バージョンを0.1.7から0.1.8へ更新した。ビルド番号は既存の配布時採番契約を維持する。表示バージョンのみの変更で業務契約は不変のため、承認と既存のロジック検証証拠を維持する。
 XcodeBuildMCPのRelease build_simが成功（警告/エラー0）し、生成物Info.plistのCFBundleShortVersionStringが0.1.8であることを確認した。ビルドログは `~/Library/Developer/XcodeBuildMCP/workspaces/free-time-matching-9ece3e2707da/logs/build_sim_2026-11-03T04-16-52-330Z_pid52414_1b752bbf.log`。STG・実APNs・実機E2E・配布の未実施状態は変わらない。
+
+## 再承認（2026-12-05）
+
+ユーザーの指示（2026-12-05「未解決事項も解消してください」）を受け、同日のホームの見直しへの同期内容を要件・設計・タスクの本文、main（8894069）の実装、検証結果と照合した。古い置き場所（ホームの提案行、設定タブ、友達ごとのスイッチ）の記述が残っていないことを確認し、要件・設計・タスクを承認した。未完了のタスクは未完了のまま残し、承認は実装完了や実機・STG での確認を示さない。タスク6は ios-first-match-flow タスク11の実装と、Swift Testing 263件、iPhone 17 Simulator での選択画面の保存から提案の到着・参加OK・お知らせでの確定までの確認を根拠に完了とした。iOS の表示バージョンを 0.1.10 に更新し、CI（main 8894069 の iOS CI 47514857923 ほか全件）の成功を確認した。
