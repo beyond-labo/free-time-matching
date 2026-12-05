@@ -25,10 +25,13 @@ struct ProposalPermissionPickerFeature {
         var isSaving = false
         var failedIDs: Set<UUID> = []
         var latestSnapshot: SchedulingSnapshot?
+        /// Mirrors the global switch so the off notice updates after 「オンにする」 (14.5).
+        var proposalsEnabled: Bool
 
         init(owner: String, friends: [FriendProfile], scheduling: SchedulingSnapshot) {
             self.owner = owner
             self.friends = friends
+            proposalsEnabled = scheduling.enabled
             let permitted = Set(friends.filter { scheduling.permits($0.id) }.map(\.id))
             saved = permitted
             selected = permitted

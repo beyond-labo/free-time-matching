@@ -87,13 +87,13 @@ private struct OnboardingView: View {
                 }
 
                 VStack(alignment: .leading, spacing: HimatchSpacing.m) {
-                    OnboardingStep(number: 1, title: "空いている時間を登録", detail: "予定を入れたい時間を15分単位で置いておきます。友達には公開されません。", tint: HimatchColor.accent)
-                    OnboardingStep(number: 2, title: "自動提案を許可", detail: "許可し合った友達とだけ、共通の暇からオンラインの遊びが提案されます。初期はオフです。", tint: HimatchColor.hosting)
-                    OnboardingStep(number: 3, title: "参加OKで予定が決まる", detail: "双方が参加OKすると、日程調整なしで予定が確定します。自分で友達を誘うこともできます。", tint: HimatchColor.plan)
+                    OnboardingStep(number: 1, title: "時間を選ぶ", detail: "今夜・明日の夜など、候補からすぐ選べます。", tint: HimatchColor.accent)
+                    OnboardingStep(number: 2, title: "友達を誘う", detail: "選んだ友達にだけお誘いが届きます。", tint: HimatchColor.hosting)
+                    OnboardingStep(number: 3, title: "参加OKで集まる", detail: "友達が来られる時間を返してくれます。", tint: HimatchColor.plan)
                 }
                 .himatchCard()
 
-                Label("暇の登録は誘いを受け取ってよいという意思で、参加OKではありません。相手の名前は双方OKで表示され、提案日時から共通の暇を推測される可能性があります。", systemImage: "lock.fill")
+                Label("あなたの暇は友達に公開されません。伝わるのは、お誘いの内容と参加OKした時間だけです。", systemImage: "lock.fill")
                     .font(HimatchFont.supporting)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -472,7 +472,7 @@ private struct SettingsView: View {
             }
             .navigationTitle("設定")
             .navigationDestination(item: permissionPickerBinding(store, origin: .settings)) { pickerStore in
-                ProposalPermissionPickerView(store: pickerStore, proposalsEnabled: store.automaticScheduling.snapshot?.enabled ?? false)
+                ProposalPermissionPickerView(store: pickerStore)
             }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -502,7 +502,9 @@ struct InboxView: View {
         NavigationStack {
             List {
                 Section("自動提案と予定") {
-                    SchedulingStatusView(store: store.scope(state: \.automaticScheduling, action: \.automaticScheduling))
+                    if store.automaticScheduling.hasVisibleStatus {
+                        SchedulingStatusView(store: store.scope(state: \.automaticScheduling, action: \.automaticScheduling))
+                    }
                     ForEach(store.automaticScheduling.snapshot?.proposals.filter { $0.status == .pending || $0.status == .confirmed } ?? []) { proposal in
                         SchedulingProposalCard(store: store.scope(state: \.automaticScheduling, action: \.automaticScheduling), proposal: proposal)
                     }
@@ -511,9 +513,12 @@ struct InboxView: View {
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 }
-                Section("終了した提案") {
-                    ForEach(store.automaticScheduling.snapshot?.proposals.filter { $0.status != .pending && $0.status != .confirmed } ?? []) { proposal in
-                        SchedulingProposalCard(store: store.scope(state: \.automaticScheduling, action: \.automaticScheduling), proposal: proposal)
+                let endedProposals = store.automaticScheduling.snapshot?.proposals.filter { $0.status != .pending && $0.status != .confirmed } ?? []
+                if !endedProposals.isEmpty {
+                    Section("終了した提案") {
+                        ForEach(endedProposals) { proposal in
+                            SchedulingProposalCard(store: store.scope(state: \.automaticScheduling, action: \.automaticScheduling), proposal: proposal)
+                        }
                     }
                 }
                 Section("要対応") {
@@ -566,7 +571,9 @@ struct InboxView: View {
         .safeAreaInset(edge: .bottom) {
             Text("通知をオフにしていても、ここで確認できます。")
                 .font(HimatchFont.caption).foregroundStyle(.secondary)
-                .padding(.bottom, HimatchSpacing.s)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, HimatchSpacing.s)
+                .background(.bar)
         }
     }
 }
@@ -675,7 +682,9 @@ private struct FriendDetailView: View {
             }
             Section {
                 proposalPermissionRow
-                SchedulingStatusView(store: store.scope(state: \.automaticScheduling, action: \.automaticScheduling))
+                if store.automaticScheduling.hasVisibleStatus {
+                    SchedulingStatusView(store: store.scope(state: \.automaticScheduling, action: \.automaticScheduling))
+                }
                 Button { store.send(.inviteFriendFromProfile(friend.id)) } label: {
                     Label("自分で誘う", systemImage: "paperplane")
                 }
@@ -701,7 +710,7 @@ private struct FriendDetailView: View {
         }
         .navigationTitle(friend.displayName)
         .navigationDestination(item: permissionPickerBinding(store, origin: .friendProfile)) { pickerStore in
-            ProposalPermissionPickerView(store: pickerStore, proposalsEnabled: store.automaticScheduling.snapshot?.enabled ?? false)
+            ProposalPermissionPickerView(store: pickerStore)
         }
         .onAppear { store.send(.automaticScheduling(.refresh)) }
         .confirmationDialog("通報理由を選んでください", isPresented: $reportConfirmationPresented, titleVisibility: .visible) {

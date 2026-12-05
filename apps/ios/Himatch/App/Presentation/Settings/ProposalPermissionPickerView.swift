@@ -5,11 +5,10 @@ import SwiftUI
 struct ProposalPermissionPickerView: View {
     let store: StoreOf<ProposalPermissionPickerFeature>
     /// Whether the global setting is on; read from the parent so it updates after 「オンにする」.
-    let proposalsEnabled: Bool
 
     var body: some View {
         List {
-            if !proposalsEnabled {
+            if !store.proposalsEnabled {
                 Section {
                     VStack(alignment: .leading, spacing: HimatchSpacing.xs) {
                         Label("自動提案はオフです", systemImage: "pause.circle")

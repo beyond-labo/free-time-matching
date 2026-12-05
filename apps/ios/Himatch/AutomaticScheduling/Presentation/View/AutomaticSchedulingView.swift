@@ -2,6 +2,13 @@ import ComposableArchitecture
 import SwiftUI
 import UIKit
 
+extension AutomaticSchedulingFeature.State {
+    /// Whether `SchedulingStatusView` has anything to show; an empty view would leave a blank list row.
+    var hasVisibleStatus: Bool {
+        isLoading || isSending || error != nil || message != nil || reportReceipt != nil
+    }
+}
+
 struct SchedulingStatusView: View {
     let store: StoreOf<AutomaticSchedulingFeature>
     var body: some View {

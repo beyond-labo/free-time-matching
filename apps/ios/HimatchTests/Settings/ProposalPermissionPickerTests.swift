@@ -225,11 +225,13 @@ struct ProposalPermissionPickerTests {
         }
         store.exhaustivity = .off
         await store.send(.showPermissionPicker(.settings))
+        #expect(store.state.permissionPicker?.proposalsEnabled == false)
         await store.send(.permissionPicker(.presented(.enableTapped)))
         await store.receive(\.permissionPicker.presented.delegate.enableProposals)
         await store.receive(\.automaticScheduling.send)
-        await store.finish()
+        await store.receive(\.automaticScheduling.mutationCompleted)
         #expect(commands.value == [.settings(true)])
+        #expect(store.state.permissionPicker?.proposalsEnabled == true)
     }
 
     @Test("ログアウトでピッカーを破棄する")

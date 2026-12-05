@@ -30,7 +30,7 @@ struct ProposalSettingsSection: View {
             }
             .buttonStyle(.plain)
             .disabled(scheduling.snapshot == nil || scheduling.ownerID == nil)
-            if scheduling.isLoading || scheduling.isSending || scheduling.error != nil || scheduling.message != nil {
+            if scheduling.hasVisibleStatus {
                 SchedulingStatusView(store: store.scope(state: \.automaticScheduling, action: \.automaticScheduling))
             }
         } header: {

@@ -266,6 +266,8 @@ struct AppFeature {
             case .automaticScheduling(.delegate(.safetyChanged)):
                 return .merge(.send(.reloadFriendships), .send(.reloadHostings))
             case .automaticScheduling:
+                let enabled = state.automaticScheduling.snapshot?.enabled ?? false
+                state.permissionPicker?.proposalsEnabled = enabled
                 return .none
 
             case let .showPermissionPicker(origin):
