@@ -1,7 +1,8 @@
 import ComposableArchitecture
 import SwiftUI
 
-/// 「友達を誘う」: いつ・だれと・会い方・なにする on one screen, with the send button fixed at the bottom (5.1–5.11).
+/// 「友達を誘う」: だれと・いつ・会い方・なにする on one screen, with the send button fixed at the bottom (5.1–5.11).
+/// Opened from Home's invite card, the chosen friends and time start folded into one summary card.
 struct InvitationComposerView: View {
     @Bindable var store: StoreOf<InvitationComposerFeature>
     @Environment(\.calendar) private var calendar
@@ -10,8 +11,9 @@ struct InvitationComposerView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: HimatchSpacing.l) {
-                    whenSection
-                    whoSection
+                    if let summary = store.summary { summaryCard(summary) }
+                    if !(store.summary?.showsWho ?? false) { whoSection }
+                    if !(store.summary?.showsWhen ?? false) { whenSection }
                     meetingSection
                     whatSection
                     if store.availabilityConflict != nil { conflictSection }
@@ -31,6 +33,44 @@ struct InvitationComposerView: View {
         }
     }
 
+    // MARK: 選んだ内容
+
+    private func summaryCard(_ summary: InvitationComposerFeature.Summary) -> some View {
+        VStack(alignment: .leading, spacing: HimatchSpacing.s) {
+            if summary.showsWho {
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("だれと").font(HimatchFont.caption).foregroundStyle(.secondary)
+                        Text(store.selectedFriends.map(\.displayName).joined(separator: "・"))
+                            .font(HimatchFont.cardTitle)
+                    }
+                    Spacer(minLength: HimatchSpacing.s)
+                    Button("変える") { store.send(.editWhoTapped) }
+                        .font(.subheadline.weight(.semibold))
+                        .frame(minHeight: HimatchMetrics.minTapTarget)
+                        .accessibilityLabel("誘う友達を変える")
+                }
+            }
+            if summary.showsWhen, let range = store.range {
+                let interval = TimeIntervalRange(start: range.start, end: range.end)
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("いつ").font(HimatchFont.caption).foregroundStyle(.secondary)
+                        Text(AvailabilityFormatting.friendlyRange(interval, calendar: calendar, now: store.now))
+                            .font(HimatchFont.emphasizedValue)
+                            .accessibilityLabel("選んだ日時 \(AvailabilityFormatting.range(interval, calendar: calendar))")
+                    }
+                    Spacer(minLength: HimatchSpacing.s)
+                    Button("変える") { store.send(.editWhenTapped) }
+                        .font(.subheadline.weight(.semibold))
+                        .frame(minHeight: HimatchMetrics.minTapTarget)
+                        .accessibilityLabel("日時を変える")
+                }
+            }
+        }
+        .himatchCard()
+    }
+
     // MARK: いつ
 
     private var whenSection: some View {
@@ -44,7 +84,7 @@ struct InvitationComposerView: View {
                         isSelected: store.selectedCandidateID == candidate.id
                     ) { store.send(.candidateSelected(candidate.id)) }
                 }
-                CandidateChip(title: "日時を選ぶ", detail: "14日先まで", isSelected: store.isCustomTime) {
+                CandidateChip(title: "ほかの日時", detail: "14日先まで", isSelected: store.isCustomTime) {
                     store.send(.customTimeSelected)
                 }
             }
@@ -97,6 +137,8 @@ struct InvitationComposerView: View {
                 }
             }
             .pickerStyle(.menu)
+            // Keep "16:30" on one line; menu pickers otherwise shrink and wrap digit by digit.
+            .fixedSize(horizontal: true, vertical: false)
             .frame(minHeight: HimatchMetrics.minTapTarget)
             Text("日付をまたぐ時間はカレンダーから選べます。")
                 .font(HimatchFont.caption).foregroundStyle(.secondary)

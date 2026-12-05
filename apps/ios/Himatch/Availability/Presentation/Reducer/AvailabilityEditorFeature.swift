@@ -22,6 +22,8 @@ struct AvailabilityEditorFeature {
         var isSaving = false
         var saveError: String?
         var metadataConfirmed = false
+        /// Set by the app for the explicit DEBUG demo so saving goes to the prototype scenario.
+        var usesDemoScenario = false
 
         /// Opens the editor from a timeline position (or from "now" when `anchor` is nil).
         /// Returns nil when no 15-minute slot fits in the 14-day window.
@@ -167,8 +169,18 @@ struct AvailabilityEditorFeature {
     }
 
     @Dependency(\.date.now) var now
-    @Dependency(\.himatchClient) var client
+    @Dependency(\.himatchClient) var liveClient
+#if DEBUG
+    @Dependency(\.demoScenarioClient) var demoScenarioClient
+#endif
     @Dependency(\.dismiss) var dismiss
+
+    private func client(for state: State) -> HimatchClient {
+#if DEBUG
+        if state.usesDemoScenario { return demoScenarioClient.business }
+#endif
+        return liveClient
+    }
 
     var body: some ReducerOf<Self> {
         Reduce { state, action in
@@ -239,6 +251,7 @@ struct AvailabilityEditorFeature {
                 state.isSaving = true
                 state.saveError = nil
                 let slot = state.slot
+                let client = client(for: state)
                 return .run { send in
                     do {
                         await send(.saveSucceeded(try await client.addAvailability(slot)))

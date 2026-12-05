@@ -9,6 +9,7 @@ sources:
     title: iOS 初版の必要要件・画面仕様案
 kiro:
   depends_on:
+    - .kiro/specs/ios-first-match-flow/requirements.md
     - .kiro/specs/ios-hosting/brief.md
     - .kiro/specs/ios-availability/requirements.md
     - .kiro/specs/ios-friendship/requirements.md
@@ -21,7 +22,7 @@ kiro:
 
 ## Introduction
 
-ホストはホームの「自分で誘う」、時間候補、登録済みの暇、カレンダーの選択範囲、友達プロフィールから作成画面を開き、日時・友達・会い方を確認してお誘いを送る。相手は全部・前半・後半・時間指定から選び、1回の操作で返事する。予定の最終確定は自動提案仕様が所有し、手動 Hosting の完了条件には含めない。
+ホストはホームの誘うカード（だれと → いつ）、予定タブの暇の「この時間で誘う」、カレンダーの選択範囲、友達一覧・友達プロフィールから作成画面を開き、日時・友達・会い方を確認してお誘いを送る。相手は全部・前半・後半・時間指定から選び、1回の操作で返事する。予定の最終確定は自動提案仕様が所有し、手動 Hosting の完了条件には含めない。
 
 ## Boundary Context
 
@@ -37,7 +38,7 @@ kiro:
 
 #### Acceptance Criteria
 
-1. The iOS app shall [ios-first-match-flow](../ios-first-match-flow/requirements.md) の「自分で誘う」、時間候補、登録済みの暇、カレンダーの選択範囲、友達プロフィールから作成画面へ進み、日時・友達・会い方を確認してお誘いを作成する。作成画面の構成と入力の初期値は同仕様の Requirement 4・5 に従う
+1. The iOS app shall [ios-first-match-flow](../ios-first-match-flow/requirements.md) のホームの誘うカード（選んだ友達と時間候補またはほかの日時）、予定タブの暇の「この時間で誘う」、カレンダーの選択範囲、友達一覧・友達プロフィールから作成画面へ進み、日時・友達・会い方を確認してお誘いを作成する。作成画面の構成と入力の初期値は同仕様の Requirement 4・5 に従う
 2. The iOS app shall 会い方（オンライン／会う。内部値はオンライン／オフライン）、任意の定型カテゴリ、今後14日内の15分単位の候補区間、承認済み友達を指定できるようにし、会うでは定義済みエリアまたは「あとで相談」を選べるようにする。会い方は初回未選択、2回目以降は本人の前回値を初期値にする
 3. The iOS app shall 必要時間の入力を求めず、選択した候補区間をそのまま送る
 4. If ホストの暇が候補区間の全部または一部にない, the iOS app shall 募集開始と同じ成功・失敗単位で本人の暇へOR登録する
@@ -52,7 +53,7 @@ kiro:
 #### Acceptance Criteria
 
 1. The iOS app shall 募集開始結果に配信人数、非公開設定の配信対象、非該当理由、友達の暇登録状況を表示しない
-2. The iOS app shall ホストへ「お誘いを送りました」と、参加OKの返事が届くとホームに名前と時間が表示されることを表示する
+2. The iOS app shall ホストへ「お誘いを送りました」と、参加OKの返事が届くとホームのお誘い中に表示され、お誘いの詳細で名前と時間を確認できることを表示する
 3. The iOS app shall 招待の既読、未承認の初回辞退、回答しない理由をホストへ表示しない
 4. The iOS app shall 友達の暇登録や共有設定を招待の送信条件・ホスト向け結果として表示しない
 5. The iOS app shall 候補者がゼロでも非公開情報を理由に募集失敗と表示しない
@@ -93,7 +94,7 @@ kiro:
 
 #### Acceptance Criteria
 
-1. The iOS app shall 募集招待、回答更新、取消を要対応、進行中、終了に分けて表示し、友達申請との統合は app integration の投影へ委譲する。未回答の招待と自分の募集の参加OKはホームにも表示する（ios-first-match-flow Requirement 7・8）
+1. The iOS app shall 募集招待、回答更新、取消を要対応、進行中、終了に分けて表示し、友達申請との統合は app integration の投影へ委譲する。ホームには未回答の招待を「やること」に、自分の募集中のお誘いを参加OKの人数とともにお誘い中に表示し、参加者の名前と参加できる時間、全員そろう時間、取消はお誘いの詳細に表示する。返事した招待の変更・撤回は予定タブの返事したお誘いから行う（[ios-first-match-flow](../ios-first-match-flow/requirements.md) Requirement 2.2、2.5、6.1、6.4、7.1、7.8、8.2、8.3）
 2. When Push または一覧項目を開いた, the iOS app shall 最新状態と閲覧権限を取得してから詳細を表示する
 3. If 退会、ブロック、期限切れ、権限喪失で操作できない, the iOS app shall 機密情報を表示せず必要最小限の理由を示す
 4. The iOS app shall Push を主要状態の正本にせず、拒否されても回答まで進める

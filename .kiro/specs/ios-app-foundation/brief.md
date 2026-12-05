@@ -1,7 +1,7 @@
 ---
 type: Brief
 title: "iOS アプリ基盤"
-description: "初回説明、認証境界、プロフィール、3タブと共通状態を成立させる"
+description: "初回説明、認証境界、プロフィール、3タブと設定シート、共通状態を成立させる"
 status: stable
 sources:
   - id: user-ios-first-release
@@ -33,7 +33,7 @@ TCA 1.26.1 と Swift Testing を使う iOS 初版があり、DEBUG のプロト�
 
 ## Desired Outcome
 
-登録前に共有条件を理解し、Sign in with Apple のクライアント境界を通り、仮名とプリセットアイコンを設定して、ホーム・友達・設定の3タブへ進める。通信失敗、権限喪失、利用停止も安全な画面状態として扱える。
+登録前に共有条件を理解し、Sign in with Apple のクライアント境界を通り、仮名とプリセットアイコンを設定して、ホーム・予定・友達の3タブへ進み、設定をホーム上部の自分のアイコンから開ける。通信失敗、権限喪失、利用停止も安全な画面状態として扱える。
 
 ## Approach
 
@@ -46,7 +46,7 @@ TCA 1.26.1 と SwiftUI を Presentation に置き、Application の認証・プ�
 - 利用説明、規約・プライバシー・問い合わせ導線。
 - Sign in with Apple ボタンと認証 Port。
 - 1〜20文字の表示名、生成仮名、プリセットアイコン。
-- 3タブ、共通 Navigation、読み込み・失敗・権限喪失・利用停止。
+- 3タブと設定シートの入口、共通 Navigation、読み込み・失敗・権限喪失・利用停止。
 - Production Composition と、DEBUG に限定したプロトタイプ依存の入口。
 
 ### Out

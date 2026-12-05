@@ -21,7 +21,7 @@ kiro:
 
 ## Overview
 
-Hosting Domain が手動のお誘いと受信者別の返事を所有し、Root の `AppFeature` が実 Backend との再送・競合・アカウント照合を扱う。Presentation は `InvitationComposerFeature` と `InvitationReplyFeature` に入力と検証を分け、作成はホームの候補・暇・カレンダー範囲・友達から、返事は届いたお誘いから開く。予定確定は AutomaticScheduling が所有し、手動 Hosting の Release 契約には含めない。
+Hosting Domain が手動のお誘いと受信者別の返事を所有し、Root の `AppFeature` が実 Backend との再送・競合・アカウント照合を扱う。Presentation は `InvitationComposerFeature` と `InvitationReplyFeature` に入力と検証を分け、作成はホームの誘うカード・予定タブの暇・カレンダー範囲・友達から、返事はホームの「やること」、予定タブの返事したお誘い、お知らせから開く。予定確定は AutomaticScheduling が所有し、手動 Hosting の Release 契約には含めない。
 
 ## Boundary Commitments
 
@@ -48,6 +48,8 @@ graph LR
     InvitationComposerView --> InvitationComposerFeature
     InvitationReplyView --> InvitationReplyFeature
     HomeView --> AppFeature
+    PlansView --> AppFeature
+    HostingDetailView --> AppFeature
     InboxView --> AppFeature
     InvitationComposerFeature -->|delegate| AppFeature
     InvitationReplyFeature -->|delegate| AppFeature
@@ -70,6 +72,8 @@ apps/ios/Himatch/Hosting/
     ├── Reducer/{InvitationComposerFeature,InvitationReplyFeature}.swift
     └── View/{InvitationComposerView,InvitationReplyView,InvitationSentView}.swift
 apps/ios/Himatch/App/Presentation/AppFeature.swift
+apps/ios/Himatch/App/Presentation/Home/{HomeDashboard,HomeSectionViews,HostingDetailView}.swift
+apps/ios/Himatch/App/Presentation/Plans/{PlansDashboard,PlansView}.swift
 apps/ios/Himatch/App/Infrastructure/Prototype/DemoScenarioClient.swift  # DEBUG only
 apps/ios/HimatchTests/Hosting/
 ```
@@ -114,7 +118,7 @@ Privacy response rules:
 | 2.1-2.5 | privacy response contracts | contract-shape tests |
 | 3.1-3.7 | InvitationReplyFeature / ReplyChoicePolicy | reducer / expiry / choice tests |
 | 5.1-5.5 | transition policy, detail | state transition tests |
-| 6.1-6.4 | Home / Inbox projection, AppFeature | push-independent smoke |
+| 6.1-6.4 | HomeDashboard, PlansDashboard, HostingDetailView, Inbox, AppFeature | projection tests, push-independent smoke |
 | 7.1-7.4 | HimatchClient commands, AppFeature | idempotency / ambiguity / owner tests |
 
 ## Error and Testing Strategy
@@ -123,12 +127,18 @@ Privacy response rules:
 - permission lost は詳細を破棄して一覧へ戻す。transport ambiguous は operationID を保持する。
 - Domain: 半開区間、15分境界、取消・期限切れ遷移。
 - Application: privacy DTO、operationID、version競合。
-- Presentation: 各開始経路からの作成、全部・前半・後半・時間指定の返事、Home / Inbox 投影。
+- Presentation: 誘うカードを含む各開始経路からの作成、全部・前半・後半・時間指定の返事、ホーム・予定タブ・お知らせの投影、お誘いの詳細。
 - Integration: 暇の選択 → 実募集 → 別アカウントで回答 → 取消。
 
 ## Security Considerations
 
 UIで隠すだけでは Q-01/Q-02 を満たさない。API 実装時は認可済み projection を返し、iOS は内部モデルや他人の暇枠を受け取らない。通常ログへ候補時間や credential を出さない。
 
-## はじめての予定動線による変更
-お誘いの作成入力は `AppFeature` の Root State から `InvitationComposerFeature` へ、返事は `InvitationResponseSelection`（廃止）から `InvitationReplyFeature` と `ReplyChoicePolicy` へ移した。作成・回答・取消の API 呼び出し、operationID、expectedVersion、競合時の再取得はこの設計のまま `AppFeature` が担い、結果には開始時の所有者を付けて別アカウントの結果を捨てる。送信中は作成画面を閉じられない。開催形態の表示名は「会い方」（rawValue は不変）。詳細は [ios-first-match-flow の設計](../ios-first-match-flow/design.md)。
+## 画面の責務
+- お誘いの作成入力は `InvitationComposerFeature`、返事は `InvitationReplyFeature` と `ReplyChoicePolicy` が持つ（旧 `InvitationResponseSelection` は廃止）。作成・回答・取消の API 呼び出し、operationID、expectedVersion、競合時の再取得は `AppFeature` が担い、結果には開始時の所有者を付けて別アカウントの結果を捨てる。送信中は作成画面を閉じられない。開催形態の表示名は「会い方」（rawValue は不変）。
+- ホーム（`HomeDashboard`）は、返事が必要な届いたお誘いを「やること」の1行に、自分の募集中のお誘いを返事待ちまたは参加OKの人数とともに「お誘い中」の1行に出す。誘うカードで選んだ友達と時間は `InvitationStart.home` で作成画面へ渡す。
+- 参加者の名前と参加できる時間、候補時間の帯、全員そろう時間、いつもの連絡手段の案内、取消（確認付き）は `HostingDetailView`（`showHostingDetail`）に置き、ホームと予定タブの両方から開く。取消が成功したら詳細を閉じる。
+- 予定タブ（`PlansDashboard`）は、お誘い中と、返事した届いたお誘い（参加OKまたは見送りで終了前のもの）を出し、募集中で期限前なら返事画面から変更・撤回できる。
+- お知らせは Push に依存しない一覧として、要対応・進行中・終了の区分を維持する。
+
+区分、遷移、表示の詳細は [ios-first-match-flow の設計](../ios-first-match-flow/design.md)「HomeDashboard」「PlansDashboard」「HostingDetailView」に従う。

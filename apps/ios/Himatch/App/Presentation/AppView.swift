@@ -87,13 +87,13 @@ private struct OnboardingView: View {
                 }
 
                 VStack(alignment: .leading, spacing: HimatchSpacing.m) {
-                    OnboardingStep(number: 1, title: "空いている時間を登録", detail: "予定を入れたい時間を15分単位で置いておきます。友達には公開されません。", tint: HimatchColor.accent)
-                    OnboardingStep(number: 2, title: "自動提案を許可", detail: "許可し合った友達とだけ、共通の暇からオンラインの遊びが提案されます。初期はオフです。", tint: HimatchColor.hosting)
-                    OnboardingStep(number: 3, title: "参加OKで予定が決まる", detail: "双方が参加OKすると、日程調整なしで予定が確定します。自分で友達を誘うこともできます。", tint: HimatchColor.plan)
+                    OnboardingStep(number: 1, title: "時間を選ぶ", detail: "今夜・明日の夜など、候補からすぐ選べます。", tint: HimatchColor.accent)
+                    OnboardingStep(number: 2, title: "友達を誘う", detail: "選んだ友達にだけお誘いが届きます。", tint: HimatchColor.hosting)
+                    OnboardingStep(number: 3, title: "参加OKで集まる", detail: "友達が来られる時間を返してくれます。", tint: HimatchColor.plan)
                 }
                 .himatchCard()
 
-                Label("暇の登録は誘いを受け取ってよいという意思で、参加OKではありません。相手の名前は双方OKで表示され、提案日時から共通の暇を推測される可能性があります。", systemImage: "lock.fill")
+                Label("あなたの暇は友達に公開されません。伝わるのは、お誘いの内容と参加OKした時間だけです。", systemImage: "lock.fill")
                     .font(HimatchFont.supporting)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -279,17 +279,36 @@ private struct MainTabView: View {
             )
         ) {
             HomeView(store: store)
-                .tabItem { Label("ホーム", systemImage: "calendar") }
+                .tabItem { Label("ホーム", systemImage: "house") }
                 .tag(AppFeature.State.Tab.home)
+            PlansView(store: store)
+                .tabItem { Label("予定", systemImage: "calendar") }
+                .tag(AppFeature.State.Tab.plans)
             FriendsView(store: store)
                 .tabItem { Label("友達", systemImage: "person.2") }
                 .tag(AppFeature.State.Tab.friends)
-            SettingsView(store: store)
-                .tabItem { Label("設定", systemImage: "gearshape") }
-                .tag(AppFeature.State.Tab.settings)
         }
+        // Shared sheets open from any tab without switching it (ios-first-match-flow 13.1).
         .sheet(isPresented: Binding(get: { store.addFriendPresented }, set: { store.send(.showAddFriend($0)) })) {
             AddFriendView(store: store)
+        }
+        .sheet(isPresented: Binding(get: { store.settingsPresented }, set: { store.send(.showSettings($0)) })) {
+            SettingsView(store: store)
+        }
+        .sheet(item: $store.scope(state: \.availabilityEditor, action: \.availabilityEditor)) { editorStore in
+            AvailabilityEditorView(store: editorStore)
+        }
+        .sheet(item: $store.scope(state: \.composer, action: \.composer)) { composerStore in
+            InvitationComposerView(store: composerStore)
+        }
+        .sheet(item: $store.scope(state: \.reply, action: \.reply)) { replyStore in
+            InvitationReplyView(store: replyStore, profileName: store.profileName)
+        }
+        .sheet(isPresented: Binding(get: { store.inboxPresented }, set: { store.send(.showInbox($0)) })) {
+            InboxView(store: store)
+        }
+        .sheet(item: Binding(get: { store.sentInvitation }, set: { if $0 == nil { store.send(.sentInvitationDismissed) } })) { invitation in
+            InvitationSentView(invitation: invitation, now: Date()) { store.send(.sentInvitationDismissed) }
         }
     }
 }
@@ -426,7 +445,8 @@ private struct SettingsView: View {
                     }
                 }
 
-                SchedulingSettingsView(store: store.scope(state: \.automaticScheduling, action: \.automaticScheduling))
+                ProposalSettingsSection(store: store)
+                SchedulingNotificationSettingsView(store: store.scope(state: \.automaticScheduling, action: \.automaticScheduling))
 
                 Section("安全") {
                     Label("友達や提案の詳細から通報・ブロックできます", systemImage: "hand.raised.slash")
@@ -451,6 +471,14 @@ private struct SettingsView: View {
                 }
             }
             .navigationTitle("設定")
+            .navigationDestination(item: permissionPickerBinding(store, origin: .settings)) { pickerStore in
+                ProposalPermissionPickerView(store: pickerStore)
+            }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("閉じる") { store.send(.showSettings(false)) }
+                }
+            }
             .sheet(isPresented: Binding(
                 get: { store.deleteConfirmationPresented },
                 set: { store.send(.showDeleteConfirmation($0)) }
@@ -474,7 +502,9 @@ struct InboxView: View {
         NavigationStack {
             List {
                 Section("自動提案と予定") {
-                    SchedulingStatusView(store: store.scope(state: \.automaticScheduling, action: \.automaticScheduling))
+                    if store.automaticScheduling.hasVisibleStatus {
+                        SchedulingStatusView(store: store.scope(state: \.automaticScheduling, action: \.automaticScheduling))
+                    }
                     ForEach(store.automaticScheduling.snapshot?.proposals.filter { $0.status == .pending || $0.status == .confirmed } ?? []) { proposal in
                         SchedulingProposalCard(store: store.scope(state: \.automaticScheduling, action: \.automaticScheduling), proposal: proposal)
                     }
@@ -483,9 +513,12 @@ struct InboxView: View {
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 }
-                Section("終了した提案") {
-                    ForEach(store.automaticScheduling.snapshot?.proposals.filter { $0.status != .pending && $0.status != .confirmed } ?? []) { proposal in
-                        SchedulingProposalCard(store: store.scope(state: \.automaticScheduling, action: \.automaticScheduling), proposal: proposal)
+                let endedProposals = store.automaticScheduling.snapshot?.proposals.filter { $0.status != .pending && $0.status != .confirmed } ?? []
+                if !endedProposals.isEmpty {
+                    Section("終了した提案") {
+                        ForEach(endedProposals) { proposal in
+                            SchedulingProposalCard(store: store.scope(state: \.automaticScheduling, action: \.automaticScheduling), proposal: proposal)
+                        }
                     }
                 }
                 Section("要対応") {
@@ -538,7 +571,9 @@ struct InboxView: View {
         .safeAreaInset(edge: .bottom) {
             Text("通知をオフにしていても、ここで確認できます。")
                 .font(HimatchFont.caption).foregroundStyle(.secondary)
-                .padding(.bottom, HimatchSpacing.s)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, HimatchSpacing.s)
+                .background(.bar)
         }
     }
 }
@@ -610,6 +645,31 @@ private struct FriendDetailView: View {
     @State private var removeConfirmationPresented = false
     @State private var reportConfirmationPresented = false
 
+    /// Whether this friend is in 「提案してよい友達」, with the way to the selection screen (14.7).
+    /// The friend's own choice is never shown (14.8).
+    private var proposalPermissionRow: some View {
+        let permitted = store.automaticScheduling.snapshot?.permits(friend.id) ?? false
+        return Button {
+            store.send(.showPermissionPicker(.friendProfile))
+        } label: {
+            HStack(spacing: HimatchSpacing.s) {
+                Image(systemName: permitted ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(permitted ? HimatchColor.accent : HimatchColor.secondaryText)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(permitted ? "提案してよい友達に入っています" : "提案してよい友達に入っていません")
+                        .foregroundStyle(Color.primary)
+                    Text("提案してよい友達を選ぶ").font(HimatchFont.caption).foregroundStyle(HimatchColor.accent)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .frame(minHeight: HimatchMetrics.minTapTarget)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(store.automaticScheduling.snapshot == nil)
+    }
+
     var body: some View {
         List {
             Section {
@@ -621,8 +681,10 @@ private struct FriendDetailView: View {
                 .accessibilityElement(children: .combine)
             }
             Section {
-                SchedulingPermissionView(store: store.scope(state: \.automaticScheduling, action: \.automaticScheduling), friendID: friend.id)
-                SchedulingStatusView(store: store.scope(state: \.automaticScheduling, action: \.automaticScheduling))
+                proposalPermissionRow
+                if store.automaticScheduling.hasVisibleStatus {
+                    SchedulingStatusView(store: store.scope(state: \.automaticScheduling, action: \.automaticScheduling))
+                }
                 Button { store.send(.inviteFriendFromProfile(friend.id)) } label: {
                     Label("自分で誘う", systemImage: "paperplane")
                 }
@@ -647,6 +709,9 @@ private struct FriendDetailView: View {
             }
         }
         .navigationTitle(friend.displayName)
+        .navigationDestination(item: permissionPickerBinding(store, origin: .friendProfile)) { pickerStore in
+            ProposalPermissionPickerView(store: pickerStore)
+        }
         .onAppear { store.send(.automaticScheduling(.refresh)) }
         .confirmationDialog("通報理由を選んでください", isPresented: $reportConfirmationPresented, titleVisibility: .visible) {
             Button("迷惑な申請・お誘い") { store.send(.automaticScheduling(.send(.reportFriend(friend.id, .spam)))) }
@@ -914,3 +979,18 @@ private func appleCredential(
     )
 }
 #endif
+
+/// The 「提案してよい友達」 picker store when it was opened from `origin`, as a navigation item.
+@MainActor
+func permissionPickerBinding(
+    _ store: StoreOf<AppFeature>,
+    origin: ProposalPermissionPickerFeature.Origin
+) -> Binding<StoreOf<ProposalPermissionPickerFeature>?> {
+    Binding(
+        get: {
+            guard store.permissionPickerOrigin == origin else { return nil }
+            return store.scope(state: \.permissionPicker, action: \.permissionPicker.presented)
+        },
+        set: { if $0 == nil, store.permissionPickerOrigin == origin { store.send(.permissionPicker(.dismiss)) } }
+    )
+}

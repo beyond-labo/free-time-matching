@@ -16,7 +16,7 @@ kiro:
 
 ## 第一段階での適用（2026-10-30）
 
-友達別の自動提案許可はAutomaticSchedulingの設定を表示・更新する。友達承認を許可に読み替えない。関係解除で許可とpendingを失効させ、確定予定は暗黙に消さない。通報・ブロックは実APIへ委譲する。
+友達別の自動提案許可はAutomaticSchedulingの設定を正本とし、友達プロフィールはその友達が「提案してよい友達」に入っているかを表示して選択画面への入口を置く（更新は選択画面でまとめて保存する。[ios-first-match-flow](../ios-first-match-flow/requirements.md) Requirement 14.7）。友達承認を許可に読み替えない。関係解除で許可とpendingを失効させ、確定予定は暗黙に消さない。通報・ブロックは実APIへ委譲する。
 
 新しい受け入れ条件と実装タスクは [自動提案・予定成立](../automatic-friend-scheduling/requirements.md) と [その実装計画](../automatic-friend-scheduling/tasks.md) を正本とする。既存タスクのチェックは記載された既存契約の証拠であり、新しい提案・確定・通知・安全の達成を示さない。
 
@@ -64,7 +64,7 @@ kiro:
 
 #### Acceptance Criteria
 
-1. When 友達プロフィールを開いた, the iOS app shall 表示名、プリセットアイコン、自動提案の友達別許可、通報、ブロック、友達解除を表示する。手動招待は既存互換性として区別する
+1. When 友達プロフィールを開いた, the iOS app shall 表示名、プリセットアイコン、その友達が自動提案の「提案してよい友達」に入っているかと選択画面への入口、通報、ブロック、友達解除を表示する。友達ごとの許可のスイッチは置かない（ios-first-match-flow Requirement 14.7、14.8）。手動招待は既存互換性として区別する
 2. The iOS app shall 友達の一日の暇一覧と友達の友達一覧を表示しない
 3. When 友達解除を確認した, the iOS app shall 新しい招待と共有が停止することを説明して解除 Port を呼ぶ
 4. When その友達との確定予定がある, the iOS app shall 友達解除だけで予定が消えないことを説明し、自動提案機能の予定確認・取消へ案内する

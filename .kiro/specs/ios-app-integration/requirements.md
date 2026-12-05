@@ -9,13 +9,14 @@ sources:
     title: iOS 初版仕様間レビュー
 kiro:
   depends_on:
+    - .kiro/specs/ios-first-match-flow/requirements.md
     - .kiro/specs/automatic-friend-scheduling/requirements.md
     - .kiro/specs/ios-app-integration/brief.md
 ---
 
 ## 第一段階での適用（2026-10-30）
 
-AutomaticSchedulingの実Clientを共通認証へ注入し、起動/foreground/受信箱で再取得する。旧session・旧revisionの応答を捨てる。Home/Inbox/友達/設定へ提案・確定予定・許可を投影し、新機能の業務状態を所有元Reducerへ集約する。
+AutomaticSchedulingの実Clientを共通認証へ注入し、起動/foreground/受信箱で再取得する。旧session・旧revisionの応答を捨てる。お知らせ（Inbox）・友達・設定シートへ提案・確定予定・許可を投影し（ホームと予定タブには出さず、ホームはお知らせの件数だけに数える。[ios-first-match-flow](../ios-first-match-flow/requirements.md) Requirement 2.6・2.9・14）、新機能の業務状態を所有元Reducerへ集約する。
 
 新しい受け入れ条件と実装タスクは [自動提案・予定成立](../automatic-friend-scheduling/requirements.md) と [その実装計画](../automatic-friend-scheduling/tasks.md) を正本とする。既存タスクのチェックは記載された既存契約の証拠であり、新しい提案・確定・通知・安全の達成を示さない。
 
@@ -24,7 +25,7 @@ AutomaticSchedulingの実Clientを共通認証へ注入し、起動/foreground/�
 
 ## Introduction
 
-各機能の所有権を維持しながら、Home、受信箱、プロフィール、ブロック・削除の横断表示とプロトタイプ動作を一つの Composition で統合する。
+各機能の所有権を維持しながら、ホーム、予定タブ、受信箱、プロフィール、ブロック・削除の横断表示とプロトタイプ動作を一つの Composition で統合する。
 
 ## Requirements
 
@@ -34,10 +35,11 @@ AutomaticSchedulingの実Clientを共通認証へ注入し、起動/foreground/�
 
 #### Acceptance Criteria
 
-1. The iOS app shall Home に自分の暇を所有元 ID 付きの読み取り投影として表示し、AutomaticSchedulingの提案と確定予定を実Backendの読み取り投影として表示し、旧Hostingの確定fixtureだけDEBUGに限定する。区分の順序と案内は [ios-first-match-flow](../ios-first-match-flow/requirements.md) Requirement 2・3 に従う
-2. The iOS app shall 統合受信箱に友達申請・AutomaticSchedulingの提案/確定/取消と、既存Hosting更新を要対応・進行中・終了として表示し、入口に未対応の友達申請・未回答の提案・未回答のお誘い・未読の参加OKの合計件数を表示する
+1. The iOS app shall ホームに「やること」（友達申請、返事が必要な届いたお誘い）、誘うカードまたは友達をつなげる案内、お誘い中（自分の募集中のお誘いと返事待ちまたは参加OKの人数）を [ios-first-match-flow](../ios-first-match-flow/requirements.md) Requirement 2・3 の順序と条件で所有元 ID 付きの読み取り投影として表示する。ホームに自分の暇の一覧と時間軸、自動提案の準備の案内、提案、自動提案で決まった予定を置かない（同 Requirement 2.9）。決まった予定の区分と「予定を決める」は plan-confirmation が所有し、その実装までは表示しない。旧Hostingの確定fixtureはDEBUGに限定する
+2. The iOS app shall 統合受信箱（お知らせ）に友達申請、AutomaticSchedulingの未回答・回答済みの提案、確定予定、取消と、既存Hosting更新を要対応・進行中・終了として表示し、提案への回答・取消・通報・ブロックを既存の提案カードから所有機能へ委譲する（ios-first-match-flow Requirement 14.1）。ホーム上部のお知らせの入口に未対応の友達申請・自分が未回答の提案・未回答のお誘い・未読の参加OKの合計件数を表示する（同 Requirement 2.6）
 3. The iOS app shall 友達プロフィールからAutomaticSchedulingの実確定予定を確認・取消できるようにし、旧Hostingの確定fixtureと区別する
 4. The iOS app shall 投影からの変更操作を所有機能の Navigation / UseCase へ委譲する
+5. The iOS app shall 予定タブに、お誘い中（自分の募集中のお誘い）、返事したお誘い（参加OKまたは見送りを返した届いたお誘いのうち終了前のもの）、あなたの暇（非公開）を ios-first-match-flow Requirement 13.2 の順で所有元 ID 付きの読み取り投影として表示し、該当がない区分は空であることを文で示す。自動提案の提案、回答済みの提案、確定予定は予定タブに表示しない（同 Requirement 2.9）。決まった予定の区分は 1.1 と同じく plan-confirmation の実装まで表示しない
 
 ### Requirement 2: 共有プロトタイプ整合性
 
@@ -58,7 +60,7 @@ AutomaticSchedulingの実Clientを共通認証へ注入し、起動/foreground/�
 #### Acceptance Criteria
 
 1. The AppCompositionRoot shall 全 Adapter、UseCase、Reducer を生成して Root Store へ注入する
-2. The iOS app shall ホーム・友達・設定と各詳細を所有 ID / delegate action で遷移させる
+2. The iOS app shall ホーム・予定・友達の3タブ、ホーム上部の自分のアイコンから開く設定シート、設定シートと友達プロフィールから開く提案してよい友達の選択画面、お誘いの詳細、各詳細を所有 ID / delegate action で遷移させる（ios-first-match-flow Requirement 13.1、13.4、14.2、14.7）
 3. The repository verification shall filesystem-synchronized app/test group、TCA 1.26.1、Package.resolved、entitlements の存在と整合を検査する
 4. The integration tests shall DEBUG のデモ開始（友達なし・友達あり）、暇登録、友達確認、自動提案の許可・提案・双方の参加OKによる確定、募集、回答、デモ友達の参加OKと受け取り表示、確定、通報、ブロック、削除受付の主要経路を fixture で検証し、旧Hostingのfixture確定をReleaseの提供機能として扱わず、自動提案の実確定は別の実契約試験で検証する
 5. The repository verification shall iOSテストがSwift Testingを使用し、XCTestのimportまたはXCTestCase継承を含まないことを検査する

@@ -20,7 +20,7 @@ kiro:
 
 ## 第一段階での適用（2026-10-30）
 
-AutomaticSchedulingの実Clientを共通認証へ注入し、起動/foreground/受信箱で再取得する。旧session・旧revisionの応答を捨てる。Home/Inbox/友達/設定へ提案・確定予定・許可を投影し、新機能の業務状態を所有元Reducerへ集約する。
+AutomaticSchedulingの実Clientを共通認証へ注入し、起動/foreground/受信箱で再取得する。旧session・旧revisionの応答を捨てる。お知らせ（Inbox）・友達・設定シートへ提案・確定予定・許可を投影し（ホームと予定タブには出さず、ホームはお知らせの件数だけに数える。[ios-first-match-flow](../ios-first-match-flow/requirements.md) Requirement 2.6・2.9・14）、新機能の業務状態を所有元Reducerへ集約する。
 
 新しい受け入れ条件と実装タスクは [自動提案・予定成立](../automatic-friend-scheduling/requirements.md) と [その実装計画](../automatic-friend-scheduling/tasks.md) を正本とする。既存タスクのチェックは記載された既存契約の証拠であり、新しい提案・確定・通知・安全の達成を示さない。
 
@@ -37,18 +37,18 @@ Home は Availability と Hosting、統合受信箱は Friendship と Hosting、
 
 ## Desired Outcome
 
-機能間の静的依存や業務データの重複を増やさず、Composition が実 Adapter と DEBUG の共通 scenario を注入し、Root State から Home・Inbox・プロフィールへ読み取り投影を供給する。ブロック・削除後は影響投影を更新して再取得できる。
+機能間の静的依存や業務データの重複を増やさず、Composition が実 Adapter と DEBUG の共通 scenario を注入し、Root State からホーム・予定タブ・Inbox・プロフィールへ読み取り投影を供給する。ブロック・削除後は影響投影を更新して再取得できる。
 
 ## Approach
 
-`HimatchPrototypeScenario` actor と `DemoScenarioClient` を DEBUG の明示デモ境界とし、Root は `isDemo` のときだけ Prototype の business client を選ぶ。AutomaticScheduling は owner `"demo"` だけを `routingDemo` で Prototype へ送り、認証・プロフィール・削除・Friendship・本人の暇時間・Hosting・実アカウントの AutomaticScheduling は実Backend Adapterを標準とする。UI集約は `AppFeature` の State から `HomeDashboard` 等へ投影し、変更は所有機能に委譲する。
+`HimatchPrototypeScenario` actor と `DemoScenarioClient` を DEBUG の明示デモ境界とし、Root は `isDemo` のときだけ Prototype の business client を選ぶ。AutomaticScheduling は owner `"demo"` だけを `routingDemo` で Prototype へ送り、認証・プロフィール・削除・Friendship・本人の暇時間・Hosting・実アカウントの AutomaticScheduling は実Backend Adapterを標準とする。UI集約は `AppFeature` の State から `HomeDashboard`・`PlansDashboard` 等へ投影し、変更は所有機能に委譲する。
 
 ## Scope
 
 ### In
 
 - 共有 Prototype scenario、fixture seed/reset、機能 Adapter facet。
-- Root State から HomeDashboard、統合 Inbox、友達プロフィールへの読み取り投影。
+- Root State から HomeDashboard、PlansDashboard、統合 Inbox、友達プロフィールへの読み取り投影。
 - Root Store と全機能 Navigation 合成。
 - ブロック・削除後の横断 fixture 更新と統合テスト。
 
@@ -58,7 +58,7 @@ Home は Availability と Hosting、統合受信箱は Friendship と Hosting、
 
 ## Boundary Candidates
 
-- HimatchPrototypeScenario、DemoScenarioClient、HomeDashboard、AppFeature、AppCompositionRoot、MainTab integration tests。
+- HimatchPrototypeScenario、DemoScenarioClient、HomeDashboard、PlansDashboard、AppFeature、AppCompositionRoot、MainTab integration tests。
 
 ## Out of Boundary
 

@@ -19,12 +19,15 @@ struct AppFeature {
 
         enum Tab: Hashable {
             case home
+            case plans
             case friends
-            case settings
         }
 
         var route: Route = .launching
         var selectedTab: Tab = .home
+        var settingsPresented = false
+        var hostingDetailID: UUID?
+        var homeInvite = HomeInviteSelection()
         var snapshot: AppSnapshot?
         var systemActionOperationID: UUID?
         var availabilityRevision = 0
@@ -50,6 +53,9 @@ struct AppFeature {
 
         @Presents var composer: InvitationComposerFeature.State?
         @Presents var reply: InvitationReplyFeature.State?
+        /// 「提案してよい友達」 (14.3). Pushed onto the stack named by `permissionPickerOrigin`.
+        @Presents var permissionPicker: ProposalPermissionPickerFeature.State?
+        var permissionPickerOrigin: ProposalPermissionPickerFeature.Origin?
         var sentInvitation: Hosting?
         var firstMatchRecord = FirstMatchRecord()
         var participationBanner: ParticipationBanner?
@@ -156,8 +162,11 @@ struct AppFeature {
         case homeAppeared
         case homeRefreshed
         case registerAvailabilityTapped
-        case primaryActionTapped
-        case dismissGuide
+        case showSettings(Bool)
+        case showHostingDetail(UUID?)
+        case inviteFriendToggled(UUID)
+        case inviteTimeSelected(HomeInviteSelection.Time)
+        case inviteTapped
         case inviteCodeShared
         case participationBannerDismissed
 
@@ -170,6 +179,8 @@ struct AppFeature {
         case inboxReplyTapped(UUID)
         case openReply(UUID)
         case reply(PresentationAction<InvitationReplyFeature.Action>)
+        case showPermissionPicker(ProposalPermissionPickerFeature.Origin)
+        case permissionPicker(PresentationAction<ProposalPermissionPickerFeature.Action>)
         case responseFailed(String, owner: String?)
         case respondToInvitation(UUID, HostingInvitation.Status, [TimeIntervalRange])
         case hostingMutationCompleted(UUID, Bool, AppSnapshot, owner: String?)
@@ -238,6 +249,7 @@ struct AppFeature {
         firstMatchCore
             .ifLet(\.$composer, action: \.composer) { InvitationComposerFeature() }
             .ifLet(\.$reply, action: \.reply) { InvitationReplyFeature() }
+            .ifLet(\.$permissionPicker, action: \.permissionPicker) { ProposalPermissionPickerFeature() }
         Reduce<State, Action> { state, _ in
             guard state.route == .main else { return .none }
             evaluateFirstMatch(&state)
@@ -254,6 +266,45 @@ struct AppFeature {
             case .automaticScheduling(.delegate(.safetyChanged)):
                 return .merge(.send(.reloadFriendships), .send(.reloadHostings))
             case .automaticScheduling:
+                let enabled = state.automaticScheduling.snapshot?.enabled ?? false
+                state.permissionPicker?.proposalsEnabled = enabled
+                return .none
+
+            case let .showPermissionPicker(origin):
+                guard let owner = state.automaticScheduling.ownerID,
+                      let scheduling = state.automaticScheduling.snapshot else { return .none }
+                let friends = (state.snapshot?.friends ?? []).sorted { $0.displayName < $1.displayName }
+                state.permissionPicker = ProposalPermissionPickerFeature.State(owner: owner, friends: friends, scheduling: scheduling)
+                state.permissionPickerOrigin = origin
+                return .none
+
+            case let .permissionPicker(.presented(.delegate(delegate))):
+                switch delegate {
+                case .saved:
+                    state.permissionPicker = nil
+                    state.permissionPickerOrigin = nil
+                    return .send(.automaticScheduling(.refresh))
+                case .enableProposals:
+                    return .send(.automaticScheduling(.send(.settings(true))))
+                case .authenticationInvalidated:
+                    state.permissionPicker = nil
+                    state.permissionPickerOrigin = nil
+                    return .send(.authenticationInvalidated("サインインし直してください。"))
+                case .close:
+                    // Changes saved before a partial failure are already on the server.
+                    let savedSome = state.permissionPicker?.latestSnapshot != nil
+                    state.permissionPicker = nil
+                    state.permissionPickerOrigin = nil
+                    return savedSome ? .send(.automaticScheduling(.refresh)) : .none
+                }
+
+            case .permissionPicker(.dismiss):
+                // Runs before `ifLet` clears the picker; unsaved selections are discarded (14.4).
+                let savedSome = state.permissionPicker?.latestSnapshot != nil
+                state.permissionPickerOrigin = nil
+                return savedSome ? .send(.automaticScheduling(.refresh)) : .none
+
+            case .permissionPicker:
                 return .none
             case .systemActionsForeground:
                 guard state.route == .main, !state.isDemo, let schedulingOwner = state.authenticationSession?.userID else { return .none }
@@ -662,6 +713,10 @@ struct AppFeature {
                 return .none
 
             case let .selectTab(tab):
+                // A detail belongs to the tab that pushed it.
+                if tab != state.selectedTab {
+                    state.hostingDetailID = nil
+                }
                 state.selectedTab = tab
                 return .none
 
@@ -698,7 +753,7 @@ struct AppFeature {
                 return .cancel(id: CancelID.friendship)
 
             case let .homeTimeline(.delegate(.startAvailability(anchor))):
-                guard let editor = AvailabilityEditorFeature.State(
+                guard var editor = AvailabilityEditorFeature.State(
                     anchor: anchor,
                     now: now,
                     calendar: calendar,
@@ -708,6 +763,7 @@ struct AppFeature {
                     state.alertMessage = "この時間からは登録できません。今後14日以内の時間を選んでください。"
                     return .none
                 }
+                editor.usesDemoScenario = state.isDemo
                 state.availabilityEditor = editor
                 return .none
 
@@ -750,6 +806,8 @@ struct AppFeature {
                         range: range, now: now, calendar: calendar,
                         existing: state.snapshot?.availability ?? [], slotID: uuid()
                     )
+                    let isDemo = state.isDemo
+                    state.availabilityEditor?.usesDemoScenario = isDemo
                     return .none
                 }
                 let slot = AvailabilitySlot(
@@ -778,6 +836,8 @@ struct AppFeature {
                     existing: state.snapshot?.availability ?? [],
                     slotID: uuid()
                 )
+                let isDemo = state.isDemo
+                state.availabilityEditor?.usesDemoScenario = isDemo
                 return .none
 
             case .homeTimeline(.delegate):
@@ -864,17 +924,33 @@ struct AppFeature {
                 return .merge(.send(.reloadFriendships), .send(.reloadAvailability), .send(.reloadHostings), refreshScheduling(state))
 
             case .registerAvailabilityTapped:
-                state.calendarPresented = true
+                // Opens the editor sheet from the next quarter hour; works from any tab (3.4, 13.3).
                 return .send(.homeTimeline(.newAvailabilityTapped))
 
-            case .primaryActionTapped:
-                if state.snapshot?.friends.isEmpty ?? true { return .send(.showAddFriend(true)) }
-                return .send(.registerAvailabilityTapped)
-
-            case .dismissGuide:
-                state.firstMatchRecord.guide = .dismissed
-                saveFirstMatchRecord(state)
+            case let .showSettings(presented):
+                state.settingsPresented = presented
+                if !presented, state.permissionPickerOrigin == .settings {
+                    state.permissionPicker = nil
+                    state.permissionPickerOrigin = nil
+                }
                 return .none
+
+            case let .showHostingDetail(id):
+                state.hostingDetailID = id
+                return .none
+
+            case let .inviteFriendToggled(id):
+                state.homeInvite.toggle(id)
+                return .none
+
+            case let .inviteTimeSelected(time):
+                guard !state.homeInvite.friendIDs.isEmpty else { return .none }
+                state.homeInvite.time = time
+                return .none
+
+            case .inviteTapped:
+                guard let start = state.homeInvite.invitationStart else { return .none }
+                return .send(.startInvitation(start))
 
             case .inviteCodeShared:
                 state.firstMatchRecord.inviteCodeShared = true
@@ -919,8 +995,8 @@ struct AppFeature {
                     now: now,
                     operationID: uuid()
                 )
-                state.selectedTab = .home
-                return .none
+                // The sheet lives on MainTabView, so the current tab stays as it is (4.9).
+                return start.opensCustomTime ? .send(.composer(.presented(.customTimeSelected))) : .none
 
             case let .inviteFriendFromProfile(id):
                 return .send(.startInvitation(.friend(id)))
@@ -954,6 +1030,7 @@ struct AppFeature {
                     saveFirstMatchRecord(state)
                 }
                 state.composer = nil
+                state.homeInvite = HomeInviteSelection()
                 state.homeTimeline.selection = nil
                 state.calendarPresented = false
                 return .none
@@ -1048,6 +1125,7 @@ struct AppFeature {
                     state.hostingCancelOperationIDs = state.hostingCancelOperationIDs.filter { !$0.key.hasPrefix("\(id.uuidString)|") }
                 }
                 if isResponse { state.reply = nil }
+                if !isResponse, state.hostingDetailID == id { state.hostingDetailID = nil }
                 return .none
 
             case let .showInbox(presented):
@@ -1557,16 +1635,19 @@ struct AppFeature {
         firstMatchLocalStore.save(key, state.firstMatchRecord)
     }
 
-    /// Runs after every main-route action: completes the guide once a 参加OK exists (3.4)
+    /// Runs after every main-route action: keeps the invite card's choice valid (4.1)
     /// and shows each new 参加OK once as an in-app banner (8.1).
     private func evaluateFirstMatch(_ state: inout State) {
-        guard let snapshot = state.snapshot, state.accountKey != nil else { return }
-        loadFirstMatchRecord(&state)
-        if state.firstMatchRecord.guide == .active,
-           FirstMatchProgress.isCompleted(snapshot: snapshot, scheduling: state.automaticScheduling.snapshot) {
-            state.firstMatchRecord.guide = .completed
-            saveFirstMatchRecord(state)
+        guard let snapshot = state.snapshot else { return }
+        if state.homeInvite != HomeInviteSelection() {
+            let candidates = TimeCandidatePolicy.candidates(
+                now: now, calendar: calendar, availability: snapshot.availability,
+                activeHostingRanges: HomeDashboard.openInvitations(snapshot).map(\.candidateRange)
+            )
+            state.homeInvite.reconcile(friends: snapshot.friends, candidates: candidates)
         }
+        guard state.accountKey != nil else { return }
+        loadFirstMatchRecord(&state)
         let known = state.firstMatchRecord.seenParticipationKeys.union(state.shownParticipationKeys)
         let notices = ParticipationNoticeDetector.newNotices(hostings: snapshot.hostings, seenKeys: known)
         guard let latest = notices.last else { return }
@@ -1581,6 +1662,8 @@ struct AppFeature {
     /// Clears everything that belongs to the signed-in account (or the demo) at an account boundary,
     /// and invalidates in-flight results by advancing the revisions (requirement 11).
     private func resetAccountScopedState(_ state: inout State) {
+        state.permissionPicker = nil
+        state.permissionPickerOrigin = nil
         state.composer = nil
         state.reply = nil
         state.availabilityEditor = nil
@@ -1597,6 +1680,9 @@ struct AppFeature {
         state.inviteCodeInput = ""
         state.blockTarget = nil
         state.homeTimeline.selection = nil
+        state.homeInvite = HomeInviteSelection()
+        state.hostingDetailID = nil
+        state.settingsPresented = false
         state.hostingLoadError = false
         state.hostingRevision += 1
         state.availabilityRevision += 1

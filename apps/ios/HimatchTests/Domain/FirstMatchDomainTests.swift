@@ -175,89 +175,6 @@ struct ParticipationNoticeTests {
     }
 }
 
-@Suite("はじめての予定の段階")
-struct FirstMatchProgressTests {
-    private let now = at(1, 16)
-
-    private func snapshot(friends: Int = 0, availability: Bool = false, hostings: [Hosting] = [], invitations: [Hosting] = []) -> AppSnapshot {
-        var value = AppSnapshot.empty()
-        value.friends = (0..<friends).map { friend("友達\($0)") }
-        if availability {
-            let id = UUID()
-            value.availability = [AvailabilitySlot(id: id, interval: TimeIntervalRange(id: id, start: at(2, 19), end: at(2, 22)), category: nil, visibility: .privateUntilAccepted)]
-        }
-        value.hostings = hostings
-        value.invitations = invitations
-        return value
-    }
-
-    private func scheduling(enabled: Bool, permit friends: [FriendProfile] = [], proposals: [SchedulingProposal] = []) -> SchedulingSnapshot {
-        SchedulingSnapshot(enabled: enabled, permissions: friends.map { SchedulingPermission(friendId: $0.id, enabled: true) },
-                           proposals: proposals, notifications: [])
-    }
-
-    private func proposal(_ status: SchedulingProposal.Status, my: SchedulingProposal.Response = .pending) -> SchedulingProposal {
-        SchedulingProposal(id: UUID(), start: at(2, 19), end: at(2, 21), status: status, myResponse: my, version: 1,
-                           shareAcceptance: false, peer: nil, peerResponse: nil, feedback: nil)
-    }
-
-    private func evaluate(_ snapshot: AppSnapshot, _ scheduling: SchedulingSnapshot? = nil, record: FirstMatchRecord = FirstMatchRecord()) -> FirstMatchStep? {
-        FirstMatchProgress.evaluate(snapshot: snapshot, scheduling: scheduling, record: record, now: now)
-    }
-
-    @Test("友達0人はつながる段階で、共有済みかを保持する")
-    func connectStep() {
-        #expect(evaluate(snapshot()) == .connectFriends(codeShared: false))
-        var record = FirstMatchRecord()
-        record.inviteCodeShared = true
-        #expect(evaluate(snapshot(), record: record) == .connectFriends(codeShared: true))
-    }
-
-    @Test("友達がいれば暇・自動提案・友達別許可の準備を順に確認する")
-    func preparation() {
-        let value = snapshot(friends: 1)
-        #expect(evaluate(value) == .prepareProposals(FirstMatchReadiness(hasAvailability: false, proposalsEnabled: false, hasPermittedFriend: false)))
-        let withSlot = snapshot(friends: 1, availability: true)
-        #expect(evaluate(withSlot, scheduling(enabled: true)) == .prepareProposals(FirstMatchReadiness(hasAvailability: true, proposalsEnabled: true, hasPermittedFriend: false)))
-        #expect(evaluate(withSlot, scheduling(enabled: true, permit: withSlot.friends)) == .answerProposal(hasPendingProposal: false))
-    }
-
-    @Test("準備が整うと、届いた提案への参加OKを促す")
-    func answerStep() {
-        let value = snapshot(friends: 1, availability: true)
-        let pending = scheduling(enabled: true, permit: value.friends, proposals: [proposal(.pending)])
-        #expect(evaluate(value, pending) == .answerProposal(hasPendingProposal: true))
-        let answered = scheduling(enabled: true, permit: value.friends, proposals: [proposal(.pending, my: .accepted)])
-        #expect(evaluate(value, answered) == .answerProposal(hasPendingProposal: false))
-    }
-
-    @Test("提案で予定が確定するか、手動のお誘いで参加OKをやり取りすると完了")
-    func completion() {
-        #expect(FirstMatchProgress.isCompleted(snapshot: snapshot(friends: 1), scheduling: scheduling(enabled: true, proposals: [proposal(.confirmed, my: .accepted)])))
-        let accepted = makeHosting(
-            range: range(at(1, 19), at(1, 22)),
-            participants: [Participation(id: UUID(), friend: friend("田中"), approvedIntervals: [range(at(1, 19), at(1, 20))])]
-        )
-        #expect(FirstMatchProgress.isCompleted(snapshot: snapshot(friends: 1, hostings: [accepted]), scheduling: nil))
-        let answered = makeHosting(
-            range: range(at(1, 19), at(1, 22)), hostedByMe: false,
-            myInvitation: HostingInvitation(status: .accepted, version: 2, intervals: [range(at(1, 19), at(1, 20))])
-        )
-        #expect(FirstMatchProgress.isCompleted(snapshot: snapshot(friends: 1, invitations: [answered]), scheduling: nil))
-        #expect(evaluate(snapshot(friends: 1, invitations: [answered])) == nil)
-        #expect(!FirstMatchProgress.isCompleted(snapshot: snapshot(friends: 1), scheduling: scheduling(enabled: true, proposals: [proposal(.declined)])))
-    }
-
-    @Test("完了または閉じた案内は表示しない")
-    func hiddenAfterRecord() {
-        var record = FirstMatchRecord()
-        record.guide = .dismissed
-        #expect(evaluate(snapshot(), record: record) == nil)
-        record.guide = .completed
-        #expect(evaluate(snapshot(), record: record) == nil)
-    }
-}
-
 @Suite("端末内の記録")
 struct FirstMatchLocalStoreTests {
     @Test("アカウント別に保存・読込・削除する")
@@ -267,7 +184,7 @@ struct FirstMatchLocalStoreTests {
         defer { defaults.removePersistentDomain(forName: suite) }
         let store = FirstMatchLocalStore.userDefaults(defaults)
         var record = FirstMatchRecord()
-        record.guide = .completed
+        record.inviteCodeShared = true
         record.lastMeeting = LastMeeting(mode: .offline, area: .shibuya)
         store.save("user-a", record)
 
@@ -275,6 +192,19 @@ struct FirstMatchLocalStoreTests {
         #expect(store.load("user-b") == FirstMatchRecord())
         store.remove("user-a")
         #expect(store.load("user-a") == FirstMatchRecord())
+    }
+
+    @Test("削除した案内の guide キーを含む旧記録も、ほかの項目を保って読む")
+    func legacyRecordWithGuide() throws {
+        let suite = "FirstMatchLocalStoreTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let legacy = #"{"guide":"dismissed","inviteCodeShared":true,"lastMeeting":{"mode":"オンライン"},"seenParticipationKeys":["k1"]}"#
+        defaults.set(Data(legacy.utf8), forKey: "firstMatch.user-a")
+        let record = FirstMatchLocalStore.userDefaults(defaults).load("user-a")
+        #expect(record.inviteCodeShared)
+        #expect(record.lastMeeting == LastMeeting(mode: .online, area: nil))
+        #expect(record.seenParticipationKeys == ["k1"])
     }
 
     @Test("壊れた値は既定値として読む")

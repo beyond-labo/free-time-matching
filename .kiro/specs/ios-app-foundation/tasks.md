@@ -1,7 +1,7 @@
 ---
 type: Implementation Plan
 title: "iOS アプリ基盤実装計画"
-description: "TCA 導入から起動・認証・プロフィール・3タブ・統合検証までの計画"
+description: "TCA 導入から起動・認証・プロフィール・3タブと設定シート・統合検証までの計画"
 status: stable
 sources:
   - id: ios-app-foundation-design
@@ -47,9 +47,9 @@ kiro:
   - _Depends: 2_
 
 - [ ] 4. 3タブと共通異常状態を合成する
-  - AppFeature が排他的 route と suspension を所有し、ホーム・友達・設定のプレースホルダと logout を表示する。
+  - AppFeature が排他的 route と suspension を所有し、ホーム・予定・友達のタブ、ホーム上部から開く設定シート、logout を表示する。タブと設定シートの実装は ios-first-match-flow タスク 11.5 で行う。
   - _Requirements: 3.1, 3.2, 3.3, 4.1, 4.2, 4.3, 4.4, 4.5_
-  - _Boundary: AppFeature, MainTabFeature_
+  - _Boundary: AppFeature, MainTabView, SettingsSheet_
   - _Depends: 3_
 
 - [ ] 5. 基盤の単体・Reducer・起動検証を完了する

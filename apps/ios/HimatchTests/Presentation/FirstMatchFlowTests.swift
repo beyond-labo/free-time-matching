@@ -50,7 +50,7 @@ struct FirstMatchDemoTests {
         #expect(store.state.snapshot?.invitations.first?.isHostedByMe == false)
     }
 
-    @Test("デモ友達の申請を承認すると友達がつながる")
+    @Test("デモ友達の申請を承認すると申請した1人だけとつながる")
     func demoFriendRequestConnects() async {
         let store = makeStore()
         await store.send(.startDemo(.noFriends))
@@ -60,7 +60,7 @@ struct FirstMatchDemoTests {
         let requestID = try! #require(store.state.snapshot?.requests.first?.id)
         await store.send(.acceptRequest(requestID))
         await store.receive(\.snapshotMutationCompleted)
-        #expect(store.state.snapshot?.friends.count == 3)
+        #expect(store.state.snapshot?.friends.map(\.displayName) == ["りく"])
         #expect(store.state.snapshot?.requests.isEmpty == true)
     }
 }
@@ -112,18 +112,18 @@ struct InvitationComposerFeatureTests {
         #expect(value.missingItem == .time)
     }
 
-    @Test("不足項目は時間・友達・会い方・エリアの順で解消される")
+    @Test("不足項目は友達・時間・会い方・エリアの順で解消される")
     func missingItemsInOrder() async {
         let store = store(state(.blank))
+        #expect(store.state.missingItem == .friends)
+        await store.send(.friendToggled(tanaka.id)) {
+            $0.selectedFriendIDs = [tanaka.id]
+            $0.operationID = UUID(0)
+        }
         #expect(store.state.missingItem == .time)
         await store.send(.candidateSelected("tonight")) {
             $0.selectedCandidateID = "tonight"
             $0.range = QuarterRange(start: t(1, 19), end: t(1, 22))
-            $0.operationID = UUID(0)
-        }
-        #expect(store.state.missingItem == .friends)
-        await store.send(.friendToggled(tanaka.id)) {
-            $0.selectedFriendIDs = [tanaka.id]
             $0.operationID = UUID(1)
         }
         #expect(store.state.missingItem == .mode)
@@ -137,6 +137,45 @@ struct InvitationComposerFeatureTests {
             $0.operationID = UUID(3)
         }
         #expect(store.state.missingItem == nil)
+    }
+
+    @Test("誘うカードから開くと友達と時間を要約し、残りは会い方だけ")
+    func homeStartSummarizes() {
+        let tonight = candidates()[0]
+        let value = state(.home(friendIDs: [sato.id, tanaka.id], time: .candidate(tonight)))
+        #expect(value.selectedFriendIDs == [sato.id, tanaka.id])
+        #expect(value.range == QuarterRange(start: t(1, 19), end: t(1, 22)))
+        #expect(value.selectedCandidateID == tonight.id)
+        #expect(value.summary == .init(showsWho: true, showsWhen: true))
+        #expect(value.missingItem == .mode)
+    }
+
+    @Test("誘うカードで「ほかの日時」を選ぶと日時の選択欄を開いて始める")
+    func homeCustomOpensPickers() async {
+        let start = InvitationStart.home(friendIDs: [tanaka.id], time: .custom)
+        #expect(start.opensCustomTime)
+        #expect(!InvitationStart.home(friendIDs: [tanaka.id], time: .candidate(candidates()[0])).opensCustomTime)
+        let value = state(start)
+        #expect(value.summary == .init(showsWho: true, showsWhen: false))
+        #expect(value.range == nil)
+        let store = store(value)
+        await store.send(.customTimeSelected) {
+            $0.isCustomTime = true
+            $0.range = QuarterRange(start: t(1, 16, 15), end: t(1, 18, 15))
+            $0.operationID = UUID(0)
+        }
+        #expect(store.state.missingItem == .mode)
+    }
+
+    @Test("「変える」で要約を解き、両方解くと要約を消す。外れた友達は選ばない")
+    func editSummary() async {
+        let value = state(.home(friendIDs: [tanaka.id, UUID(77)], time: .candidate(candidates()[0])))
+        #expect(value.selectedFriendIDs == [tanaka.id])
+        let store = store(value)
+        await store.send(.editWhenTapped) { $0.summary = .init(showsWho: true, showsWhen: false) }
+        await store.send(.editWhoTapped) { $0.summary = nil }
+        #expect(store.state.selectedFriendIDs == [tanaka.id])
+        #expect(store.state.range != nil)
     }
 
     @Test("送信すると新規範囲を未選択・非公開の暇として下書きを返す")
@@ -241,8 +280,8 @@ struct InvitationReplyFeatureTests {
 struct HomeDashboardTests {
     let now = t(1, 16)
 
-    private func make(_ snapshot: AppSnapshot, scheduling: SchedulingSnapshot? = nil, record: FirstMatchRecord = FirstMatchRecord()) -> HomeDashboard {
-        HomeDashboard.make(snapshot: snapshot, scheduling: scheduling, record: record, now: now, calendar: clock.calendar)
+    private func make(_ snapshot: AppSnapshot, record: FirstMatchRecord = FirstMatchRecord()) -> HomeDashboard {
+        HomeDashboard.make(snapshot: snapshot, record: record, now: now, calendar: clock.calendar)
     }
 
     private func snapshot(friends: Int) -> AppSnapshot {
@@ -251,81 +290,174 @@ struct HomeDashboardTests {
         return value
     }
 
-    private func proposal(_ status: SchedulingProposal.Status, my: SchedulingProposal.Response = .pending) -> SchedulingProposal {
-        SchedulingProposal(id: UUID(), start: t(2, 19), end: t(2, 21), status: status, myResponse: my, version: 1,
-                           shareAcceptance: false, peer: nil, peerResponse: nil, feedback: nil)
-    }
-
-    @Test("友達0人でも案内と暇の登録があり、主操作は友達の招待")
+    @Test("友達0人は友達をつなげる案内だけで、共有後は待ち状態になる")
     func noFriends() {
         let home = make(snapshot(friends: 0))
-        #expect(home.sections.map(\.kind) == ["guide", "availability"])
-        #expect(home.primaryAction == .inviteFriendCode)
+        #expect(home.sections == [.connectFriends(codeShared: false)])
         #expect(home.noticeCount == 0)
+        var record = FirstMatchRecord()
+        record.inviteCodeShared = true
+        #expect(make(snapshot(friends: 0), record: record).sections == [.connectFriends(codeShared: true)])
     }
 
-    @Test("友達がいると準備の案内を出し、主操作は暇の登録、自分で誘う候補は副経路")
-    func friendsGuidePreparation() {
-        let home = make(snapshot(friends: 2), scheduling: .empty)
-        #expect(home.sections.map(\.kind) == ["guide", "availability", "timeCandidates"])
-        if case let .guide(step, count) = home.sections[0] {
-            #expect(step == .prepareProposals(FirstMatchReadiness(hasAvailability: false, proposalsEnabled: false, hasPermittedFriend: false)))
-            #expect(count == 2)
-        } else { Issue.record("guide missing") }
-        #expect(home.primaryAction == .registerAvailability)
+    @Test("友達がいると誘うカードに時間候補を載せ、暇や候補だけの区分は出さない")
+    func friendsShowInviteCard() {
+        var value = snapshot(friends: 2)
+        value.availability = [AvailabilitySlot(id: UUID(5), interval: TimeIntervalRange(start: t(3, 10), end: t(3, 12)))]
+        let home = make(value)
+        #expect(home.sections.map(\.kind) == ["invite"])
+        if case let .invite(candidates) = home.sections[0] {
+            #expect(candidates.map(\.id).contains("tonight"))
+            #expect(candidates.contains { $0.kind == .availability(UUID(5)) })
+        } else { Issue.record("invite card missing") }
     }
 
-    @Test("区分は申請・提案・届いたお誘い・案内・決まった予定・自分のお誘い・暇・自分で誘うの順")
+    @Test("区分はやること・誘うカード・お誘い中の順、やることは申請 → 返事の開始順")
     func sectionOrder() {
         var value = snapshot(friends: 1)
-        value.requests = [FriendRequest(id: UUID(), person: friend("ゆい"), direction: .incoming)]
-        value.invitations = [makeHosting(range: TimeIntervalRange(start: t(2, 19), end: t(2, 22)), hostedByMe: false,
-                                         myInvitation: HostingInvitation(status: .pending, version: 1, intervals: nil))]
-        value.hostings = [makeHosting(range: TimeIntervalRange(start: t(1, 19), end: t(1, 22)))]
-        let scheduling = SchedulingSnapshot(enabled: true, permissions: [], proposals: [proposal(.pending)], notifications: [])
-        var record = FirstMatchRecord()
-        record.guide = .active
-        let home = make(value, scheduling: scheduling, record: record)
-        #expect(home.sections.map(\.kind) == ["friendRequests", "proposals", "invitationsToAnswer", "guide", "myInvitations", "availability", "timeCandidates"])
+        let request = FriendRequest(id: UUID(1), person: friend("ゆい"), direction: .incoming)
+        value.requests = [request, FriendRequest(id: UUID(2), person: friend("けん"), direction: .outgoing)]
+        let later = makeHosting(id: UUID(3), range: TimeIntervalRange(start: t(3, 19), end: t(3, 22)), hostedByMe: false,
+                                myInvitation: HostingInvitation(status: .pending, version: 1, intervals: nil))
+        let sooner = makeHosting(id: UUID(4), range: TimeIntervalRange(start: t(2, 19), end: t(2, 22)), hostedByMe: false,
+                                 myInvitation: HostingInvitation(status: .pending, version: 1, intervals: nil))
+        value.invitations = [later, sooner]
+        let ownLater = makeHosting(id: UUID(6), range: TimeIntervalRange(start: t(4, 19), end: t(4, 22)))
+        let ownSooner = makeHosting(id: UUID(7), range: TimeIntervalRange(start: t(1, 19), end: t(1, 22)))
+        value.hostings = [ownLater, ownSooner]
+        let home = make(value)
+        #expect(home.sections.map(\.kind) == ["todo", "invite", "openInvitations"])
+        #expect(home.sections[0] == .todo([.friendRequest(request), .answer(sooner), .answer(later)]))
+        #expect(home.sections[2] == .openInvitations([ownSooner, ownLater]))
         #expect(home.noticeCount == 3)
-
-        let confirmed = SchedulingSnapshot(enabled: true, permissions: [], proposals: [proposal(.confirmed, my: .accepted)], notifications: [])
-        let afterPlan = make(snapshot(friends: 1), scheduling: confirmed)
-        #expect(afterPlan.sections.map(\.kind) == ["confirmedPlans", "availability", "timeCandidates"])
     }
 
-    @Test("案内を閉じた後に自動提案がオフなら提案区分でオフを知らせる")
-    func proposalsOffBanner() {
-        var record = FirstMatchRecord()
-        record.guide = .dismissed
-        let home = make(snapshot(friends: 1), scheduling: .empty, record: record)
-        #expect(home.sections.first == .proposals([], proposalsOff: true))
-    }
-
-    @Test("案内終了後は案内を出さず、未読の参加OKを件数に数える")
-    func afterGuide() {
+    @Test("未読の参加OKを件数に数え、既読にすると数えない")
+    func unreadParticipation() {
         var value = snapshot(friends: 1)
         value.hostings = [makeHosting(
             range: TimeIntervalRange(start: t(1, 19), end: t(1, 22)),
             participants: [Participation(id: UUID(), friend: friend("田中"), approvedIntervals: [TimeIntervalRange(start: t(1, 19), end: t(1, 20))])]
         )]
-        let home = make(value)
-        #expect(!home.sections.map(\.kind).contains("guide"))
-        #expect(home.noticeCount == 1)
+        #expect(make(value).noticeCount == 1)
         var record = FirstMatchRecord()
         record.seenParticipationKeys = ParticipationNoticeDetector.activeKeys(hostings: value.hostings)
         #expect(make(value, record: record).noticeCount == 0)
     }
 
-    @Test("回答済みのお誘いと提案は件数に数えない")
-    func answeredNotCounted() {
+    @Test("自動提案はホームに区分も行も作らず、自分が未回答で開始前の提案だけを件数に数える")
+    func proposalsOnlyCount() {
+        func proposal(_ id: Int, start: Date, _ status: SchedulingProposal.Status, my: SchedulingProposal.Response) -> SchedulingProposal {
+            SchedulingProposal(id: UUID(id), start: start, end: start.addingTimeInterval(7200), status: status, myResponse: my, version: 1,
+                               shareAcceptance: false, peer: nil, peerResponse: nil, feedback: nil)
+        }
+        let scheduling = SchedulingSnapshot(enabled: true, permissions: [], proposals: [
+            proposal(1, start: t(2, 19), .pending, my: .pending),
+            proposal(2, start: t(2, 19), .pending, my: .accepted),
+            proposal(3, start: t(1, 15), .pending, my: .pending),
+            proposal(4, start: t(3, 19), .confirmed, my: .accepted),
+        ], notifications: [])
+        let value = snapshot(friends: 1)
+        let home = HomeDashboard.make(snapshot: value, scheduling: scheduling, record: FirstMatchRecord(), now: now, calendar: clock.calendar)
+        #expect(home.sections.map(\.kind) == ["invite"])
+        #expect(home.noticeCount == 1)
+        let plans = PlansDashboard.make(snapshot: value, now: now)
+        #expect(plans.sections == [.openInvitations([]), .answeredInvitations([]), .availability([], busyIDs: [])])
+    }
+
+    @Test("回答済みのお誘いはホームに出さず、件数にも数えない")
+    func answeredStaysOffHome() {
         var value = snapshot(friends: 1)
         value.invitations = [makeHosting(range: TimeIntervalRange(start: t(2, 19), end: t(2, 22)), hostedByMe: false,
                                          myInvitation: HostingInvitation(status: .accepted, version: 2, intervals: [TimeIntervalRange(start: t(2, 19), end: t(2, 20))]))]
-        #expect(make(value).noticeCount == 0)
-        #expect(make(value).sections.map(\.kind).contains("invitationsToAnswer"))
-        let answered = SchedulingSnapshot(enabled: true, permissions: [], proposals: [proposal(.pending, my: .accepted)], notifications: [])
-        #expect(make(snapshot(friends: 1), scheduling: answered).noticeCount == 0)
+        let home = make(value)
+        #expect(home.noticeCount == 0)
+        #expect(home.sections.map(\.kind) == ["invite"])
+    }
+}
+
+@Suite("予定タブ投影")
+struct PlansDashboardTests {
+    let now = t(1, 16)
+
+    @Test("空でも3区分を順に持つ")
+    func alwaysThreeSections() {
+        let plans = PlansDashboard.make(snapshot: .empty(), now: now)
+        #expect(plans.sections == [.openInvitations([]), .answeredInvitations([]), .availability([], busyIDs: [])])
+    }
+
+    @Test("返事したお誘いは参加OKと見送りの終了前だけ、暇は今後を開始順にお誘い中と重なるものを示す")
+    func contents() {
+        var value = AppSnapshot.empty()
+        let accepted = makeHosting(id: UUID(1), range: TimeIntervalRange(start: t(3, 19), end: t(3, 22)), hostedByMe: false,
+                                   myInvitation: HostingInvitation(status: .accepted, version: 2, intervals: [TimeIntervalRange(start: t(3, 19), end: t(3, 20))]))
+        let declined = makeHosting(id: UUID(2), range: TimeIntervalRange(start: t(2, 19), end: t(2, 22)), hostedByMe: false,
+                                   myInvitation: HostingInvitation(status: .declined, version: 2, intervals: nil))
+        let pending = makeHosting(id: UUID(3), range: TimeIntervalRange(start: t(2, 10), end: t(2, 12)), hostedByMe: false,
+                                  myInvitation: HostingInvitation(status: .pending, version: 1, intervals: nil))
+        let ended = makeHosting(id: UUID(4), range: TimeIntervalRange(start: t(1, 10), end: t(1, 12)), hostedByMe: false,
+                                myInvitation: HostingInvitation(status: .accepted, version: 2, intervals: [TimeIntervalRange(start: t(1, 10), end: t(1, 11))]))
+        value.invitations = [accepted, declined, pending, ended]
+        let own = makeHosting(id: UUID(5), range: TimeIntervalRange(start: t(1, 19), end: t(1, 22)))
+        value.hostings = [own]
+        let busy = AvailabilitySlot(id: UUID(6), interval: TimeIntervalRange(start: t(1, 18), end: t(1, 23)))
+        let free = AvailabilitySlot(id: UUID(7), interval: TimeIntervalRange(start: t(2, 13), end: t(2, 15)))
+        let past = AvailabilitySlot(id: UUID(8), interval: TimeIntervalRange(start: t(1, 9), end: t(1, 11)))
+        value.availability = [free, past, busy]
+        let plans = PlansDashboard.make(snapshot: value, now: now)
+        #expect(plans.sections == [
+            .openInvitations([own]),
+            .answeredInvitations([declined, accepted]),
+            .availability([busy, free], busyIDs: [busy.id]),
+        ])
+    }
+}
+
+@Suite("誘うカードの選択")
+struct HomeInviteSelectionTests {
+    let now = t(1, 16)
+    let tanaka = friend("田中")
+    let sato = friend("佐藤")
+
+    private var candidates: [TimeCandidate] {
+        TimeCandidatePolicy.candidates(now: now, calendar: clock.calendar, availability: [], activeHostingRanges: [])
+    }
+
+    @Test("不足項目は友達 → 時間の順で、そろうと選んだ順のまま作成画面の開始値になる")
+    func missingAndStart() {
+        let candidates = candidates
+        var selection = HomeInviteSelection()
+        #expect(selection.missingItem == .friends)
+        #expect(selection.invitationStart == nil)
+        selection.toggle(sato.id)
+        selection.toggle(tanaka.id)
+        #expect(selection.missingItem == .time)
+        selection.time = .candidate(candidates[0])
+        #expect(selection.missingItem == nil)
+        #expect(selection.invitationStart == .home(friendIDs: [sato.id, tanaka.id], time: .candidate(candidates[0])))
+    }
+
+    @Test("友達を全員外すと時間も外れる")
+    func clearingFriendsClearsTime() {
+        var selection = HomeInviteSelection(friendIDs: [tanaka.id], time: .custom)
+        selection.toggle(tanaka.id)
+        #expect(selection == HomeInviteSelection())
+    }
+
+    @Test("外れた友達と消えた候補を除き、作り直した同じ候補は選んだままにする")
+    func reconcile() {
+        let candidates = candidates
+        var selection = HomeInviteSelection(friendIDs: [tanaka.id, sato.id], time: .candidate(candidates[0]))
+        let rebuilt = self.candidates
+        selection.reconcile(friends: [sato], candidates: rebuilt)
+        #expect(selection.friendIDs == [sato.id])
+        #expect(selection.isSelected(candidates[0]))
+        #expect(selection.time == .candidate(rebuilt[0]))
+        selection.reconcile(friends: [sato], candidates: Array(candidates.dropFirst()))
+        #expect(selection.time == nil)
+        selection.time = .custom
+        selection.reconcile(friends: [], candidates: candidates)
+        #expect(selection == HomeInviteSelection())
     }
 }
 
@@ -370,7 +502,6 @@ struct FirstMatchRootTests {
         await store.send(.hostingLoadCompleted([accepted], [], revision: 0, userID: "user-1"))
         #expect(store.state.participationBanner?.title == "田中さんが参加OK")
         #expect(HomeDashboard.make(snapshot: store.state.snapshot!, record: store.state.firstMatchRecord, now: now, calendar: clock.calendar).noticeCount == 1)
-        #expect(records.load("user-1").guide == .completed)
 
         await store.send(.participationBannerDismissed)
         await store.send(.homeAppeared)
@@ -399,19 +530,148 @@ struct FirstMatchRootTests {
         #expect(store.state.participationBanner?.title == "田中さんが時間を変えました")
     }
 
-    @Test("案内を閉じる・コード共有を記録し、アカウント削除で記録を消す")
-    func guideRecordLifecycle() async {
+    @Test("コード共有を記録して案内を待ち状態にし、アカウント削除で記録と設定シートを閉じる")
+    func codeShareRecordLifecycle() async {
         var snapshot = AppSnapshot.empty()
         snapshot.inviteCode = InviteCode(value: "HIMA-TEST", expiresAt: t(8, 0))
         let records = FirstMatchLocalStore.inMemory()
         let store = store(snapshot, records: records)
         await store.send(.inviteCodeShared)
         #expect(records.load("user-1").inviteCodeShared)
-        #expect(FirstMatchProgress.evaluate(snapshot: store.state.snapshot!, scheduling: nil, record: store.state.firstMatchRecord, now: now) == .connectFriends(codeShared: true))
-        await store.send(.dismissGuide)
-        #expect(records.load("user-1").guide == .dismissed)
+        let home = HomeDashboard.make(snapshot: store.state.snapshot!, record: store.state.firstMatchRecord, now: now, calendar: clock.calendar)
+        #expect(home.sections == [.connectFriends(codeShared: true)])
+        await store.send(.showSettings(true)) { $0.settingsPresented = true }
         await store.send(.deletionSubmitted(AccountDeletionReceipt(reference: "DEL-1", status: .accepted, statusToken: "token", message: nil)))
         #expect(records.load("user-1") == FirstMatchRecord())
+        #expect(!store.state.settingsPresented)
+    }
+
+    @Test("誘うカードで選ぶと、タブを変えずに要約付きの作成画面を開く")
+    func inviteCardOpensComposer() async {
+        var snapshot = AppSnapshot.empty()
+        snapshot.friends = [tanaka]
+        let store = store(snapshot, records: .inMemory())
+        await store.send(.selectTab(.plans)) { $0.selectedTab = .plans }
+        await store.send(.inviteTapped)
+        #expect(store.state.composer == nil)
+        await store.send(.inviteTimeSelected(.custom))
+        #expect(store.state.homeInvite.time == nil)
+        await store.send(.inviteFriendToggled(tanaka.id)) { $0.homeInvite.friendIDs = [tanaka.id] }
+        await store.send(.inviteTimeSelected(.custom)) { $0.homeInvite.time = .custom }
+        await store.send(.inviteTapped)
+        await store.receive(\.startInvitation)
+        await store.receive(\.composer.presented.customTimeSelected)
+        #expect(store.state.selectedTab == .plans)
+        #expect(store.state.composer?.selectedFriendIDs == [tanaka.id])
+        #expect(store.state.composer?.summary == .init(showsWho: true, showsWhen: false))
+        #expect(store.state.composer?.isCustomTime == true)
+        // Closing keeps the choice; only a successful send clears it.
+        await store.send(.composer(.presented(.closeTapped)))
+        await store.receive(\.composer.presented.delegate.close)
+        #expect(store.state.homeInvite.friendIDs == [tanaka.id])
+    }
+
+    @Test("作成に成功すると誘うカードの選択を空に戻し、失敗では残す")
+    func creationResetsSelection() async {
+        var snapshot = AppSnapshot.empty()
+        snapshot.friends = [tanaka]
+        let created = makeHosting(id: UUID(80), range: TimeIntervalRange(start: t(1, 19), end: t(1, 22)), friends: [tanaka])
+        var response = AppSnapshot.empty()
+        response.friends = [tanaka]
+        response.hostings = [created]
+        let responseSnapshot = response
+        let attempts = LockIsolated(0)
+        var client = HimatchClient.productionPlaceholder
+        client.createHosting = { _ in
+            attempts.withValue { $0 += 1 }
+            if attempts.value == 1 { throw BackendClientError.response(503, "混雑") }
+            return responseSnapshot
+        }
+        let store = store(snapshot, records: .inMemory(), client: client)
+        let tonight = TimeCandidatePolicy.candidates(now: now, calendar: clock.calendar, availability: [], activeHostingRanges: [])[0]
+        await store.send(.inviteFriendToggled(tanaka.id))
+        await store.send(.inviteTimeSelected(.candidate(tonight)))
+        await store.send(.inviteTapped)
+        await store.receive(\.startInvitation)
+        await store.send(.composer(.presented(.modeSelected(.online))))
+        await store.send(.composer(.presented(.submitTapped)))
+        await store.receive(\.composer.presented.delegate.submit)
+        await store.receive(\.hostingCreationFailed)
+        #expect(store.state.composer != nil)
+        #expect(store.state.homeInvite.friendIDs == [tanaka.id])
+        await store.send(.composer(.presented(.submitTapped)))
+        await store.receive(\.composer.presented.delegate.submit)
+        await store.receive(\.hostingCreated)
+        #expect(store.state.composer == nil)
+        #expect(store.state.sentInvitation?.id == created.id)
+        #expect(store.state.homeInvite == HomeInviteSelection())
+    }
+
+    @Test("友達が外れると誘うカードの選択から外れ、時間も外れる")
+    func removedFriendLeavesSelection() async {
+        var snapshot = AppSnapshot.empty()
+        snapshot.friends = [tanaka]
+        var state = AppFeature.State()
+        state.route = .main
+        state.isDemo = true
+        state.snapshot = snapshot
+        let store = TestStore(initialState: state) { AppFeature() } withDependencies: {
+            $0.firstMatchLocalStore = .inMemory()
+            $0.date.now = now
+            $0.calendar = clock.calendar
+            $0.uuid = .incrementing
+        }
+        store.exhaustivity = .off
+        await store.send(.inviteFriendToggled(tanaka.id))
+        await store.send(.inviteTimeSelected(.custom))
+        #expect(store.state.homeInvite.missingItem == nil)
+        await store.send(.snapshotMutationCompleted(AppSnapshot.empty()))
+        #expect(store.state.homeInvite == HomeInviteSelection())
+    }
+
+    @Test("設定シートはログアウトで閉じ、既定のタブはホーム")
+    func settingsClosesOnLogout() async {
+        var state = AppFeature.State()
+        state.route = .main
+        state.isDemo = true
+        state.snapshot = .empty()
+        let store = TestStore(initialState: state) { AppFeature() } withDependencies: {
+            $0.firstMatchLocalStore = .inMemory()
+            $0.date.now = now
+            $0.calendar = clock.calendar
+        }
+        store.exhaustivity = .off
+        #expect(store.state.selectedTab == .home)
+        await store.send(.showSettings(true)) { $0.settingsPresented = true }
+        await store.send(.logoutTapped)
+        await store.receive(\.logoutCompleted)
+        #expect(!store.state.settingsPresented)
+        #expect(store.state.route == .onboarding)
+    }
+
+    @Test("お誘いの詳細は取消の成功とタブの切り替えで閉じる")
+    func hostingDetailCloses() async {
+        let own = hosting()
+        var snapshot = AppSnapshot.empty()
+        snapshot.friends = [tanaka]
+        snapshot.hostings = [own]
+        var cancelled = own
+        cancelled.status = .cancelled
+        var response = AppSnapshot.empty()
+        response.hostings = [cancelled]
+        let responseSnapshot = response
+        var client = HimatchClient.productionPlaceholder
+        client.cancelHosting = { _, _, _ in responseSnapshot }
+        let store = store(snapshot, records: .inMemory(), client: client)
+        await store.send(.showHostingDetail(own.id)) { $0.hostingDetailID = own.id }
+        await store.send(.cancelHosting(own.id))
+        await store.receive(\.hostingMutationCompleted)
+        #expect(store.state.hostingDetailID == nil)
+        await store.send(.showHostingDetail(own.id)) { $0.hostingDetailID = own.id }
+        await store.send(.selectTab(.plans)) {
+            $0.selectedTab = .plans
+            $0.hostingDetailID = nil
+        }
     }
 
     @Test("返事の delegate は既存の回答操作に変換し、成功で画面を閉じる")
@@ -498,8 +758,9 @@ struct FirstMatchDemoPathTests {
         await store.receive(\.profileSaved)
         #expect(store.state.route == .main)
 
-        await store.send(.primaryActionTapped)
-        await store.receive(\.showAddFriend)
+        #expect(HomeDashboard.make(snapshot: store.state.snapshot!, record: store.state.firstMatchRecord, now: now, calendar: clock.calendar)
+            .sections == [.connectFriends(codeShared: false)])
+        await store.send(.showAddFriend(true))
         #expect(store.state.addFriendPresented)
         await store.send(.inviteCodeShared)
         await store.send(.showAddFriend(false))
@@ -508,13 +769,18 @@ struct FirstMatchDemoPathTests {
         let request = store.state.snapshot!.requests[0]
         await store.send(.acceptRequest(request.id))
         await store.receive(\.snapshotMutationCompleted)
-        #expect(store.state.snapshot?.friends.count == 3)
+        #expect(store.state.snapshot?.friends.map(\.displayName) == ["りく"])
 
-        let candidates = TimeCandidatePolicy.candidates(
-            now: now, calendar: clock.calendar, availability: store.state.snapshot!.availability, activeHostingRanges: []
-        )
-        await store.send(.startInvitation(.candidate(candidates[0])))
-        await store.send(.composer(.presented(.allFriendsToggled)))
+        let dashboard = HomeDashboard.make(snapshot: store.state.snapshot!, record: store.state.firstMatchRecord, now: now, calendar: clock.calendar)
+        guard case let .invite(candidates) = dashboard.sections.first(where: { $0.kind == "invite" }) else {
+            Issue.record("the invite card should replace the guide"); return
+        }
+        let riku = store.state.snapshot!.friends[0]
+        await store.send(.inviteFriendToggled(riku.id))
+        await store.send(.inviteTimeSelected(.candidate(candidates[0])))
+        await store.send(.inviteTapped)
+        await store.receive(\.startInvitation)
+        #expect(store.state.composer?.missingItem == .mode)
         await store.send(.composer(.presented(.modeSelected(.online))))
         await store.send(.composer(.presented(.submitTapped)))
         await store.receive(\.composer.presented.delegate.submit)
@@ -525,8 +791,11 @@ struct FirstMatchDemoPathTests {
         await store.send(.demoAcceptanceTapped(hostingID))
         await store.receive(\.snapshotMutationCompleted)
         #expect(store.state.participationBanner != nil)
-        #expect(store.state.firstMatchRecord.guide == .completed)
         #expect(store.state.snapshot?.hostings.first { $0.id == hostingID }?.participants.count == 1)
+        let home = HomeDashboard.make(snapshot: store.state.snapshot!, record: store.state.firstMatchRecord, now: now, calendar: clock.calendar)
+        #expect(home.sections.map(\.kind) == ["invite", "openInvitations"])
+        await store.send(.showHostingDetail(hostingID))
+        #expect(store.state.hostingDetailID == hostingID)
     }
 
     @Test("友達ありから届いたお誘いに返事できる")
@@ -557,16 +826,18 @@ struct FirstMatchDemoPathTests {
         #expect(store.state.reply == nil)
         let home = HomeDashboard.make(snapshot: store.state.snapshot!, record: store.state.firstMatchRecord, now: now, calendar: clock.calendar)
         #expect(home.noticeCount == 0)
-        #expect(store.state.firstMatchRecord.guide == .completed)
+        #expect(!home.sections.map(\.kind).contains("todo"))
+        let plans = PlansDashboard.make(snapshot: store.state.snapshot!, now: now)
+        #expect(plans.sections.contains { if case let .answeredInvitations(items) = $0 { items.map(\.id) == [invitation.id] } else { false } })
     }
 }
 
 @MainActor
-@Suite("自動提案を主軸にしたデモ")
+@Suite("自動提案のデモ")
 struct FirstMatchAutomaticDemoTests {
     let now = t(1, 16)
 
-    @Test("友達ありから暇を登録し自動提案を許可すると、提案に参加OKして予定が決まる")
+    @Test("友達ありで自動提案をオンにし選択画面で友達を選ぶと、お知らせの提案に参加OKして予定が決まる")
     func proposalConfirmsPlan() async throws {
         let scenario = HimatchPrototypeScenario(now: now, seed: .withFriends)
         let store = TestStore(initialState: AppFeature.State()) { AppFeature() } withDependencies: {
@@ -589,21 +860,30 @@ struct FirstMatchAutomaticDemoTests {
         let friendID = try #require(store.state.snapshot?.friends.first?.id)
         await store.send(.automaticScheduling(.send(.settings(true))))
         await store.receive(\.automaticScheduling.mutationCompleted)
-        await store.send(.automaticScheduling(.send(.permission(friendID, true))))
-        await store.receive(\.automaticScheduling.mutationCompleted)
-        let readiness = FirstMatchProgress.evaluate(
-            snapshot: store.state.snapshot!, scheduling: store.state.automaticScheduling.snapshot,
-            record: store.state.firstMatchRecord, now: now
-        )
-        #expect(readiness == .answerProposal(hasPendingProposal: false))
+        // Friends are chosen in 「提案してよい友達」 from the settings sheet (14.2, 14.3).
+        await store.send(.showSettings(true))
+        await store.send(.showPermissionPicker(.settings))
+        #expect(store.state.permissionPicker?.selected.isEmpty == true)
+        await store.send(.permissionPicker(.presented(.toggled(friendID))))
+        await store.send(.permissionPicker(.presented(.saveTapped)))
+        await store.receive(\.permissionPicker.presented.saveFinished)
+        await store.receive(\.permissionPicker.presented.delegate.saved)
+        await store.receive(\.automaticScheduling.loaded)
+        #expect(store.state.permissionPicker == nil)
+        #expect(store.state.automaticScheduling.snapshot?.permits(friendID) == true)
+        await store.send(.showSettings(false))
 
         await store.send(.demoProposalTapped)
         await store.receive(\.automaticScheduling.loaded)
         let proposal = try #require(store.state.automaticScheduling.snapshot?.proposals.first)
         #expect(proposal.status == .pending)
+        // The proposal is answered in お知らせ: Home only counts it (2.6, 2.9).
         let home = HomeDashboard.make(snapshot: store.state.snapshot!, scheduling: store.state.automaticScheduling.snapshot,
                                       record: store.state.firstMatchRecord, now: now, calendar: clock.calendar)
-        #expect(home.sections.map(\.kind).first == "proposals")
+        let without = HomeDashboard.make(snapshot: store.state.snapshot!, scheduling: nil,
+                                         record: store.state.firstMatchRecord, now: now, calendar: clock.calendar)
+        #expect(home.noticeCount == without.noticeCount + 1)
+        #expect(home.sections.map(\.kind) == without.sections.map(\.kind))
 
         await store.send(.automaticScheduling(.send(.response(proposal.id, .accepted, shareAcceptance: false, version: proposal.version))))
         await store.receive(\.automaticScheduling.mutationCompleted)
@@ -611,7 +891,9 @@ struct FirstMatchAutomaticDemoTests {
         await store.receive(\.automaticScheduling.loaded)
         #expect(store.state.automaticScheduling.snapshot?.proposals.first?.status == .confirmed)
         #expect(store.state.automaticScheduling.snapshot?.proposals.first?.peer != nil)
-        #expect(store.state.firstMatchRecord.guide == .completed)
+        let afterPlan = HomeDashboard.make(snapshot: store.state.snapshot!, scheduling: store.state.automaticScheduling.snapshot,
+                                           record: store.state.firstMatchRecord, now: now, calendar: clock.calendar)
+        #expect(afterPlan.noticeCount == without.noticeCount)
     }
 }
 

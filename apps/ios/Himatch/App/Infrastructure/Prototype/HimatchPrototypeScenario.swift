@@ -256,15 +256,6 @@ actor HimatchPrototypeScenario {
         return state
     }
 
-    /// DEBUG demo: accepting a friend request also connects the other demo friends so invitations can be tried.
-    func connectDemoFriends() -> AppSnapshot {
-        for friend in Self.demoFriends where !state.friends.contains(where: { $0.id == friend.id }) {
-            state.friends.append(friend)
-        }
-        state.requests.removeAll()
-        return state
-    }
-
     /// DEBUG demo: the next invited friend without an answer accepts part of the host's open invitation.
     func simulateAcceptance(hostingID: UUID) -> AppSnapshot {
         guard let index = state.hostings.firstIndex(where: { $0.id == hostingID && $0.status == .recruiting }) else { return state }

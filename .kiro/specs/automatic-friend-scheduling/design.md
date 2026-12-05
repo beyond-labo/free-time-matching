@@ -78,7 +78,7 @@ graph LR
 | supabase/tests/automatic_scheduling.test.sql | 実DBの認可・頻度・確定・安全・並行条件 |
 | apps/ios/Himatch/AutomaticScheduling | Domain/Model、Application/Port・UseCase、Infrastructure/Adapter、Presentation/Reducer・View |
 | apps/ios/Himatch/App/Composition | 実認証依存とAPNs接続 |
-| apps/ios/Himatch/App/Presentation | Home・Inbox・友達・設定への委譲、session世代管理 |
+| apps/ios/Himatch/App/Presentation | Inbox・設定シート・友達プロフィール・提案してよい友達の選択画面への委譲、ホームのお知らせ件数、session世代管理 |
 | apps/ios/HimatchTests | 新DTO/Reducer/統合と既存Home/Siri回帰 |
 
 ## Components and Interfaces
@@ -130,7 +130,7 @@ iOSは明示操作でOS許可を求め、token/environmentを本人へ登録す�
 
 新機能Reducerがsnapshot、送信操作ID、optional shareAcceptance（初期false）、失敗、領域revisionを所有する。AppFeatureはnavigationとCompositionへ接続する。UseCase→Port→Adapterを通す。
 起動・foreground・受信箱と関連変更後に再取得し、旧session/旧revision応答を破棄する。送信中に重複操作を止め、結果不明なら同操作IDとpayloadで再試行する。競合が確定したら再取得し新状態へ戻る。
-Home/Inboxに匿名提案と実confirmed予定、友達に本人の友達別許可、設定に全体許可・通知許可を表示する。OK共有は任意スイッチで、日時の再選択と別確認は不要。
+Inbox（お知らせ）に自分が未回答・回答済みの匿名提案、実confirmed予定、取消を既存の `SchedulingProposalCard` で表示し、回答・取消・通報・ブロックはこのFeatureのActionのまま送る。ホームと予定タブには提案と確定予定の行を作らず、ホームのお知らせ件数に自分が未回答の提案を数える。全体許可・通知許可はホーム上部から開く設定シートの自動提案の区分に置き、全体のスイッチと「提案してよい友達（N人中M人）」の行から選択画面（`ProposalPermissionPickerFeature`）を開く。選択画面は保存済みの許可から初期化し、選択の差分を `.permission(friendID, enabled)` として友達ごとに順に送り、友達ごとの操作IDを再試行で使い回す。一部の失敗は選択を保持して再試行させる。友達プロフィールには友達別のスイッチを置かず、提案してよい友達に入っているかの表示と選択画面への入口を置く。相手の許可状態は表示しない。友達別の許可を一括で保存するBackend APIは追加しない。区分と遷移の詳細は [ios-first-match-flow の設計](../ios-first-match-flow/design.md)「タブと設定（AppFeature・MainTabView）」「ProposalPermissionPickerFeature」に従う。OK共有は任意スイッチで、日時の再選択と別確認は不要。
 実施後feedbackは任意で、遊べた/煩わしい/プライバシー懸念を保存する。未回答を遊べたとしない。計測はこれらの事実と母数で行い、個人の暇を一般ログへ出さない。
 
 ## System Flows

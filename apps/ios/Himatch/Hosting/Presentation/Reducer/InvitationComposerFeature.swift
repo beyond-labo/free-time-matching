@@ -1,28 +1,46 @@
 import ComposableArchitecture
 import Foundation
 
-/// Where the composer was opened from; the given time or friend is carried over without re-entry (4.4–4.6).
+/// Where the composer was opened from; the given time or friend is carried over without re-entry (4.5, 4.8, 4.9).
 enum InvitationStart: Equatable, Sendable {
     case blank
+    /// 「ほかの日時」: opens with the date and time pickers already shown.
+    case customTime
     case candidate(TimeCandidate)
     case range(QuarterRange)
     case friend(UUID)
+    /// Home's invite card: the chosen friends and time, shown as a summary (4.5, 5.1).
+    case home(friendIDs: [UUID], time: HomeInviteTime)
+
+    /// The parent sends `customTimeSelected` right after presenting so the pickers start open.
+    var opensCustomTime: Bool {
+        switch self {
+        case .customTime, .home(_, .custom): true
+        default: false
+        }
+    }
+}
+
+/// The time picked on Home's invite card: a candidate or 「ほかの日時」.
+enum HomeInviteTime: Equatable, Sendable {
+    case candidate(TimeCandidate)
+    case custom
 }
 
 /// Input state of the 「友達を誘う」 screen. API calls, idempotency and conflicts stay in the parent (ios-hosting 7.x).
 @Reducer
 struct InvitationComposerFeature {
     enum MissingItem: Equatable, Sendable {
-        case time
         case friends
+        case time
         case mode
         case area
         case availabilityMetadata
 
         var message: String {
             switch self {
-            case .time: "いつにするか選んでください"
             case .friends: "誘う友達を選んでください"
+            case .time: "いつにするか選んでください"
             case .mode: "オンラインか会うかを選んでください"
             case .area: "会うエリアを選んでください"
             case .availabilityMetadata: "重なるあなたの暇の設定を選んでください"
@@ -36,8 +54,15 @@ struct InvitationComposerFeature {
         var chosen: HostingAvailabilityMetadata?
     }
 
+    /// Which already-chosen items are folded into the summary card (5.1). nil shows every section.
+    struct Summary: Equatable, Sendable {
+        var showsWho: Bool
+        var showsWhen: Bool
+    }
+
     @ObservableState
     struct State: Equatable {
+        var summary: Summary?
         var range: QuarterRange?
         var selectedCandidateID: String?
         var isCustomTime = false
@@ -72,7 +97,7 @@ struct InvitationComposerFeature {
             self.mode = lastMeeting?.mode
             self.area = lastMeeting?.mode == .offline ? lastMeeting?.area : nil
             switch start {
-            case .blank:
+            case .blank, .customTime:
                 break
             case let .candidate(candidate):
                 range = QuarterRange(start: candidate.range.start, end: candidate.range.end)
@@ -83,13 +108,21 @@ struct InvitationComposerFeature {
                 isCustomTime = selectedCandidateID == nil
             case let .friend(id):
                 if friends.contains(where: { $0.id == id }) { selectedFriendIDs = [id] }
+            case let .home(friendIDs, time):
+                selectedFriendIDs = Set(friendIDs.filter { id in friends.contains { $0.id == id } })
+                if case let .candidate(candidate) = time {
+                    range = QuarterRange(start: candidate.range.start, end: candidate.range.end)
+                    selectedCandidateID = candidate.id
+                }
+                let showsWhen = range != nil
+                summary = selectedFriendIDs.isEmpty && !showsWhen ? nil : Summary(showsWho: !selectedFriendIDs.isEmpty, showsWhen: showsWhen)
             }
             Self.resolveAvailabilityMetadata(&self)
         }
 
         var missingItem: MissingItem? {
-            if range == nil { return .time }
             if selectedFriendIDs.isEmpty { return .friends }
+            if range == nil { return .time }
             guard let mode else { return .mode }
             if mode == .offline, area == nil { return .area }
             if let availabilityConflict, availabilityConflict.chosen == nil { return .availabilityMetadata }
@@ -136,6 +169,8 @@ struct InvitationComposerFeature {
     }
 
     enum Action: Equatable {
+        case editWhoTapped
+        case editWhenTapped
         case candidateSelected(String)
         case customTimeSelected
         case daySelected(Date)
@@ -165,6 +200,16 @@ struct InvitationComposerFeature {
     var body: some ReducerOf<Self> {
         Reduce { state, action in
             switch action {
+            case .editWhoTapped:
+                state.summary?.showsWho = false
+                Self.dropEmptySummary(&state)
+                return .none
+
+            case .editWhenTapped:
+                state.summary?.showsWhen = false
+                Self.dropEmptySummary(&state)
+                return .none
+
             case let .candidateSelected(id):
                 guard let candidate = state.candidates.first(where: { $0.id == id }) else { return .none }
                 state.selectedCandidateID = id
@@ -264,6 +309,10 @@ struct InvitationComposerFeature {
                 return .none
             }
         }
+    }
+
+    private static func dropEmptySummary(_ state: inout State) {
+        if let summary = state.summary, !summary.showsWho, !summary.showsWhen { state.summary = nil }
     }
 
     /// Every meaningful input change gets a new operation ID so a retry never replays a different payload.

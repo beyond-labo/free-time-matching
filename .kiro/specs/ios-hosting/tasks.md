@@ -24,16 +24,18 @@ kiro:
   - _Boundary: HostingDomain, BackendHostingAdapter_
   - _Depends: backend-hosting_
 
-- [x] 2. ホームの各入口から手動のお誘いを作る
-  - 「自分で誘う」、時間候補、既存暇の詳細、カレンダーの選択範囲、友達プロフィールから `InvitationComposerFeature` を開き、引き継いだ範囲または友達と会い方を保持して実Backendへ送る。未登録範囲はお誘い作成と原子的に暇へ登録する。
+- [ ] 2. 各入口から手動のお誘いを作る
+  - ホームの誘うカード（選んだ友達と時間）、予定タブの暇の「この時間で誘う」、既存暇の詳細、カレンダーの選択範囲、友達一覧・友達プロフィールから `InvitationComposerFeature` を開き、引き継いだ範囲または友達と会い方を保持して実Backendへ送る。未登録範囲はお誘い作成と原子的に暇へ登録する。
+  - 再評価（2026-12-05）: 改訂した 1.1 の入口のうち、誘うカード（`InvitationStart.home`）と予定タブの暇からの開始は旧検証（「自分で誘う」と時間候補の区分）では証明されないため未完に戻した。カレンダー範囲・暇の詳細・友達プロフィールからの開始、送信と暇の原子的登録の既存の検証は再利用できる。新しい入口の実装と検証は ios-first-match-flow タスク 11.3・11.6・11.7 が行う。
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 7.2_
   - _Boundary: InvitationComposerFeature, InvitationComposerView, InvitationStart, AppFeature_
   - _Depends: 1, ios-availability_
 
-- [x] 3. お誘い受信・選択肢からの返事・見送り・取消を実装する
-  - Home / Inbox で最新状態を取得し、候補全体・前半・後半・15分単位の時間指定から1つを選んで参加OKまたは見送りを送る。ホストは参加OKだけを確認でき、お誘い中の部分を一般の暇と区別する。
+- [ ] 3. お誘い受信・選択肢からの返事・見送り・取消を実装する
+  - ホーム・予定タブ・お知らせで最新状態を取得し、候補全体・前半・後半・15分単位の時間指定から1つを選んで参加OKまたは見送りを送る。ホストは参加OKだけを確認でき、お誘い中の部分を一般の暇と区別する。
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 5.1, 5.2, 5.3, 5.4, 5.5, 6.1, 6.2, 6.3, 6.4_
-  - _Boundary: InvitationReplyFeature, InvitationReplyView, ReplyChoicePolicy, HomeDashboard, AppFeature_
+  - 再評価（2026-12-05）: 改訂した 6.1 のホーム表示（やることの返事が必要なお誘い、お誘い中の参加OKの人数、名前と時間・全員そろう時間・取消はお誘いの詳細、変更・撤回は予定タブの返事したお誘い）は旧検証（ホームのカードに名前と時間を出す構成）では証明されないため未完に戻した。返事の選択肢・見送り・取消・競合の既存の検証は再利用できる。新しい表示の実装と検証は ios-first-match-flow タスク 11.4・11.6・11.7 が行い、その完了を確認してから完了にする。
+  - _Boundary: InvitationReplyFeature, InvitationReplyView, ReplyChoicePolicy, HomeDashboard, PlansDashboard, HostingDetailView, AppFeature_
   - _Depends: 1, 2_
 
 - [ ] 4. 実Backend経路を検証する

@@ -8,7 +8,7 @@ TCA 1.26.1による初版UIが存在し、認証・プロフィール・友達�
 
 起動時は削除受付状態・セッション・プロフィールの順に遷移先を確定する。メイン画面へ進んだ後、友達情報と本人の暇時間は並行取得し、それぞれの画面内に読み込み状態と再試行を表示する。読み取り中に共通の全面オーバーレイは出さない。
 
-ホームは状態を持たない投影 `HomeDashboard` が、友達申請、遊ぶ時間の提案、届いたお誘い、はじめての予定の案内、決まった予定、自分のお誘い、自分の暇（常時表示）、自分で誘うの順に区分とお知らせ件数を決める。主操作は友達0人のときは「友達を招待する」、それ以外は「暇を登録」とする。遊ぶ時間の提案と確定予定は `AutomaticSchedulingFeature` の状態と Action、`SchedulingProposalCard` の表示を再利用する。お誘いの作成と返事は子 Reducer（`InvitationComposerFeature`、`InvitationReplyFeature`）に入力と検証を分け、API 呼び出し、operationID、競合時の再取得は Root の `AppFeature` が担う。アカウントが切り替わると `resetAccountScopedState` で画面・操作中・端末内の投影状態を破棄し、お誘いの書き込み結果 Action は開始時の `owner` と現在の owner が一致する場合だけ反映する。ホームの引き下げ更新 `homeRefreshed` は友達・暇・お誘い・自動提案をまとめて再取得する。DEBUG デモは `DemoScenarioClient` と `AutomaticSchedulingEffects.routingDemo` を使い、所有者 `"demo"` だけを Prototype の手動のお誘いと自動提案へ経路選択する。シナリオとデモ client は `#if DEBUG` で Release から除外する。詳細は [はじめての予定動線の設計](../../.kiro/specs/ios-first-match-flow/design.md)。
+ホームは状態を持たない投影 `HomeDashboard` が区分（やること、誘うカードまたは友達をつなげる案内、お誘い中）と順序、お知らせ件数を決める。件数には自分が未回答の自動提案を含めるが、提案の行はホームにも予定タブにも置かない。予定タブは同じく `PlansDashboard` が区分（お誘い中、返事したお誘い、あなたの暇）を決める。誘うカードの選択は保存しない値型 `HomeInviteSelection` として `AppFeature` に置き、友達の解除や時刻の経過による候補の消滅に合わせて整える。タブはホーム・予定・友達で、設定、作成、返事、暇の登録、お知らせ、送信結果は `MainTabView` のシートとして、どのタブからもタブを変えずに開く。お誘いの作成と返事は子 Reducer（`InvitationComposerFeature`、`InvitationReplyFeature`）に入力と検証を分け、API 呼び出し、operationID、競合時の再取得は Root の `AppFeature` が担う。自動提案の回答はお知らせの `SchedulingProposalCard`、全体のオン・オフは設定シートの `ProposalSettingsSection` が担う。「提案してよい友達」は子 Reducer `ProposalPermissionPickerFeature` が選択を持ち、保存時に変更した友達だけを既存の `permission` 命令で順に送り、友達ごとの操作IDを再試行で使い回す。選択画面は設定シートと友達プロフィールの NavigationStack に、開いた場所（`permissionPickerOrigin`）に応じて積む。参加OKの新着は既存の募集取得結果と端末内の既読キーを比べて検出する。招待コードの共有済み、会い方の前回値、既読キーはアカウント別に UserDefaults へ保存する（`FirstMatchLocalStore`。表示名や時刻は保存しない）。アカウントが切り替わると `resetAccountScopedState` で画面・操作中・選択画面・端末内の投影状態を破棄し、お誘いの書き込み結果 Action は開始時の `owner` と現在の owner が一致する場合だけ反映する。引き下げ更新 `homeRefreshed` は友達・暇・お誘い・自動提案をまとめて再取得する。DEBUG デモは `DemoScenarioClient` と `AutomaticSchedulingEffects.routingDemo` を使い、所有者 `"demo"` だけを Prototype の手動のお誘いと自動提案へ経路選択する。シナリオとデモ client は `#if DEBUG` で Release から除外する。詳細は [はじめての予定動線の設計](../../.kiro/specs/ios-first-match-flow/design.md)。
 
 TCA は State、Action、Reducer、Effect、Store によって状態変化と副作用を扱います。
 Store は状態と Action の処理を駆動し、Reducer が遷移と実行する Effect を定義します。
@@ -155,3 +155,5 @@ Siri専用Clientは書込後の再取得を行わず、通常画面は従来ど�
 詳細は[仕様](../../.kiro/specs/ios-siri-actions/design.md)と[検証記録](../testing/ios-siri-actions.md)を参照してください。
 
 変更記録: 2026-10-04、予定の設定・調整の負荷を最小化する共通方針とSiri公開に対応し、共通実runtimeと入力引継ぎを追加しました。
+
+変更記録: 2026-12-05、ホームを旧ベース（やること・誘うカード・お誘い中）と予定タブの3区分に戻し、自動提案をお知らせ・設定シート・友達プロフィールの選択画面へ移しました。
