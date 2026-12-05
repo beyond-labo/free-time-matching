@@ -26,14 +26,9 @@ struct DemoScenarioClient: Sendable {
     var simulatePeerAcceptance: @Sendable (_ proposalID: UUID) async -> SchedulingSnapshot
 
     static func live(_ scenario: HimatchPrototypeScenario) -> Self {
-        var business = scenario.client()
-        let accept = business.acceptRequest
-        business.acceptRequest = { id in
-            _ = await accept(id)
-            return await scenario.connectDemoFriends()
-        }
+        // Accepting the demo request connects only the person who sent it, so the friend count matches what the user did.
         return Self(
-            business: business,
+            business: scenario.client(),
             reset: { seed in
                 await scenario.reset(seed: seed.scenarioSeed)
                 return await scenario.snapshot()

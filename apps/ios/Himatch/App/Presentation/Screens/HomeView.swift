@@ -1,8 +1,8 @@
 import ComposableArchitecture
 import SwiftUI
 
-/// Home tab: what to do now, decided plans and the invite card, built from the `HomeDashboard` projection
-/// (requirements 2–4, 8). Availability and the 14-day timeline live in the 予定 tab.
+/// Home tab: what to do now and the invite card, built from the `HomeDashboard` projection (requirements 2–4, 8).
+/// Availability and the 14-day timeline live in the 予定 tab; automatic proposals live in お知らせ (2.9, 14.1).
 struct HomeView: View {
     @Bindable var store: StoreOf<AppFeature>
     @Environment(\.calendar) private var calendar
@@ -45,9 +45,6 @@ struct HomeView: View {
             .navigationDestination(item: Binding(get: { store.selectedTab == .home ? store.hostingDetailID : nil }, set: { store.send(.showHostingDetail($0)) })) { id in
                 HostingDetailView(hostingID: id, store: store)
             }
-            .navigationDestination(item: Binding(get: { store.selectedTab == .home ? store.proposalDetailID : nil }, set: { store.send(.showProposalDetail($0)) })) { id in
-                ProposalDetailView(proposalID: id, store: store)
-            }
             .task { store.send(.homeAppeared) }
         }
     }
@@ -85,17 +82,6 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: HimatchSpacing.xs) {
                 SectionHeader("やること")
                 TodoSection(items: items, now: now, store: store)
-                let scheduling = store.automaticScheduling
-                if scheduling.showsStatus {
-                    SchedulingStatusView(store: store.scope(state: \.automaticScheduling, action: \.automaticScheduling))
-                }
-            }
-        case let .confirmedPlans(proposals):
-            VStack(alignment: .leading, spacing: HimatchSpacing.xs) {
-                SectionHeader("決まった予定")
-                ForEach(proposals) { proposal in
-                    ConfirmedPlanRow(proposal: proposal, now: now) { store.send(.showProposalDetail(proposal.id)) }
-                }
             }
         case let .invite(candidates):
             InviteCard(friends: snapshot.friends, candidates: candidates, now: now, store: store)
@@ -153,7 +139,9 @@ struct HomeView: View {
     static func canSimulateProposal(_ snapshot: AppSnapshot, scheduling: SchedulingSnapshot?) -> Bool {
         guard let scheduling, scheduling.enabled,
               !scheduling.proposals.contains(where: { $0.status == .pending }) else { return false }
-        return FirstMatchProgress.readiness(snapshot: snapshot, scheduling: scheduling, now: Date()).isReady
+        let now = Date()
+        return snapshot.availability.contains { $0.interval.end > now }
+            && snapshot.friends.contains { scheduling.permits($0.id) }
     }
 
     @ViewBuilder

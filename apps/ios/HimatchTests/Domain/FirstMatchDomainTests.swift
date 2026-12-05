@@ -175,44 +175,6 @@ struct ParticipationNoticeTests {
     }
 }
 
-@Suite("自動提案の準備")
-struct FirstMatchReadinessTests {
-    private let now = at(1, 16)
-
-    private func snapshot(friends: Int = 0, availabilityEnd: Date? = nil) -> AppSnapshot {
-        var value = AppSnapshot.empty()
-        value.friends = (0..<friends).map { friend("友達\($0)") }
-        if let end = availabilityEnd {
-            let id = UUID()
-            value.availability = [AvailabilitySlot(id: id, interval: TimeIntervalRange(id: id, start: at(1, 10), end: end), category: nil, visibility: .privateUntilAccepted)]
-        }
-        return value
-    }
-
-    private func scheduling(enabled: Bool, permit friends: [FriendProfile] = []) -> SchedulingSnapshot {
-        SchedulingSnapshot(enabled: enabled, permissions: friends.map { SchedulingPermission(friendId: $0.id, enabled: true) },
-                           proposals: [], notifications: [])
-    }
-
-    @Test("暇・自動提案・友達別許可を本人の設定だけで判定する")
-    func readiness() {
-        let empty = FirstMatchProgress.readiness(snapshot: snapshot(friends: 1), scheduling: nil, now: now)
-        #expect(empty == FirstMatchReadiness(hasAvailability: false, proposalsEnabled: false, hasPermittedFriend: false))
-        #expect(!empty.isReady)
-        let value = snapshot(friends: 1, availabilityEnd: at(2, 22))
-        let ready = FirstMatchProgress.readiness(snapshot: value, scheduling: scheduling(enabled: true, permit: value.friends), now: now)
-        #expect(ready.isReady)
-        let notPermitted = FirstMatchProgress.readiness(snapshot: value, scheduling: scheduling(enabled: true), now: now)
-        #expect(notPermitted == FirstMatchReadiness(hasAvailability: true, proposalsEnabled: true, hasPermittedFriend: false))
-    }
-
-    @Test("終わった暇は準備済みとして数えない")
-    func endedAvailability() {
-        let readiness = FirstMatchProgress.readiness(snapshot: snapshot(friends: 1, availabilityEnd: at(1, 12)), scheduling: nil, now: now)
-        #expect(!readiness.hasAvailability)
-    }
-}
-
 @Suite("端末内の記録")
 struct FirstMatchLocalStoreTests {
     @Test("アカウント別に保存・読込・削除する")

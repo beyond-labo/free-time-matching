@@ -50,7 +50,7 @@ struct FirstMatchDemoTests {
         #expect(store.state.snapshot?.invitations.first?.isHostedByMe == false)
     }
 
-    @Test("デモ友達の申請を承認すると友達がつながる")
+    @Test("デモ友達の申請を承認すると申請した1人だけとつながる")
     func demoFriendRequestConnects() async {
         let store = makeStore()
         await store.send(.startDemo(.noFriends))
@@ -60,7 +60,7 @@ struct FirstMatchDemoTests {
         let requestID = try! #require(store.state.snapshot?.requests.first?.id)
         await store.send(.acceptRequest(requestID))
         await store.receive(\.snapshotMutationCompleted)
-        #expect(store.state.snapshot?.friends.count == 3)
+        #expect(store.state.snapshot?.friends.map(\.displayName) == ["りく"])
         #expect(store.state.snapshot?.requests.isEmpty == true)
     }
 }
@@ -280,33 +280,19 @@ struct InvitationReplyFeatureTests {
 struct HomeDashboardTests {
     let now = t(1, 16)
 
-    private func make(_ snapshot: AppSnapshot, scheduling: SchedulingSnapshot? = nil, record: FirstMatchRecord = FirstMatchRecord()) -> HomeDashboard {
-        HomeDashboard.make(snapshot: snapshot, scheduling: scheduling, record: record, now: now, calendar: clock.calendar)
+    private func make(_ snapshot: AppSnapshot, record: FirstMatchRecord = FirstMatchRecord()) -> HomeDashboard {
+        HomeDashboard.make(snapshot: snapshot, record: record, now: now, calendar: clock.calendar)
     }
 
-    private func snapshot(friends: Int, availability: Bool = false) -> AppSnapshot {
+    private func snapshot(friends: Int) -> AppSnapshot {
         var value = AppSnapshot.empty()
         value.friends = (0..<friends).map { friend("友達\($0)") }
-        if availability {
-            value.availability = [AvailabilitySlot(id: UUID(5), interval: TimeIntervalRange(start: t(3, 10), end: t(3, 12)))]
-        }
         return value
     }
 
-    private func proposal(_ id: Int, day: Int = 2, _ status: SchedulingProposal.Status, my: SchedulingProposal.Response = .pending) -> SchedulingProposal {
-        SchedulingProposal(id: UUID(id), start: t(day, 19), end: t(day, 21), status: status, myResponse: my, version: 1,
-                           shareAcceptance: false, peer: nil, peerResponse: nil, feedback: nil)
-    }
-
-    /// Everything prepared, so 「やること」 has no preparation rows.
-    private func ready(_ snapshot: AppSnapshot, proposals: [SchedulingProposal] = []) -> SchedulingSnapshot {
-        SchedulingSnapshot(enabled: true, permissions: snapshot.friends.map { SchedulingPermission(friendId: $0.id, enabled: true) },
-                           proposals: proposals, notifications: [])
-    }
-
-    @Test("友達0人は友達をつなげる案内だけで、準備の行は出さず、共有後は待ち状態になる")
+    @Test("友達0人は友達をつなげる案内だけで、共有後は待ち状態になる")
     func noFriends() {
-        let home = make(snapshot(friends: 0), scheduling: .empty)
+        let home = make(snapshot(friends: 0))
         #expect(home.sections == [.connectFriends(codeShared: false)])
         #expect(home.noticeCount == 0)
         var record = FirstMatchRecord()
@@ -314,27 +300,11 @@ struct HomeDashboardTests {
         #expect(make(snapshot(friends: 0), record: record).sections == [.connectFriends(codeShared: true)])
     }
 
-    @Test("友達がいると、終わっていない準備を暇 → 自動提案 → 提案してよい友達の順でやることに出す")
-    func preparationRows() {
-        let value = snapshot(friends: 2)
-        let home = make(value, scheduling: .empty)
-        #expect(home.sections.map(\.kind) == ["todo", "invite"])
-        #expect(home.sections[0] == .todo([.prepare(.registerAvailability), .prepare(.enableProposals), .prepare(.permitFriends)]))
-        #expect(home.noticeCount == 0)
-        let prepared = snapshot(friends: 2, availability: true)
-        #expect(make(prepared, scheduling: ready(prepared)).sections.map(\.kind) == ["invite"])
-    }
-
-    @Test("自動提案の状態を読み込む前は、オンにする行と許可の行を出さない")
-    func preparationBeforeLoad() {
-        let home = make(snapshot(friends: 1), scheduling: nil)
-        #expect(home.sections[0] == .todo([.prepare(.registerAvailability)]))
-    }
-
-    @Test("誘うカードに時間候補を載せ、暇や候補だけの区分は出さない")
-    func inviteCard() {
-        let value = snapshot(friends: 2, availability: true)
-        let home = make(value, scheduling: ready(value))
+    @Test("友達がいると誘うカードに時間候補を載せ、暇や候補だけの区分は出さない")
+    func friendsShowInviteCard() {
+        var value = snapshot(friends: 2)
+        value.availability = [AvailabilitySlot(id: UUID(5), interval: TimeIntervalRange(start: t(3, 10), end: t(3, 12)))]
+        let home = make(value)
         #expect(home.sections.map(\.kind) == ["invite"])
         if case let .invite(candidates) = home.sections[0] {
             #expect(candidates.map(\.id).contains("tonight"))
@@ -342,7 +312,7 @@ struct HomeDashboardTests {
         } else { Issue.record("invite card missing") }
     }
 
-    @Test("区分はやること・決まった予定・誘うカード・お誘い中の順、やることは提案 → 申請 → 返事 → 準備")
+    @Test("区分はやること・誘うカード・お誘い中の順、やることは申請 → 返事の開始順")
     func sectionOrder() {
         var value = snapshot(friends: 1)
         let request = FriendRequest(id: UUID(1), person: friend("ゆい"), direction: .incoming)
@@ -355,40 +325,11 @@ struct HomeDashboardTests {
         let ownLater = makeHosting(id: UUID(6), range: TimeIntervalRange(start: t(4, 19), end: t(4, 22)))
         let ownSooner = makeHosting(id: UUID(7), range: TimeIntervalRange(start: t(1, 19), end: t(1, 22)))
         value.hostings = [ownLater, ownSooner]
-        let laterProposal = proposal(10, day: 4, .pending)
-        let soonerProposal = proposal(11, day: 3, .pending)
-        let plan = proposal(12, day: 5, .confirmed, my: .accepted)
-        let scheduling = SchedulingSnapshot(enabled: true, permissions: [], proposals: [laterProposal, plan, soonerProposal], notifications: [])
-        let home = make(value, scheduling: scheduling)
-        #expect(home.sections.map(\.kind) == ["todo", "confirmedPlans", "invite", "openInvitations"])
-        #expect(home.sections[0] == .todo([
-            .proposal(soonerProposal), .proposal(laterProposal), .friendRequest(request), .answer(sooner), .answer(later),
-            .prepare(.registerAvailability), .prepare(.permitFriends),
-        ]))
-        #expect(home.sections[1] == .confirmedPlans([plan]))
-        #expect(home.sections[3] == .openInvitations([ownSooner, ownLater]))
-        #expect(home.noticeCount == 5)
-    }
-
-    @Test("決まった予定はホームに直近3件だけ、終わったものは出さない")
-    func confirmedPlansLimit() {
-        let value = snapshot(friends: 1, availability: true)
-        let plans = (2...6).reversed().map { proposal($0, day: $0, .confirmed, my: .accepted) }
-        let ended = SchedulingProposal(id: UUID(20), start: t(1, 13), end: t(1, 15), status: .confirmed, myResponse: .accepted, version: 1,
-                                       shareAcceptance: false, peer: nil, peerResponse: nil, feedback: nil)
-        let home = make(value, scheduling: ready(value, proposals: plans + [ended]))
-        #expect(home.sections[0] == .confirmedPlans([plans[4], plans[3], plans[2]]))
-    }
-
-    @Test("返事済み・始まった・終わった提案はやることに出さず、件数にも数えない")
-    func answeredProposalsStayOff() {
-        let value = snapshot(friends: 1, availability: true)
-        let started = SchedulingProposal(id: UUID(3), start: t(1, 15), end: t(1, 18), status: .pending, myResponse: .pending, version: 1,
-                                         shareAcceptance: false, peer: nil, peerResponse: nil, feedback: nil)
-        let proposals = [proposal(1, .pending, my: .accepted), proposal(2, .declined, my: .declined), started]
-        let home = make(value, scheduling: ready(value, proposals: proposals))
-        #expect(home.sections.map(\.kind) == ["invite"])
-        #expect(home.noticeCount == 0)
+        let home = make(value)
+        #expect(home.sections.map(\.kind) == ["todo", "invite", "openInvitations"])
+        #expect(home.sections[0] == .todo([.friendRequest(request), .answer(sooner), .answer(later)]))
+        #expect(home.sections[2] == .openInvitations([ownSooner, ownLater]))
+        #expect(home.noticeCount == 3)
     }
 
     @Test("未読の参加OKを件数に数え、既読にすると数えない")
@@ -404,12 +345,32 @@ struct HomeDashboardTests {
         #expect(make(value, record: record).noticeCount == 0)
     }
 
+    @Test("自動提案はホームに区分も行も作らず、自分が未回答で開始前の提案だけを件数に数える")
+    func proposalsOnlyCount() {
+        func proposal(_ id: Int, start: Date, _ status: SchedulingProposal.Status, my: SchedulingProposal.Response) -> SchedulingProposal {
+            SchedulingProposal(id: UUID(id), start: start, end: start.addingTimeInterval(7200), status: status, myResponse: my, version: 1,
+                               shareAcceptance: false, peer: nil, peerResponse: nil, feedback: nil)
+        }
+        let scheduling = SchedulingSnapshot(enabled: true, permissions: [], proposals: [
+            proposal(1, start: t(2, 19), .pending, my: .pending),
+            proposal(2, start: t(2, 19), .pending, my: .accepted),
+            proposal(3, start: t(1, 15), .pending, my: .pending),
+            proposal(4, start: t(3, 19), .confirmed, my: .accepted),
+        ], notifications: [])
+        let value = snapshot(friends: 1)
+        let home = HomeDashboard.make(snapshot: value, scheduling: scheduling, record: FirstMatchRecord(), now: now, calendar: clock.calendar)
+        #expect(home.sections.map(\.kind) == ["invite"])
+        #expect(home.noticeCount == 1)
+        let plans = PlansDashboard.make(snapshot: value, now: now)
+        #expect(plans.sections == [.openInvitations([]), .answeredInvitations([]), .availability([], busyIDs: [])])
+    }
+
     @Test("回答済みのお誘いはホームに出さず、件数にも数えない")
     func answeredStaysOffHome() {
-        var value = snapshot(friends: 1, availability: true)
+        var value = snapshot(friends: 1)
         value.invitations = [makeHosting(range: TimeIntervalRange(start: t(2, 19), end: t(2, 22)), hostedByMe: false,
                                          myInvitation: HostingInvitation(status: .accepted, version: 2, intervals: [TimeIntervalRange(start: t(2, 19), end: t(2, 20))]))]
-        let home = make(value, scheduling: ready(value))
+        let home = make(value)
         #expect(home.noticeCount == 0)
         #expect(home.sections.map(\.kind) == ["invite"])
     }
@@ -419,18 +380,13 @@ struct HomeDashboardTests {
 struct PlansDashboardTests {
     let now = t(1, 16)
 
-    private func proposal(_ id: Int, day: Int, _ status: SchedulingProposal.Status, my: SchedulingProposal.Response) -> SchedulingProposal {
-        SchedulingProposal(id: UUID(id), start: t(day, 19), end: t(day, 21), status: status, myResponse: my, version: 1,
-                           shareAcceptance: false, peer: nil, peerResponse: nil, feedback: nil)
-    }
-
-    @Test("空でも4区分を順に持つ")
-    func alwaysFourSections() {
+    @Test("空でも3区分を順に持つ")
+    func alwaysThreeSections() {
         let plans = PlansDashboard.make(snapshot: .empty(), now: now)
-        #expect(plans.sections == [.confirmedPlans([]), .openInvitations([]), .answered([]), .availability([], busyIDs: [])])
+        #expect(plans.sections == [.openInvitations([]), .answeredInvitations([]), .availability([], busyIDs: [])])
     }
 
-    @Test("決まった予定は全件、返事したものは提案とお誘いを開始順に、暇は今後を開始順にお誘い中と重なるものを示す")
+    @Test("返事したお誘いは参加OKと見送りの終了前だけ、暇は今後を開始順にお誘い中と重なるものを示す")
     func contents() {
         var value = AppSnapshot.empty()
         let accepted = makeHosting(id: UUID(1), range: TimeIntervalRange(start: t(3, 19), end: t(3, 22)), hostedByMe: false,
@@ -448,15 +404,10 @@ struct PlansDashboardTests {
         let free = AvailabilitySlot(id: UUID(7), interval: TimeIntervalRange(start: t(2, 13), end: t(2, 15)))
         let past = AvailabilitySlot(id: UUID(8), interval: TimeIntervalRange(start: t(1, 9), end: t(1, 11)))
         value.availability = [free, past, busy]
-        let plans = (2...6).reversed().map { proposal($0 + 20, day: $0, .confirmed, my: .accepted) }
-        let waiting = proposal(30, day: 4, .pending, my: .accepted)
-        let unanswered = proposal(31, day: 4, .pending, my: .pending)
-        let scheduling = SchedulingSnapshot(enabled: true, permissions: [], proposals: plans + [waiting, unanswered], notifications: [])
-        let result = PlansDashboard.make(snapshot: value, scheduling: scheduling, now: now)
-        #expect(result.sections == [
-            .confirmedPlans(plans.reversed()),
+        let plans = PlansDashboard.make(snapshot: value, now: now)
+        #expect(plans.sections == [
             .openInvitations([own]),
-            .answered([.invitation(declined), .invitation(accepted), .proposal(waiting)]),
+            .answeredInvitations([declined, accepted]),
             .availability([busy, free], busyIDs: [busy.id]),
         ])
     }
@@ -723,34 +674,6 @@ struct FirstMatchRootTests {
         }
     }
 
-    @Test("提案の詳細はタブの切り替えで閉じ、許可シートと設定シートはログアウトで閉じる")
-    func proposalDetailAndPermissionSheet() async {
-        var state = AppFeature.State()
-        state.route = .main
-        state.isDemo = true
-        state.snapshot = .empty()
-        let store = TestStore(initialState: state) { AppFeature() } withDependencies: {
-            $0.firstMatchLocalStore = .inMemory()
-            $0.date.now = now
-            $0.calendar = clock.calendar
-        }
-        store.exhaustivity = .off
-        let id = UUID(40)
-        await store.send(.showProposalDetail(id)) { $0.proposalDetailID = id }
-        await store.send(.selectTab(.home))
-        #expect(store.state.proposalDetailID == id)
-        await store.send(.selectTab(.plans)) {
-            $0.selectedTab = .plans
-            $0.proposalDetailID = nil
-        }
-        await store.send(.showPermissionSheet(true)) { $0.permissionSheetPresented = true }
-        await store.send(.showSettings(true)) { $0.settingsPresented = true }
-        await store.send(.logoutTapped)
-        await store.receive(\.logoutCompleted)
-        #expect(!store.state.permissionSheetPresented)
-        #expect(!store.state.settingsPresented)
-    }
-
     @Test("返事の delegate は既存の回答操作に変換し、成功で画面を閉じる")
     func replyDelegateUsesExistingResponse() async {
         let pending = makeHosting(
@@ -846,7 +769,7 @@ struct FirstMatchDemoPathTests {
         let request = store.state.snapshot!.requests[0]
         await store.send(.acceptRequest(request.id))
         await store.receive(\.snapshotMutationCompleted)
-        #expect(store.state.snapshot?.friends.first?.displayName == "りく")
+        #expect(store.state.snapshot?.friends.map(\.displayName) == ["りく"])
 
         let dashboard = HomeDashboard.make(snapshot: store.state.snapshot!, record: store.state.firstMatchRecord, now: now, calendar: clock.calendar)
         guard case let .invite(candidates) = dashboard.sections.first(where: { $0.kind == "invite" }) else {
@@ -905,7 +828,7 @@ struct FirstMatchDemoPathTests {
         #expect(home.noticeCount == 0)
         #expect(!home.sections.map(\.kind).contains("todo"))
         let plans = PlansDashboard.make(snapshot: store.state.snapshot!, now: now)
-        #expect(plans.sections.contains { $0 == .answered([.invitation(store.state.snapshot!.invitations[0])]) })
+        #expect(plans.sections.contains { if case let .answeredInvitations(items) = $0 { items.map(\.id) == [invitation.id] } else { false } })
     }
 }
 
@@ -939,19 +862,18 @@ struct FirstMatchAutomaticDemoTests {
         await store.receive(\.automaticScheduling.mutationCompleted)
         await store.send(.automaticScheduling(.send(.permission(friendID, true))))
         await store.receive(\.automaticScheduling.mutationCompleted)
-        let readiness = FirstMatchProgress.readiness(
-            snapshot: store.state.snapshot!, scheduling: store.state.automaticScheduling.snapshot, now: now
-        )
-        #expect(readiness.isReady)
 
         await store.send(.demoProposalTapped)
         await store.receive(\.automaticScheduling.loaded)
         let proposal = try #require(store.state.automaticScheduling.snapshot?.proposals.first)
         #expect(proposal.status == .pending)
+        // The proposal is answered in お知らせ: Home only counts it (2.6, 2.9).
         let home = HomeDashboard.make(snapshot: store.state.snapshot!, scheduling: store.state.automaticScheduling.snapshot,
                                       record: store.state.firstMatchRecord, now: now, calendar: clock.calendar)
-        guard case let .todo(items) = home.sections.first else { Issue.record("todo missing"); return }
-        #expect(items.first == .proposal(proposal))
+        let without = HomeDashboard.make(snapshot: store.state.snapshot!, scheduling: nil,
+                                         record: store.state.firstMatchRecord, now: now, calendar: clock.calendar)
+        #expect(home.noticeCount == without.noticeCount + 1)
+        #expect(home.sections.map(\.kind) == without.sections.map(\.kind))
 
         await store.send(.automaticScheduling(.send(.response(proposal.id, .accepted, shareAcceptance: false, version: proposal.version))))
         await store.receive(\.automaticScheduling.mutationCompleted)
@@ -961,8 +883,7 @@ struct FirstMatchAutomaticDemoTests {
         #expect(store.state.automaticScheduling.snapshot?.proposals.first?.peer != nil)
         let afterPlan = HomeDashboard.make(snapshot: store.state.snapshot!, scheduling: store.state.automaticScheduling.snapshot,
                                            record: store.state.firstMatchRecord, now: now, calendar: clock.calendar)
-        #expect(afterPlan.sections.contains { $0.kind == "confirmedPlans" })
-        if case let .todo(remaining) = afterPlan.sections.first { #expect(!remaining.contains { if case .proposal = $0 { true } else { false } }) }
+        #expect(afterPlan.noticeCount == without.noticeCount)
     }
 }
 

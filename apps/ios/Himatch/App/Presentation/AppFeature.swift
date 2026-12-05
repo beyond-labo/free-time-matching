@@ -26,9 +26,7 @@ struct AppFeature {
         var route: Route = .launching
         var selectedTab: Tab = .home
         var settingsPresented = false
-        var permissionSheetPresented = false
         var hostingDetailID: UUID?
-        var proposalDetailID: UUID?
         var homeInvite = HomeInviteSelection()
         var snapshot: AppSnapshot?
         var systemActionOperationID: UUID?
@@ -162,9 +160,7 @@ struct AppFeature {
         case homeRefreshed
         case registerAvailabilityTapped
         case showSettings(Bool)
-        case showPermissionSheet(Bool)
         case showHostingDetail(UUID?)
-        case showProposalDetail(UUID?)
         case inviteFriendToggled(UUID)
         case inviteTimeSelected(HomeInviteSelection.Time)
         case inviteTapped
@@ -675,7 +671,6 @@ struct AppFeature {
                 // A detail belongs to the tab that pushed it.
                 if tab != state.selectedTab {
                     state.hostingDetailID = nil
-                    state.proposalDetailID = nil
                 }
                 state.selectedTab = tab
                 return .none
@@ -891,16 +886,8 @@ struct AppFeature {
                 state.settingsPresented = presented
                 return .none
 
-            case let .showPermissionSheet(presented):
-                state.permissionSheetPresented = presented
-                return .none
-
             case let .showHostingDetail(id):
                 state.hostingDetailID = id
-                return .none
-
-            case let .showProposalDetail(id):
-                state.proposalDetailID = id
                 return .none
 
             case let .inviteFriendToggled(id):
@@ -1644,9 +1631,7 @@ struct AppFeature {
         state.homeTimeline.selection = nil
         state.homeInvite = HomeInviteSelection()
         state.hostingDetailID = nil
-        state.proposalDetailID = nil
         state.settingsPresented = false
-        state.permissionSheetPresented = false
         state.hostingLoadError = false
         state.hostingRevision += 1
         state.availabilityRevision += 1

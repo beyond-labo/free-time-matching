@@ -16,16 +16,6 @@ struct TodoSection: View {
             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                 if index > 0 { Divider().padding(.leading, HimatchSpacing.m + 10 + HimatchSpacing.s) }
                 switch item {
-                case let .proposal(proposal):
-                    TodoRow(
-                        tint: HimatchColor.accent,
-                        title: "遊ぶ時間の提案",
-                        detail: [
-                            AvailabilityFormatting.friendlyRange(proposal.interval, calendar: calendar, now: now),
-                            "返事は\(AvailabilityFormatting.friendlyMoment(proposal.start, calendar: calendar, now: now))まで",
-                        ].joined(separator: "・"),
-                        action: "返事する"
-                    ) { store.send(.showProposalDetail(proposal.id)) }
                 case let .friendRequest(request):
                     TodoRow(
                         tint: HimatchColor.accent,
@@ -44,41 +34,10 @@ struct TodoSection: View {
                         ].joined(separator: "・"),
                         action: "返事する"
                     ) { store.send(.openReply(invitation.id)) }
-                case let .prepare(step):
-                    prepareRow(step)
                 }
             }
         }
         .background(RoundedRectangle(cornerRadius: HimatchRadius.card, style: .continuous).fill(HimatchColor.surface))
-    }
-
-    /// The unfinished steps before automatic proposals can arrive (3.4).
-    @ViewBuilder
-    private func prepareRow(_ step: HomeDashboard.PrepareItem) -> some View {
-        switch step {
-        case .registerAvailability:
-            TodoRow(
-                tint: HimatchColor.availability,
-                title: "暇を登録する",
-                detail: "共通の暇から提案が届きます。暇は相手に見えません",
-                action: "登録する"
-            ) { store.send(.registerAvailabilityTapped) }
-        case .enableProposals:
-            TodoRow(
-                tint: HimatchColor.availability,
-                title: "自動提案をオンにする",
-                detail: "許可した友達とだけ、遊ぶ時間を提案します",
-                action: "オンにする"
-            ) { store.send(.automaticScheduling(.send(.settings(true)))) }
-            .disabled(!store.automaticScheduling.canMutate)
-        case .permitFriends:
-            TodoRow(
-                tint: HimatchColor.availability,
-                title: "提案してよい友達を選ぶ",
-                detail: "相手も許可すると提案の対象になります",
-                action: "選ぶ"
-            ) { store.send(.showPermissionSheet(true)) }
-        }
     }
 }
 
@@ -288,40 +247,6 @@ struct OpenInvitationRow: View {
     }
 }
 
-// MARK: - 決まった予定
-
-/// One decided plan; the detail screen holds cancel and feedback (8.6).
-struct ConfirmedPlanRow: View {
-    let proposal: SchedulingProposal
-    let now: Date
-    let onTap: () -> Void
-
-    @Environment(\.calendar) private var calendar
-
-    var body: some View {
-        Button(action: onTap) {
-            HStack(spacing: HimatchSpacing.s) {
-                Image(systemName: "calendar.badge.checkmark").foregroundStyle(HimatchColor.plan).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(AvailabilityFormatting.friendlyRange(proposal.interval, calendar: calendar, now: now))
-                        .font(.body.weight(.semibold).monospacedDigit()).foregroundStyle(Color.primary)
-                    Text(proposal.peer.map { "\($0.nickname)さんとオンラインで遊ぶ" } ?? "オンラインで遊ぶ")
-                        .font(HimatchFont.caption).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: HimatchSpacing.xs)
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
-            }
-            .padding(HimatchSpacing.m)
-            .frame(minHeight: 56)
-            .background(RoundedRectangle(cornerRadius: HimatchRadius.card, style: .continuous).fill(HimatchColor.surface))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("予定の詳細を開く")
-    }
-}
-
 // MARK: - 参加OKの一時表示
 
 struct ParticipationNoticeBannerView: View {
@@ -352,9 +277,4 @@ struct ParticipationNoticeBannerView: View {
             onDismiss()
         }
     }
-}
-
-extension AutomaticSchedulingFeature.State {
-    /// The shared status view has something to say (loading, sending, an error or a message); otherwise it is left out.
-    var showsStatus: Bool { isLoading || isSending || error != nil || message != nil }
 }

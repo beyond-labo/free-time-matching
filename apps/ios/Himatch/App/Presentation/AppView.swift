@@ -295,9 +295,6 @@ private struct MainTabView: View {
         .sheet(isPresented: Binding(get: { store.settingsPresented }, set: { store.send(.showSettings($0)) })) {
             SettingsView(store: store)
         }
-        .sheet(isPresented: Binding(get: { store.permissionSheetPresented }, set: { store.send(.showPermissionSheet($0)) })) {
-            ProposalPermissionSheet(store: store)
-        }
         .sheet(item: $store.scope(state: \.availabilityEditor, action: \.availabilityEditor)) { editorStore in
             AvailabilityEditorView(store: editorStore)
         }

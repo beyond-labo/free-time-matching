@@ -1,7 +1,7 @@
 import ComposableArchitecture
 import SwiftUI
 
-/// 予定 tab: confirmed plans, own invitations, answered items and the user's private availability (13.2–13.4).
+/// 予定 tab: own invitations, answered invitations and the user's private availability (2.3, 12.2–12.4).
 struct PlansView: View {
     @Bindable var store: StoreOf<AppFeature>
     @Environment(\.calendar) private var calendar
@@ -11,7 +11,7 @@ struct PlansView: View {
             TimelineView(.periodic(from: .now, by: 60)) { context in
                 let now = context.date
                 if let snapshot = store.snapshot {
-                    let dashboard = PlansDashboard.make(snapshot: snapshot, scheduling: store.automaticScheduling.snapshot, now: now)
+                    let dashboard = PlansDashboard.make(snapshot: snapshot, now: now)
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: HimatchSpacing.l) {
                             ForEach(dashboard.sections, id: \.kind) { section in
@@ -34,23 +34,12 @@ struct PlansView: View {
             .navigationDestination(item: Binding(get: { store.selectedTab == .plans ? store.hostingDetailID : nil }, set: { store.send(.showHostingDetail($0)) })) { id in
                 HostingDetailView(hostingID: id, store: store)
             }
-            .navigationDestination(item: Binding(get: { store.selectedTab == .plans ? store.proposalDetailID : nil }, set: { store.send(.showProposalDetail($0)) })) { id in
-                ProposalDetailView(proposalID: id, store: store)
-            }
         }
     }
 
     @ViewBuilder
     private func sectionView(_ section: PlansDashboard.Section, canInvite: Bool, now: Date) -> some View {
         switch section {
-        case let .confirmedPlans(proposals):
-            VStack(alignment: .leading, spacing: HimatchSpacing.xs) {
-                SectionHeader("決まった予定")
-                if proposals.isEmpty { EmptySectionText("決まった予定はまだありません") }
-                ForEach(proposals) { proposal in
-                    ConfirmedPlanRow(proposal: proposal, now: now) { store.send(.showProposalDetail(proposal.id)) }
-                }
-            }
         case let .openInvitations(hostings):
             VStack(alignment: .leading, spacing: HimatchSpacing.xs) {
                 SectionHeader("お誘い中")
@@ -60,17 +49,12 @@ struct PlansView: View {
                     OpenInvitationRow(hosting: hosting, now: now) { store.send(.showHostingDetail(hosting.id)) }
                 }
             }
-        case let .answered(items):
+        case let .answeredInvitations(invitations):
             VStack(alignment: .leading, spacing: HimatchSpacing.xs) {
-                SectionHeader("返事したもの")
-                if items.isEmpty { EmptySectionText("返事したものはありません") }
-                ForEach(items) { item in
-                    switch item {
-                    case let .proposal(proposal):
-                        AnsweredProposalRow(proposal: proposal, now: now) { store.send(.showProposalDetail(proposal.id)) }
-                    case let .invitation(invitation):
-                        AnsweredInvitationRow(invitation: invitation, now: now) { store.send(.openReply(invitation.id)) }
-                    }
+                SectionHeader("返事したお誘い")
+                if invitations.isEmpty { EmptySectionText("返事したお誘いはありません") }
+                ForEach(invitations) { invitation in
+                    AnsweredInvitationRow(invitation: invitation, now: now) { store.send(.openReply(invitation.id)) }
                 }
             }
         case let .availability(slots, busyIDs):
@@ -144,41 +128,6 @@ struct PlansView: View {
             .frame(minHeight: HimatchMetrics.minTapTarget)
         }
         .himatchCard()
-    }
-}
-
-/// An automatic proposal the user already answered while the other side has not (7.8).
-struct AnsweredProposalRow: View {
-    let proposal: SchedulingProposal
-    let now: Date
-    let onTap: () -> Void
-
-    @Environment(\.calendar) private var calendar
-
-    var body: some View {
-        Button(action: onTap) {
-            HStack(spacing: HimatchSpacing.s) {
-                IconAvatar(systemImage: "sparkles", size: 36, tint: HimatchColor.accent)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("遊ぶ時間の提案").font(.body.weight(.semibold)).foregroundStyle(Color.primary)
-                    Text(AvailabilityFormatting.friendlyRange(proposal.interval, calendar: calendar, now: now))
-                        .font(HimatchFont.caption.monospacedDigit()).foregroundStyle(.secondary)
-                    Text("相手の返事を待っています").font(HimatchFont.caption).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: HimatchSpacing.xs)
-                if proposal.myResponse == .accepted {
-                    StatusBadge(title: "参加OK", systemImage: "checkmark.circle.fill", tint: HimatchColor.plan)
-                } else {
-                    StatusBadge(title: "見送り", systemImage: "moon.zzz")
-                }
-            }
-            .frame(minHeight: 56)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .himatchCard()
-        .accessibilityElement(children: .combine)
-        .accessibilityHint("提案の詳細を開きます")
     }
 }
 
