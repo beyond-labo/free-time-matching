@@ -1,7 +1,7 @@
 {
   "feature_name": "ios-first-match-flow",
   "created_at": "2026-11-08T16:26:00+09:00",
-  "updated_at": "2026-11-10T09:00:00+09:00",
+  "updated_at": "2026-12-05T23:30:00+09:00",
   "language": "ja",
   "phase": "tasks-generated",
   "approvals": {
@@ -15,10 +15,10 @@
     },
     "tasks": {
       "generated": true,
-      "approved": true
+      "approved": false
     }
   },
-  "ready_for_implementation": true,
+  "ready_for_implementation": false,
   "freshness": {
     "status": "current",
     "pending": [],
@@ -37,10 +37,10 @@
       ".kiro/specs/ios-availability/design.md": "0ef36cace0a218c96ae9cd1d6420fc39a0013fb265934616073b7113625770e8",
       ".kiro/specs/ios-availability/requirements.md": "ceb53d81567dddae8af4d7ed7b64faec0c3613851e1e709ef8a62f0a48166f49",
       ".kiro/specs/ios-availability/research.md": "07cec0d56db3ae082f9fccb01cd061f64a44c24779d67af28a843606da94a4a3",
-      ".kiro/specs/ios-first-match-flow/design.md": "8e91e1f0ad4239ab1c223c08bbde9f6f3a9e7e2edeac814afbcc86757c2525fc",
-      ".kiro/specs/ios-first-match-flow/requirements.md": "1be4760460223435485c0404fe052565c402b5e56e71345b9fbcda7eeab19828",
-      ".kiro/specs/ios-first-match-flow/research.md": "4f041b356982fb8c1c662de56431f2bc30421163000736190fe0200f7bfe4a5a",
-      ".kiro/specs/ios-first-match-flow/tasks.md": "b6e5682acf09deeec1e69c3b91089778b4eedba6af685746d69f697dc169eecb",
+      ".kiro/specs/ios-first-match-flow/design.md": "657a782689b8f8d4fd54d6512070e804b4b5e6f725067b635866aca698dd3a11",
+      ".kiro/specs/ios-first-match-flow/requirements.md": "7f3aadc037f62831c795405a41145516667c13d43f46c40f9e00e27d5edb036e",
+      ".kiro/specs/ios-first-match-flow/research.md": "6662e1d7c8248fbf51fced98de89fec6864d95779d1b308f4d264c5c555c14b6",
+      ".kiro/specs/ios-first-match-flow/tasks.md": "5f51229ddb1f514c7588d179872470c281ee77004d2295f2a9f1720dcf341935",
       ".kiro/specs/ios-friendship/brief.md": "65c2454ae3510370e38938122e7ce54d016f012f4770e3ff096788c61553ec8e",
       ".kiro/specs/ios-friendship/design.md": "5e84633a41cd2402ce8fcb0d83341de2240e7a5eb55e05c0ec41984a06119d69",
       ".kiro/specs/ios-friendship/requirements.md": "4041ff7efd0722983f419fa6f36539dffa626e042b294313ed84d789c3a8942f",
@@ -99,6 +99,7 @@
       "docs/operations/ci-cd.md": "6b7a14dcb0a2eb69d1f42c15991836bf22ac4a918a30a8c6ef4fb93c3088bb63",
       "docs/product/overview.md": "703c81827db76398da34d2351df1ed01260deac7362baf82ce36864a3b7badf9",
       "docs/prototypes/first-match-flow.html": "ee314d934a360a3905c2feb85b7125901d4ea75cfcf2c1d08e7636dbed916872",
+      "docs/prototypes/home-redesign.html": "431115ff1819967e35aa234c76f50d21e56a8ebbe659f12cb975e5d324be5486",
       "supabase/migrations/202610300001_automatic_scheduling.sql": "36c8493f7b29867e040139985753ac16239eeda87c1c9f9252cdcacd899ac62b",
       "supabase/tests/automatic_scheduling.test.sql": "de5cfc490396f49848bc78bf27cdc88700fe0e1164de3b4acba49f9568442500"
     }
