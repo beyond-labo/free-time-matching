@@ -24,20 +24,12 @@ struct SchedulingStatusView: View {
     }
 }
 
-struct SchedulingSettingsView: View {
+/// Notification settings for automatic proposals. The on/off switch and the friend selection
+/// live in the app's settings sheet (ios-first-match-flow 14.2).
+struct SchedulingNotificationSettingsView: View {
     let store: StoreOf<AutomaticSchedulingFeature>
     @Environment(\.openURL) private var openURL
     var body: some View {
-        Section {
-            Toggle("友達との自動提案", isOn: Binding(
-                get: { store.snapshot?.enabled ?? false },
-                set: { store.send(.send(.settings($0))) }
-            ))
-            .disabled(!store.canMutate)
-            SchedulingStatusView(store: store)
-        } header: { Text("自動提案") } footer: {
-            Text("双方が自動提案と友達別の許可を有効にした場合だけ提案します。暇登録は参加の承諾ではありません。提案日時から共通の暇があると推測される可能性があります。相手名は双方OK、または相手がOK共有を選んだ場合だけ表示します。")
-        }
         Section {
             Button("通知を有効にする") { store.send(.requestNotifications) }
                 .disabled(store.isRegisteringNotifications || store.ownerID == nil)
@@ -51,20 +43,6 @@ struct SchedulingSettingsView: View {
         } header: { Text("通知") } footer: {
             Text("通知を許可しなくても受信箱から利用できます。通知本文に相手名や暇時間は表示しません。")
         }
-    }
-}
-
-struct SchedulingPermissionView: View {
-    let store: StoreOf<AutomaticSchedulingFeature>
-    let friendID: UUID
-    var body: some View {
-        Toggle("この友達との自動提案を許可", isOn: Binding(
-            get: { store.snapshot?.permits(friendID) ?? false },
-            set: { store.send(.send(.permission(friendID, $0))) }
-        ))
-        .disabled(!store.canMutate)
-        Text("相手の許可状態や暇は表示しません。双方の許可がある場合だけ対象になります。")
-            .font(.footnote).foregroundStyle(.secondary)
     }
 }
 

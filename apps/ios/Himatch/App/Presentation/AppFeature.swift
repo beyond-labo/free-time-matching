@@ -53,6 +53,9 @@ struct AppFeature {
 
         @Presents var composer: InvitationComposerFeature.State?
         @Presents var reply: InvitationReplyFeature.State?
+        /// 「提案してよい友達」 (14.3). Pushed onto the stack named by `permissionPickerOrigin`.
+        @Presents var permissionPicker: ProposalPermissionPickerFeature.State?
+        var permissionPickerOrigin: ProposalPermissionPickerFeature.Origin?
         var sentInvitation: Hosting?
         var firstMatchRecord = FirstMatchRecord()
         var participationBanner: ParticipationBanner?
@@ -176,6 +179,8 @@ struct AppFeature {
         case inboxReplyTapped(UUID)
         case openReply(UUID)
         case reply(PresentationAction<InvitationReplyFeature.Action>)
+        case showPermissionPicker(ProposalPermissionPickerFeature.Origin)
+        case permissionPicker(PresentationAction<ProposalPermissionPickerFeature.Action>)
         case responseFailed(String, owner: String?)
         case respondToInvitation(UUID, HostingInvitation.Status, [TimeIntervalRange])
         case hostingMutationCompleted(UUID, Bool, AppSnapshot, owner: String?)
@@ -244,6 +249,7 @@ struct AppFeature {
         firstMatchCore
             .ifLet(\.$composer, action: \.composer) { InvitationComposerFeature() }
             .ifLet(\.$reply, action: \.reply) { InvitationReplyFeature() }
+            .ifLet(\.$permissionPicker, action: \.permissionPicker) { ProposalPermissionPickerFeature() }
         Reduce<State, Action> { state, _ in
             guard state.route == .main else { return .none }
             evaluateFirstMatch(&state)
@@ -260,6 +266,43 @@ struct AppFeature {
             case .automaticScheduling(.delegate(.safetyChanged)):
                 return .merge(.send(.reloadFriendships), .send(.reloadHostings))
             case .automaticScheduling:
+                return .none
+
+            case let .showPermissionPicker(origin):
+                guard let owner = state.automaticScheduling.ownerID,
+                      let scheduling = state.automaticScheduling.snapshot else { return .none }
+                let friends = (state.snapshot?.friends ?? []).sorted { $0.displayName < $1.displayName }
+                state.permissionPicker = ProposalPermissionPickerFeature.State(owner: owner, friends: friends, scheduling: scheduling)
+                state.permissionPickerOrigin = origin
+                return .none
+
+            case let .permissionPicker(.presented(.delegate(delegate))):
+                switch delegate {
+                case .saved:
+                    state.permissionPicker = nil
+                    state.permissionPickerOrigin = nil
+                    return .send(.automaticScheduling(.refresh))
+                case .enableProposals:
+                    return .send(.automaticScheduling(.send(.settings(true))))
+                case .authenticationInvalidated:
+                    state.permissionPicker = nil
+                    state.permissionPickerOrigin = nil
+                    return .send(.authenticationInvalidated("サインインし直してください。"))
+                case .close:
+                    // Changes saved before a partial failure are already on the server.
+                    let savedSome = state.permissionPicker?.latestSnapshot != nil
+                    state.permissionPicker = nil
+                    state.permissionPickerOrigin = nil
+                    return savedSome ? .send(.automaticScheduling(.refresh)) : .none
+                }
+
+            case .permissionPicker(.dismiss):
+                // Runs before `ifLet` clears the picker; unsaved selections are discarded (14.4).
+                let savedSome = state.permissionPicker?.latestSnapshot != nil
+                state.permissionPickerOrigin = nil
+                return savedSome ? .send(.automaticScheduling(.refresh)) : .none
+
+            case .permissionPicker:
                 return .none
             case .systemActionsForeground:
                 guard state.route == .main, !state.isDemo, let schedulingOwner = state.authenticationSession?.userID else { return .none }
@@ -884,6 +927,10 @@ struct AppFeature {
 
             case let .showSettings(presented):
                 state.settingsPresented = presented
+                if !presented, state.permissionPickerOrigin == .settings {
+                    state.permissionPicker = nil
+                    state.permissionPickerOrigin = nil
+                }
                 return .none
 
             case let .showHostingDetail(id):
@@ -1613,6 +1660,8 @@ struct AppFeature {
     /// Clears everything that belongs to the signed-in account (or the demo) at an account boundary,
     /// and invalidates in-flight results by advancing the revisions (requirement 11).
     private func resetAccountScopedState(_ state: inout State) {
+        state.permissionPicker = nil
+        state.permissionPickerOrigin = nil
         state.composer = nil
         state.reply = nil
         state.availabilityEditor = nil

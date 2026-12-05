@@ -445,7 +445,8 @@ private struct SettingsView: View {
                     }
                 }
 
-                SchedulingSettingsView(store: store.scope(state: \.automaticScheduling, action: \.automaticScheduling))
+                ProposalSettingsSection(store: store)
+                SchedulingNotificationSettingsView(store: store.scope(state: \.automaticScheduling, action: \.automaticScheduling))
 
                 Section("安全") {
                     Label("友達や提案の詳細から通報・ブロックできます", systemImage: "hand.raised.slash")
@@ -470,6 +471,9 @@ private struct SettingsView: View {
                 }
             }
             .navigationTitle("設定")
+            .navigationDestination(item: permissionPickerBinding(store, origin: .settings)) { pickerStore in
+                ProposalPermissionPickerView(store: pickerStore, proposalsEnabled: store.automaticScheduling.snapshot?.enabled ?? false)
+            }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("閉じる") { store.send(.showSettings(false)) }
@@ -634,6 +638,31 @@ private struct FriendDetailView: View {
     @State private var removeConfirmationPresented = false
     @State private var reportConfirmationPresented = false
 
+    /// Whether this friend is in 「提案してよい友達」, with the way to the selection screen (14.7).
+    /// The friend's own choice is never shown (14.8).
+    private var proposalPermissionRow: some View {
+        let permitted = store.automaticScheduling.snapshot?.permits(friend.id) ?? false
+        return Button {
+            store.send(.showPermissionPicker(.friendProfile))
+        } label: {
+            HStack(spacing: HimatchSpacing.s) {
+                Image(systemName: permitted ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(permitted ? HimatchColor.accent : HimatchColor.secondaryText)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(permitted ? "提案してよい友達に入っています" : "提案してよい友達に入っていません")
+                        .foregroundStyle(Color.primary)
+                    Text("提案してよい友達を選ぶ").font(HimatchFont.caption).foregroundStyle(HimatchColor.accent)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .frame(minHeight: HimatchMetrics.minTapTarget)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(store.automaticScheduling.snapshot == nil)
+    }
+
     var body: some View {
         List {
             Section {
@@ -645,7 +674,7 @@ private struct FriendDetailView: View {
                 .accessibilityElement(children: .combine)
             }
             Section {
-                SchedulingPermissionView(store: store.scope(state: \.automaticScheduling, action: \.automaticScheduling), friendID: friend.id)
+                proposalPermissionRow
                 SchedulingStatusView(store: store.scope(state: \.automaticScheduling, action: \.automaticScheduling))
                 Button { store.send(.inviteFriendFromProfile(friend.id)) } label: {
                     Label("自分で誘う", systemImage: "paperplane")
@@ -671,6 +700,9 @@ private struct FriendDetailView: View {
             }
         }
         .navigationTitle(friend.displayName)
+        .navigationDestination(item: permissionPickerBinding(store, origin: .friendProfile)) { pickerStore in
+            ProposalPermissionPickerView(store: pickerStore, proposalsEnabled: store.automaticScheduling.snapshot?.enabled ?? false)
+        }
         .onAppear { store.send(.automaticScheduling(.refresh)) }
         .confirmationDialog("通報理由を選んでください", isPresented: $reportConfirmationPresented, titleVisibility: .visible) {
             Button("迷惑な申請・お誘い") { store.send(.automaticScheduling(.send(.reportFriend(friend.id, .spam)))) }
@@ -938,3 +970,18 @@ private func appleCredential(
     )
 }
 #endif
+
+/// The 「提案してよい友達」 picker store when it was opened from `origin`, as a navigation item.
+@MainActor
+func permissionPickerBinding(
+    _ store: StoreOf<AppFeature>,
+    origin: ProposalPermissionPickerFeature.Origin
+) -> Binding<StoreOf<ProposalPermissionPickerFeature>?> {
+    Binding(
+        get: {
+            guard store.permissionPickerOrigin == origin else { return nil }
+            return store.scope(state: \.permissionPicker, action: \.permissionPicker.presented)
+        },
+        set: { if $0 == nil, store.permissionPickerOrigin == origin { store.send(.permissionPicker(.dismiss)) } }
+    )
+}

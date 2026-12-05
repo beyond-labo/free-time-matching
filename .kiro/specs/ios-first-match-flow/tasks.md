@@ -198,7 +198,7 @@ kiro:
   - 完了条件：Simulator で予定タブから暇の追加・カレンダー・暇から誘う・返事の変更・お誘いの詳細と取消ができ、既存の HomeTimeline テストが回帰しない。
   - _Requirements: 2.3, 2.5, 6.3, 6.4, 7.8, 7.9, 8.2, 8.3, 8.4, 8.5, 11.2, 11.3, 11.4, 13.2, 13.3, 13.4_
   - _Depends: 11.5_
-- [ ] 11.8 (P) 提案してよい友達の選択画面と自動提案の置き場所を作る
+- [x] 11.8 (P) 提案してよい友達の選択画面と自動提案の置き場所を作る
   - `ProposalPermissionPickerFeature` を実装する：保存済みの許可からの初期化、選択と全員の切替、変更がないと保存しない、差分を `AutomaticSchedulingEffects.execute(.permission)` で友達ごとに順に送る、友達ごとの操作IDを再試行で使い回す、全員成功で delegate と閉じる、一部失敗で選択と失敗を保持、保存中の切替と閉じる操作を無視、保存せず閉じると破棄。
   - `ProposalPermissionPickerView`（印付きの行、全員を選ぶ／外す、固定の「保存」、全体オフ時の説明と「オンにする」、双方が選んだときだけ対象になる旨と推測の可能性の説明）と、設定シートの `ProposalSettingsSection`（全体のスイッチと「提案してよい友達 N人中M人」の行）を作る。友達プロフィールの `SchedulingPermissionView` を、提案してよい友達に入っているかの文と選択画面への行に置き換える。`SchedulingSettingsView`・`SchedulingPermissionView` を削除する。
   - `AppFeature` に `permissionPicker`・`permissionPickerOrigin`・`showPermissionPicker` を加え、delegate の `.saved` で `automaticScheduling(.refresh)`、`.enableProposals` で `.send(.settings(true))` を送る。`resetAccountScopedState` で選択画面を破棄する。お知らせの「自動提案と予定」は main のまま使う。
