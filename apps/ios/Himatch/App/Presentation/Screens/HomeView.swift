@@ -198,7 +198,7 @@ struct HomeView: View {
         let automaticPlans = (scheduling?.proposals ?? []).filter { $0.status == .confirmed }.map { proposal in
             HomeScheduleItem(id: .plan(proposal.id), interval: proposal.interval,
                              title: "オンラインで遊ぶ予定", systemImage: "calendar.badge.checkmark", kind: .plan,
-                             notes: [proposal.peer.map { "参加者: \($0.nickname)" } ?? "参加者を確認中", "取消や実施後の任意回答は「提案と予定」から行えます。"])
+                             notes: [proposal.peer.map { "参加者: \($0.nickname)" } ?? "参加者を確認中", "取消や実施後の任意回答は、お知らせの「自動提案と予定」から行えます。"])
         }
 #if DEBUG
         let plans = snapshot.plans.map { plan in
