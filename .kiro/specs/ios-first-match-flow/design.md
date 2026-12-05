@@ -764,6 +764,8 @@ struct ProposalPermissionPickerFeature {
         var operationIDs: [UUID: UUID] = [:]    // 友達ごとの操作ID。再試行で同じ値を使う
         var isSaving = false
         var failedIDs: Set<UUID> = []
+        var latestSnapshot: SchedulingSnapshot?  // 1人でも保存できたら最後の snapshot
+        var proposalsEnabled: Bool              // 全体設定。親が自動提案の Action ごとに同期する
         var hasChanges: Bool { selected != saved }
         var allSelected: Bool
     }
@@ -771,21 +773,22 @@ struct ProposalPermissionPickerFeature {
         case toggled(UUID)
         case allToggled
         case saveTapped
-        case saved(UUID, SchedulingSnapshot)           // 1人分の保存成功
-        case saveFinished(failed: Set<UUID>)
+        case saved(UUID, enabled: Bool, SchedulingSnapshot)  // 1人分の保存成功
+        case saveFailed(UUID, SchedulingFailure)             // 1人分の失敗
+        case saveFinished
         case enableTapped                              // 全体設定オフのときの「オンにする」
         case closeTapped
         case delegate(Delegate)
-        enum Delegate: Equatable { case saved(SchedulingSnapshot?), enableProposals, close }
+        enum Delegate: Equatable { case saved(SchedulingSnapshot?), enableProposals, authenticationInvalidated, close }
     }
 }
 ```
 - 開くとき：親が `automaticScheduling.snapshot` と `snapshot.friends` から `saved = friends.filter(snapshot.permits)` を作り、`selected = saved` で初期化する。snapshot がまだない場合は行を無効にして開かない。
 - `toggled`・`allToggled` は `selected` だけを変える。保存中は受け付けない（14.3）。
 - `saveTapped`：`hasChanges` かつ保存中でないときだけ、`selected` と `saved` の差分を `.permission(id, enabled)` の命令列にし、`AutomaticSchedulingEffects.execute` を友達ごとに順に呼ぶ（14.4）。並列にしないのは、Backend の自動処理が許可の変更ごとに走るため、途中の失敗で残りを止めずに結果を数えやすくするため。各命令の操作IDは `operationIDs[id]` を使い、成功したら削除する。
-- 1人分が成功するたびに `saved` を更新する。全員成功したら `delegate(.saved(lastSnapshot))` を返して閉じ、親が `automaticScheduling(.refresh)` を送る。一部が失敗したら `failedIDs` に入れて画面を開いたまま「保存できなかった友達があります」と再試行を出し、選択は保持する（14.6）。`unauthorized` は親の既存処理に任せるため delegate で閉じる。
-- `closeTapped`：保存せずに閉じ、変更を破棄する（14.4）。保存中は閉じない。
-- 全体設定がオフのとき（親の `automaticScheduling.snapshot?.enabled == false`）、View は選択の上に「自動提案がオフのため、オンにするまで提案は届きません」と「オンにする」を出す。「オンにする」は `delegate(.enableProposals)` で親が既存の `settings(true)` を送る（14.5）。
+- 1人分が成功するたびに `saved` を更新する。全員成功したら `delegate(.saved(lastSnapshot))` を返して閉じ、親が `automaticScheduling(.refresh)` を送る。一部が失敗したら `failedIDs` に入れて画面を開いたまま「保存できなかった友達があります」と再試行を出し、選択は保持する（14.6）。`conflict`・`rejected` の友達は操作IDを捨て、再試行で新しい操作にする。`unauthorized` は `delegate(.authenticationInvalidated)` で親の既存の認証失効処理に任せて閉じる。
+- `closeTapped`・戻る操作：保存せずに閉じ、未保存の選択を破棄する（14.4）。保存中は閉じず、戻るボタンも隠す。一部が保存済み（`latestSnapshot` あり）なら、親が閉じるときに `automaticScheduling(.refresh)` を送って設定の人数を最新にする。
+- 全体設定がオフのとき（`proposalsEnabled == false`。開くときに snapshot から作り、親が自動提案の Action のたびに同期するため、「オンにする」の成功ですぐ消える）、View は選択の上に「自動提案がオフのため、オンにするまで提案は届きません」と「オンにする」を出す。「オンにする」は `delegate(.enableProposals)` で親が既存の `settings(true)` を送る（14.5）。
 - View：`List` の各行はアイコン・表示名・選択の印（`checkmark.circle.fill` と「選択中」の読み上げ）で、行全体を44pt以上のボタンにする（14.3、14.9）。上部に「全員を選ぶ／全員を外す」、下部に固定の「保存」（変更がない間は無効）。フッターに、双方が選んだときだけ提案の対象になること、提案日時から共通の暇を推測される可能性があることを置く。相手の許可状態・暇・相手が自分を選んでいるかは表示しない（14.8）。
 - 友達プロフィール：`SchedulingPermissionView` の代わりに「提案してよい友達に入っています／入っていません」と「提案してよい友達を選ぶ」の行を置き、`showPermissionPicker(.friendProfile)` で同じ選択画面を友達タブの NavigationStack に push する（14.7）。選択画面はどちらから開いても同じ State を使い、`permissionPickerOrigin` が一致する NavigationStack だけが表示する。
 

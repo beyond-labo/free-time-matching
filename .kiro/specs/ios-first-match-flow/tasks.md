@@ -155,7 +155,7 @@ kiro:
   - _Requirements: 9.1, 10.4_
   - _Depends: 8.2_
 
-- [ ] 11. 旧ベースのホームの見直しを main に載せ、自動提案の置き場所と選択画面を作る（2026-12-05）
+- [x] 11. 旧ベースのホームの見直しを main に載せ、自動提案の置き場所と選択画面を作る（2026-12-05）
   - 2026-12-05：自動提案を主軸にした統合案（旧タスク 11.1〜11.11）は、Simulator での確認後にユーザーが旧ベースのホームを採用したため置き換えた。worktree に残る途中の実装（`FirstMatchRecord` への改名、作成画面の要約、`HomeInviteSelection`、3タブとシート、予定タブ、お誘いの詳細）は再利用し、提案の行・準備の行・決まった予定・`ProposalDetailView`・`ProposalPermissionSheet` は削除する。
 - [x] 11.1 既存仕様の要件を旧ベースのホームと自動提案の置き場所に合わせて同期する
   - [調査記録の反映対象](research.md#既存仕様への反映対象)に沿って、ios-app-foundation 3.1、ios-availability の Requirement 1 の注記と 2.1、ios-hosting 6.1、ios-app-integration 1.1・1.2・3.2、automatic-friend-scheduling 6.4（提案と予定はお知らせ、全体設定は設定シート、友達別の許可は選択画面、友達プロフィールは表示と入口）の本文を、同日に自動提案を主軸にして同期した内容から直す。
@@ -217,12 +217,12 @@ kiro:
   - 完了条件：統合テストと構成検査が通る。
   - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6_
   - _Depends: 11.8, 11.9_
-- [ ] 11.11 ビルド・テスト・Simulator での確認を行う
+- [x] 11.11 ビルド・テスト・Simulator での確認を行う
   - Debug と Release のビルド、全 Swift Testing、Simulator でのデモ一巡（友達0人→誘うカード→参加OK受け取り→詳細、やることからの返事・予定タブでの変更、取消、設定シート、選択画面、友達プロフィール、お知らせの提案）、最大の Dynamic Type と VoiceOver の読み上げ文言を確認する。
   - 完了条件：ビルドとテストの結果、各画面の確認、未実施の確認（実機・実 Backend の複数アカウント・VoiceOver の実読み上げ）を research に記録する。
   - _Requirements: 1.1, 1.2, 2.1, 4.1, 5.1, 7.6, 8.2, 11.1, 11.2, 11.3, 12.1, 13.1, 14.3_
   - _Depends: 11.10_
-- [ ] 11.12 製品・設計文書と仕様状態を同期する
+- [x] 11.12 製品・設計文書と仕様状態を同期する
   - `docs/product/overview.md` と `docs/architecture/ios-architecture.md` のホーム・自動提案の説明を、やること・誘うカード・お誘い中、予定タブ、3タブと設定シート、お知らせの提案、選択画面に書き換える。roadmap とこの仕様、11.1 で同期した仕様の freshness と完了状態を sync で更新する。
   - 完了条件：`okf.py check` が対象仕様で問題を出さず、実装と文書の記述が一致し、この仕様の `freshness.pending` が空になる。
   - _Requirements: 9.1, 10.4, 13.1, 14.1_
