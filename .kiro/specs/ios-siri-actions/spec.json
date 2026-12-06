@@ -1,27 +1,32 @@
 {
   "feature_name": "ios-siri-actions",
   "created_at": "2026-10-04T10:25:08+09:00",
-  "updated_at": "2026-11-07T08:44:41+09:00",
+  "updated_at": "2026-12-06T18:00:00+09:00",
   "language": "ja",
   "phase": "tasks-generated",
   "approvals": {
     "requirements": {
       "generated": true,
-      "approved": true
+      "approved": false
     },
     "design": {
       "generated": true,
-      "approved": true
+      "approved": false
     },
     "tasks": {
       "generated": true,
-      "approved": true
+      "approved": false
     }
   },
-  "ready_for_implementation": true,
+  "ready_for_implementation": false,
   "freshness": {
-    "status": "current",
-    "pending": [],
+    "status": "needs-sync",
+    "pending": [
+      {
+        "path": ".kiro/specs/ios-siri-actions/requirements.md",
+        "reason": "自動提案を正本とする記述を外し、暇を参加OKにしない既存の規則を維持する"
+      }
+    ],
     "checked_inputs": {
       ".kiro/specs/automatic-friend-scheduling/brief.md": "bbbf69c963c5a99ddd010fe3fe349af9c03506a92918cdf244b03b993addd105",
       ".kiro/specs/automatic-friend-scheduling/requirements.md": "a20e8af3ccb13fed5aed4d5529b134d92381bf62571e2b8c9f1c827076a6f145",

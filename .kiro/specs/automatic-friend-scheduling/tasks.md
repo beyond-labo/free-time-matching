@@ -2,7 +2,7 @@
 type: Implementation Plan
 title: "自動提案・予定成立の実装計画"
 description: "DB、Backend、iOS、通知を契約で分けて統合検証する"
-status: stable
+status: deprecated
 sources:
   - id: user-stage-one
     resource: conversation://2026-10-29/automatic-friend-scheduling
@@ -14,6 +14,8 @@ kiro:
 ---
 
 # Implementation Plan
+
+> この仕様は 2026-12-06 のユーザーの決定で置き換えられた（deprecated）。お誘いのヒントは [invitation-hints](../invitation-hints/requirements.md)、通知は [notification](../notification/requirements.md)、ブロック・通報は [backend-safety](../backend-safety/requirements.md) を現行の正本とする。自動提案のデータと実装は invitation-hints の移行で削除する。以下は置換前の記録として残す。
 
 - [x] 1. 永続化とサーバー業務契約を追加する
   - private table、RPC、相互許可、最早15分〜24h区間、頻度、匿名/OK共有投影、原子的な確定、取消、feedbackを追加する。

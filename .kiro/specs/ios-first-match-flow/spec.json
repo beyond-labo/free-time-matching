@@ -1,27 +1,32 @@
 {
   "feature_name": "ios-first-match-flow",
   "created_at": "2026-11-08T16:26:00+09:00",
-  "updated_at": "2026-12-05T23:30:00+09:00",
+  "updated_at": "2026-12-06T18:00:00+09:00",
   "language": "ja",
   "phase": "tasks-approved",
   "approvals": {
     "requirements": {
       "generated": true,
-      "approved": true
+      "approved": false
     },
     "design": {
       "generated": true,
-      "approved": true
+      "approved": false
     },
     "tasks": {
       "generated": true,
-      "approved": true
+      "approved": false
     }
   },
-  "ready_for_implementation": true,
+  "ready_for_implementation": false,
   "freshness": {
-    "status": "current",
-    "pending": [],
+    "status": "needs-sync",
+    "pending": [
+      {
+        "path": ".kiro/specs/ios-first-match-flow/requirements.md",
+        "reason": "Requirement 1.2、2.6、2.8、2.9、3.4、10.5、10.6、12.1、14 を、お誘いのヒントの表示と自動提案の削除（invitation-hints Requirement 4・6・7・9）に合わせて改める"
+      }
+    ],
     "checked_inputs": {
       ".kiro/specs/automatic-friend-scheduling/brief.md": "bbbf69c963c5a99ddd010fe3fe349af9c03506a92918cdf244b03b993addd105",
       ".kiro/specs/automatic-friend-scheduling/design.md": "d8e7a40eba16c122ca4c8e5b83de2f5c97033415f8d220eecdedc5e48526ea42",

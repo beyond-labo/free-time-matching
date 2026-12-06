@@ -1,7 +1,7 @@
 {
   "feature_name": "backend-hosting",
   "created_at": "2026-09-26T16:10:00+09:00",
-  "updated_at": "2026-12-06T13:00:00+09:00",
+  "updated_at": "2026-12-06T18:00:00+09:00",
   "language": "ja",
   "phase": "tasks-generated",
   "approvals": {
@@ -20,8 +20,13 @@
   },
   "ready_for_implementation": false,
   "freshness": {
-    "status": "current",
-    "pending": [],
+    "status": "needs-sync",
+    "pending": [
+      {
+        "path": ".kiro/specs/backend-hosting/requirements.md",
+        "reason": "Requirement 7 を notification の通知を使う側として書き直し、ブロックの判定を backend-safety へ移し、ヒント由来の記録（invitation-hints Requirement 5.3）を加える"
+      }
+    ],
     "checked_inputs": {
       ".kiro/specs/automatic-friend-scheduling/brief.md": "bbbf69c963c5a99ddd010fe3fe349af9c03506a92918cdf244b03b993addd105",
       ".kiro/specs/automatic-friend-scheduling/requirements.md": "a20e8af3ccb13fed5aed4d5529b134d92381bf62571e2b8c9f1c827076a6f145",

@@ -1,27 +1,32 @@
 {
   "feature_name": "ios-hosting",
   "created_at": "2026-09-20T17:50:00+09:00",
-  "updated_at": "2026-12-06T13:00:00+09:00",
+  "updated_at": "2026-12-06T18:00:00+09:00",
   "language": "ja",
   "phase": "tasks-approved",
   "approvals": {
     "requirements": {
       "generated": true,
-      "approved": true
+      "approved": false
     },
     "design": {
       "generated": true,
-      "approved": true
+      "approved": false
     },
     "tasks": {
       "generated": true,
-      "approved": true
+      "approved": false
     }
   },
-  "ready_for_implementation": true,
+  "ready_for_implementation": false,
   "freshness": {
-    "status": "current",
-    "pending": [],
+    "status": "needs-sync",
+    "pending": [
+      {
+        "path": ".kiro/specs/ios-hosting/requirements.md",
+        "reason": "お誘いを第一段階の主導線へ戻し、ヒントからのお誘い（invitation-hints Requirement 5）との関係を記す"
+      }
+    ],
     "checked_inputs": {
       ".kiro/specs/automatic-friend-scheduling/brief.md": "bbbf69c963c5a99ddd010fe3fe349af9c03506a92918cdf244b03b993addd105",
       ".kiro/specs/automatic-friend-scheduling/requirements.md": "a20e8af3ccb13fed5aed4d5529b134d92381bf62571e2b8c9f1c827076a6f145",

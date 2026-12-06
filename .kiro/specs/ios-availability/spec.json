@@ -1,27 +1,32 @@
 {
   "feature_name": "ios-availability",
   "created_at": "2026-09-20T17:45:00+09:00",
-  "updated_at": "2026-12-05T21:00:00+09:00",
+  "updated_at": "2026-12-06T18:00:00+09:00",
   "language": "ja",
   "phase": "tasks-approved",
   "approvals": {
     "requirements": {
       "generated": true,
-      "approved": true
+      "approved": false
     },
     "design": {
       "generated": true,
-      "approved": true
+      "approved": false
     },
     "tasks": {
       "generated": true,
-      "approved": true
+      "approved": false
     }
   },
-  "ready_for_implementation": true,
+  "ready_for_implementation": false,
   "freshness": {
-    "status": "current",
-    "pending": [],
+    "status": "needs-sync",
+    "pending": [
+      {
+        "path": ".kiro/specs/ios-availability/requirements.md",
+        "reason": "「あなたの暇（非公開）」「参加OKするまで非公開」と非公開固定の記述を、暇の新しい意味づけ（invitation-hints Requirement 6）へ改め、カレンダー画面の提案・確定予定の投影を外す"
+      }
+    ],
     "checked_inputs": {
       ".kiro/specs/automatic-friend-scheduling/brief.md": "bbbf69c963c5a99ddd010fe3fe349af9c03506a92918cdf244b03b993addd105",
       ".kiro/specs/automatic-friend-scheduling/requirements.md": "a20e8af3ccb13fed5aed4d5529b134d92381bf62571e2b8c9f1c827076a6f145",

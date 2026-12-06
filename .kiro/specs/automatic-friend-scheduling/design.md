@@ -2,7 +2,7 @@
 type: Design
 title: "自動提案・予定成立の設計"
 description: "非公開照合、原子的な2人の確定、iOSと通知の境界"
-status: stable
+status: deprecated
 sources:
   - id: user-stage-one
     resource: conversation://2026-10-29/automatic-friend-scheduling
@@ -15,6 +15,8 @@ kiro:
 ---
 
 # Design Document
+
+> この仕様は 2026-12-06 のユーザーの決定で置き換えられた（deprecated）。お誘いのヒントは [invitation-hints](../invitation-hints/requirements.md)、通知は [notification](../notification/requirements.md)、ブロック・通報は [backend-safety](../backend-safety/requirements.md) を現行の正本とする。自動提案のデータと実装は invitation-hints の移行で削除する。以下は置換前の記録として残す。
 
 ## Overview
 

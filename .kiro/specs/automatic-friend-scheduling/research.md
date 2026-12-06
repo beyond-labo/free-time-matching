@@ -2,7 +2,7 @@
 type: Research
 title: "自動提案・予定成立への移行調査"
 description: "既存実装の境界と第一段階の方針変更、未決事項、検証記録"
-status: stable
+status: deprecated
 sources:
   - id: stage-one
     resource: conversation://2026-10-29/automatic-friend-scheduling
@@ -56,6 +56,8 @@ kiro:
 ---
 
 # 調査と決定
+
+> この仕様は 2026-12-06 のユーザーの決定で置き換えられた（deprecated）。お誘いのヒントは [invitation-hints](../invitation-hints/requirements.md)、通知は [notification](../notification/requirements.md)、ブロック・通報は [backend-safety](../backend-safety/requirements.md) を現行の正本とする。自動提案のデータと実装は invitation-hints の移行で削除する。以下は置換前の記録として残す。
 
 ## 現行要約
 
