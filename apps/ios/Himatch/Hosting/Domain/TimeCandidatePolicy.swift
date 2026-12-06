@@ -79,6 +79,8 @@ enum TimeCandidatePolicy {
                     TimeCandidate(kind: .availability(slot.id), range: $0)
                 }
             }
+            // A free time with exactly a hint's range is the same choice twice; the hint says more.
+            .filter { candidate in !hints.contains { $0.range.start == candidate.range.start && $0.range.end == candidate.range.end } }
             .prefix(maximumAvailabilityCandidates)
         result.append(contentsOf: availabilityCandidates)
         return result

@@ -267,7 +267,7 @@ enum InvitationHintPolicy {
 ```
 
 - `homeHints` は承認済みの友達の一覧にいる相手だけを、開始の早い順に3件まで返す。終わったヒントは除く（4.1）。
-- `timeCandidates` は選んだ友達のヒントを `TimeCandidate(kind: .hint(friendID:))` にして、開始の早い順に2件まで返す。`TimeCandidatePolicy` はこれを既存の候補の先頭に置き、既存の候補を残す（4.3）。ヒントの候補の表示は「○○さんも空いていそう」。
+- `timeCandidates` は選んだ友達のヒントを `TimeCandidate(kind: .hint(friendID:))` にして、開始の早い順に2件まで返す。`TimeCandidatePolicy` はこれを既存の候補の先頭に置き、既存の候補を残す。ヒントと同じ区間の「あなたの暇」の候補だけは重ねない（4.3）。ヒントの候補の表示は「○○さんも空いていそう」。
 
 #### AppFeature の状態と再取得
 
@@ -332,7 +332,7 @@ enum InvitationHintPolicy {
 - Worker: 応答の形と `no-store`、ログに区間がない、旧経路が 404、cron が配送だけになる。
 - iOS
   - `InvitationHintPolicy`: 3件・2件の上限、開始の順、終わったヒントの除外、承認済みでない相手の除外。
-  - `TimeCandidatePolicy`: ヒントが先頭で既存の候補が残る。ヒントがなければ従来どおり。
+  - `TimeCandidatePolicy`: ヒントが先頭で既存の候補が残る。ヒントと同じ区間のあなたの暇は出ない。ヒントがなければ従来どおり。
   - AppFeature: ヒントを押すと友達1人と時間が選ばれる、送信で `origin: hint`、時間を変えると `manual`、作成後の再取得、取得失敗で区分が消える、未確認で1度だけ確認を出す。
   - 「非公開」の文言が残っていないこと（文字列の検査）。
   - デモ: ヒント → お誘い → デモの友達の参加OK までを Prototype シナリオで完了する。

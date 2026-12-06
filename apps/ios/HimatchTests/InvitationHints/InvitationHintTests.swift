@@ -48,6 +48,18 @@ struct InvitationHintPolicyTests {
         #expect(!plain.isEmpty)
     }
 
+    @Test("ヒントと同じ区間のあなたの暇は重ねて出さず、区間の違う暇は残す")
+    func availabilityMatchingHintIsNotRepeated() {
+        let hints = InvitationHintPolicy.timeCandidates(HintSnapshot(acknowledged: true, hints: [hint(1, startHours: 34)]),
+                                                        selectedFriendIDs: [friend(1)], now: monday, calendar: tokyo)
+        let same = AvailabilitySlot(interval: .init(start: monday.addingTimeInterval(34 * 3600), end: monday.addingTimeInterval(36 * 3600)), category: .game)
+        let other = AvailabilitySlot(interval: .init(start: monday.addingTimeInterval(50 * 3600), end: monday.addingTimeInterval(52 * 3600)), category: .game)
+        let all = TimeCandidatePolicy.candidates(now: monday, calendar: tokyo, availability: [same, other], activeHostingRanges: [], hints: hints)
+        #expect(!all.contains { $0.kind == .availability(same.id) })
+        #expect(all.contains { $0.kind == .availability(other.id) })
+        #expect(all.first?.isHint == true)
+    }
+
     @Test("始まったヒントは次の15分から、残りが1時間未満なら候補にしない")
     func clamp() {
         let started = InvitationHint(friendID: friend(1), nickname: "F1", iconKey: "leaf.fill",
