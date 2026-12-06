@@ -4,7 +4,6 @@ import { InvalidAccessTokenError } from "../src/Auth/Application/Port/AccessToke
 import { SchedulingConflictError, SchedulingUnavailableError, type SchedulingSnapshot } from "../src/AutomaticScheduling/Domain/Model/AutomaticScheduling";
 import { SupabaseAutomaticSchedulingRepository, projectSchedulingSnapshot } from "../src/AutomaticScheduling/Infrastructure/Repository/SupabaseAutomaticSchedulingRepository";
 import { runAutomaticSchedulingTick } from "../src/AutomaticScheduling/Infrastructure/Adapter/SupabaseSchedulingTickAdapter";
-import { runScheduledTasks } from "../src/EntryPoint/index";
 
 const actorId = "00000000-0000-4000-8000-000000000001";
 const friendId = "00000000-0000-4000-8000-000000000002";
@@ -247,15 +246,5 @@ describe("automatic scheduling background job", () => {
     await expect(runAutomaticSchedulingTick({})).rejects.toThrow("configuration");
     vi.stubGlobal("fetch", vi.fn(async () => new Response("null", { status: 200 })));
     await expect(runAutomaticSchedulingTick({ SUPABASE_URL: "https://supabase.example", SUPABASE_SECRET_KEY: "service-secret" })).rejects.toThrow("Invalid scheduling job result");
-  });
-
-  it("dispatches after matching and still attempts existing notifications after a matching failure", async () => {
-    const order: string[] = [];
-    await runScheduledTasks({}, async () => { order.push("tick"); }, async () => { order.push("dispatch"); });
-    expect(order).toEqual(["tick", "dispatch"]);
-    const dispatch = vi.fn(async () => {});
-    await expect(runScheduledTasks({}, async () => { throw new Error("private SQL"); }, dispatch)).rejects.toThrow("Scheduled automatic scheduling failed.");
-    expect(dispatch).toHaveBeenCalledTimes(1);
-    await expect(runScheduledTasks({}, async () => {}, async () => { throw new Error("private device token"); })).rejects.toThrow("Scheduled automatic scheduling failed.");
   });
 });

@@ -102,9 +102,11 @@ as $$ declare
  actor uuid:=auth.uid();
  current_owner uuid;
 begin
- if actor is null or not private.account_is_active(actor)
-   or not exists(select 1 from public.user_profiles where user_id=actor) then
+ if actor is null or not exists(select 1 from public.user_profiles where user_id=actor) then
    raise exception using errcode='42501',message='notification_unavailable';
+ end if;
+ if not private.account_is_active(actor) then
+   raise exception 'account_deletion_in_progress';
  end if;
  if p_token is null or p_token !~ '^[0-9a-f]{64}$' or p_environment is null
    or p_environment not in ('sandbox','production') or p_enabled is null then

@@ -1,4 +1,4 @@
-import type { DeliveryOutcome, NotificationDelivery } from "../../Domain/Model/NotificationDelivery";
+import type { DeliveryOutcome, NotificationDelivery } from "../../Domain/Model/Notification";
 
 export interface NotificationDeliveryRepository {
   claim(): Promise<readonly NotificationDelivery[]>;

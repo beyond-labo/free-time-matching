@@ -40,9 +40,9 @@ kiro:
     - apps/backend/src/AutomaticScheduling/Infrastructure/Repository/SupabaseAutomaticSchedulingRepository.ts
     - apps/backend/src/AutomaticScheduling/Presentation/Route/AutomaticSchedulingRoutes.ts
     - apps/backend/src/Notification/Application/Port/NotificationDeliveryPort.ts
-    - apps/backend/src/Notification/Application/UseCase/DeliverSchedulingNotifications.ts
-    - apps/backend/src/Notification/Composition/Factory/dispatchSchedulingNotifications.ts
-    - apps/backend/src/Notification/Domain/Model/NotificationDelivery.ts
+    - apps/backend/src/Notification/Application/UseCase/DeliverNotifications.ts
+    - apps/backend/src/Notification/Composition/Factory/dispatchNotifications.ts
+    - apps/backend/src/Notification/Domain/Model/Notification.ts
     - apps/backend/src/Notification/Infrastructure/Adapter/ApnsNotificationAdapter.ts
     - apps/backend/src/Notification/Infrastructure/Repository/SupabaseNotificationDeliveryRepository.ts
     - apps/ios/Himatch/AutomaticScheduling/Application/Port/AutomaticSchedulingRepository.swift

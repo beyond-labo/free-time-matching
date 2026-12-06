@@ -57,8 +57,17 @@ kiro:
   - 移行のデータは、移行前の状態（端末2台、招待の通知3件、`pending`・`leased`・`sent` の配送）を置いてから migration を当てる一時の検査で9件を確かめた。端末の所有者・環境・有効、通知の id、未配信だけの id・状態・lease が保たれ、旧表に招待が残らず、新しい取り出しが lease 中の行を取らない。移行前の状態は CI の pgTAP では作れないため、この検査はリポジトリに置かない。
 - 未実施: `supabase db lint`、Worker と iOS（タスク2・3）、STG と実機。
 
+## 実装の記録（2026-12-06、タスク2）
+
+- Worker の `Notification` モジュールを汎用の名前（`DeliverNotifications`・`dispatchNotifications`・`Domain/Model/Notification.ts`）へ改め、`notification_delivery_claim`・`finish` を使うようにした。本文は `notificationBody` の表から引き、APNs のペイロードに `kind`・`recipientId` を加えた。
+- 取り出した行に本文の表にない種類が含まれると、その回は1件も送らずに例外にする。行は lease 切れの後に再び取り出されるため、DB が先に種類を登録しても Worker の更新後に届く。
+- `PUT /v1/notifications/device` を追加した。応答は `{device: {enabled}}` だけ。退会手続き中は DB が `account_deletion_in_progress` を返し、403 にする（タスク1の端末の関数もこの形に揃えた）。
+- cron は `* * * * *`（配送）と `*/15 * * * *`（自動提案の tick）の2つにし、`controller.cron` で振り分ける。知らない cron は例外にする。
+- 検証: `pnpm --dir apps/backend run typecheck`、テスト64件（通知の配送・端末 API・cron・ログ）、`build`（dry-run）が通った。
+
 ## 変更記録
 
+- 2026-12-06: タスク2（Worker）を実装し、Worker のテストで確かめた。
 - 2026-12-06: タスク1（DB）を実装し、ローカルの pgTAP で確かめた。
 - 2026-12-06: 設計を生成した。上記の設計判断を記録し、未決事項を解消した。
 - 2026-12-06: ユーザーの指示で新設。お誘いの受信通知を自動提案の通知基盤に相乗りさせた PR #23 の構成を、通知を独立させる方向へ改める。

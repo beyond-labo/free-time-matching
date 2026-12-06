@@ -19,7 +19,7 @@ kiro:
     - .kiro/specs/backend-user-account-management/design.md
     - supabase/migrations/202610300001_automatic_scheduling.sql
     - supabase/migrations/202612060001_hosting_invitation_notification.sql
-    - apps/backend/src/Notification/Application/UseCase/DeliverSchedulingNotifications.ts
+    - apps/backend/src/Notification/Application/UseCase/DeliverNotifications.ts
     - apps/ios/Himatch/AutomaticScheduling/Infrastructure/Adapter/SchedulingPushAdapter.swift
 ---
 

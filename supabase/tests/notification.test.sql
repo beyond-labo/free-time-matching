@@ -1,5 +1,5 @@
 begin;
-select plan(38);
+select plan(39);
 
 -- Privileges: the outbox is never a client API.
 select table_privs_are('private','notifications','authenticated',array[]::text[],'notifications are private');
@@ -48,6 +48,10 @@ select is((select count(*)::integer from private.notification_deliveries where r
 insert into public.account_deletion_requests(user_id,idempotency_key,reference,status_token_hash) values('63000000-0000-4000-8000-000000000004','notification-4','NTF-4',repeat('4',64));
 select lives_ok($$select private.notification_request('63000000-0000-4000-8000-000000000004','hosting_invitation','hosting','63000000-0000-4000-8000-0000000000a1')$$,'inactive recipient does not fail the requester');
 select is((select count(*)::integer from private.notifications where recipient_id='63000000-0000-4000-8000-000000000004'),0,'inactive recipient gets nothing');
+set local role authenticated;
+set local request.jwt.claim.sub='63000000-0000-4000-8000-000000000004';
+select throws_ok($$select public.notification_device(repeat('d',64),'sandbox',true)$$,'P0001','account_deletion_in_progress','account in deletion cannot register a device');
+reset role;
 
 -- A device registered after the request receives nothing for it.
 set local role authenticated;

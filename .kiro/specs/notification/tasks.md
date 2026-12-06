@@ -32,18 +32,18 @@ kiro:
   - _Requirements: 8.1, 8.2, 8.3, 8.5_
   - _Depends: backend-hosting 4_
 
-- [ ] 2. 配送の Worker と端末 API を通知のモジュールにする
-- [ ] 2.1 配送の Worker を汎用の名前と本文の表へ移す
+- [x] 2. 配送の Worker と端末 API を通知のモジュールにする
+- [x] 2.1 配送の Worker を汎用の名前と本文の表へ移す
   - `DeliverSchedulingNotifications`・`dispatchSchedulingNotifications` を `DeliverNotifications`・`dispatchNotifications` へ改め、新 RPC を使う。種類 `hosting_invitation` の固定本文と、APNs ペイロードの独自キー `kind`・`recipientId` を加え、未知の種類は送らない。
   - 完了条件: Worker テストで、新 RPC 名、固定本文、独自キー、未知の種類を送らないこと、資格情報なしで取り出さないこと、ログにトークンの全体が出ないことが通る。
   - _Requirements: 1.5, 4.1, 4.3, 4.4, 4.5, 5.1, 5.2, 5.3_
   - _Depends: 1.2_
-- [ ] 2.2 端末 API を作る
+- [x] 2.2 端末 API を作る
   - `PUT /v1/notifications/device` を Notification モジュールの route と Repository で作り、`createApp` に載せる。
   - 完了条件: Worker テストで、入力の検証、認証、退会手続き中の 403、`no-store`、応答に他の機能の状態がないことが通る。
   - _Requirements: 3.1, 3.6, 3.7_
   - _Depends: 1.1_
-- [ ] 2.3 定期実行を配送（毎分）と自動提案の tick（15分）に分ける
+- [x] 2.3 定期実行を配送（毎分）と自動提案の tick（15分）に分ける
   - `wrangler.jsonc` の cron を2つにし、`scheduled()` が `controller.cron` で振り分ける。どちらかの失敗が他方を止めない。
   - 完了条件: Worker テストで、振り分けと独立した失敗の扱いが通る。
   - _Requirements: 4.1, 2.1_

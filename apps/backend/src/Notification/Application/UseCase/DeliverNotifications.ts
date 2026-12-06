@@ -1,6 +1,6 @@
 import type { NotificationDeliveryRepository, NotificationPushPort } from "../Port/NotificationDeliveryPort";
 
-export class DeliverSchedulingNotifications {
+export class DeliverNotifications {
   constructor(
     private readonly repository: NotificationDeliveryRepository,
     private readonly push: NotificationPushPort,

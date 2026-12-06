@@ -1,4 +1,4 @@
-import { DeliverSchedulingNotifications } from "../../Application/UseCase/DeliverSchedulingNotifications";
+import { DeliverNotifications } from "../../Application/UseCase/DeliverNotifications";
 import { ApnsNotificationAdapter } from "../../Infrastructure/Adapter/ApnsNotificationAdapter";
 import { SupabaseNotificationDeliveryRepository } from "../../Infrastructure/Repository/SupabaseNotificationDeliveryRepository";
 
@@ -13,7 +13,7 @@ export interface NotificationBindings {
 
 const pushAdapters = new WeakMap<NotificationBindings, ApnsNotificationAdapter>();
 
-export async function dispatchSchedulingNotifications(bindings: NotificationBindings): Promise<void> {
+export async function dispatchNotifications(bindings: NotificationBindings): Promise<void> {
   const { APNS_TEAM_ID: teamId, APNS_KEY_ID: keyId, APNS_PRIVATE_KEY: privateKey, APNS_TOPIC: topic } = bindings;
   if (!teamId && !keyId && !privateKey && !topic) return; // Unleased work survives configuration later.
   if (!teamId || !keyId || !privateKey || !topic || !bindings.SUPABASE_URL || !bindings.SUPABASE_SECRET_KEY) {
@@ -24,7 +24,7 @@ export async function dispatchSchedulingNotifications(bindings: NotificationBind
     push = new ApnsNotificationAdapter({ teamId, keyId, privateKey, topic });
     pushAdapters.set(bindings, push);
   }
-  await new DeliverSchedulingNotifications(
+  await new DeliverNotifications(
     new SupabaseNotificationDeliveryRepository(bindings.SUPABASE_URL, bindings.SUPABASE_SECRET_KEY), push,
   ).execute();
 }

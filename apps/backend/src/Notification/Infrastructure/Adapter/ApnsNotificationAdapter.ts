@@ -1,6 +1,6 @@
 import { importPKCS8, SignJWT } from "jose";
 import type { NotificationPushPort } from "../../Application/Port/NotificationDeliveryPort";
-import type { DeliveryOutcome, NotificationDelivery } from "../../Domain/Model/NotificationDelivery";
+import { notificationBody, type DeliveryOutcome, type NotificationDelivery } from "../../Domain/Model/Notification";
 
 export interface ApnsConfiguration {
   readonly teamId: string;
@@ -28,7 +28,13 @@ export class ApnsNotificationAdapter implements NotificationPushPort {
         "apns-collapse-id": delivery.id,
         "apns-expiration": String(Math.floor(Date.now() / 1000) + 3600),
       },
-      body: JSON.stringify({ aps: { alert: { title: "アイマノ", body: message(delivery.kind) }, sound: "default" } }),
+      // `kind` and `recipientId` are not displayed; the app uses them to route the opened
+      // notification and to ignore it when another user is signed in.
+      body: JSON.stringify({
+        aps: { alert: { title: "アイマノ", body: notificationBody[delivery.kind] }, sound: "default" },
+        kind: delivery.kind,
+        recipientId: delivery.recipientId,
+      }),
       signal: AbortSignal.timeout(10_000),
     });
     if (response.status === 200) return "sent";
@@ -60,13 +66,3 @@ export class ApnsNotificationAdapter implements NotificationPushPort {
     finally { if (this.signingToken === signing) this.signingToken = undefined; }
   }
 }
-
-const message = (kind: NotificationDelivery["kind"]): string => {
-  switch (kind) {
-    case "proposal": return "遊びの候補があります。アプリで確認してください。";
-    case "confirmed": return "予定が確定しました。アプリで確認してください。";
-    case "cancelled": return "予定が取り消されました。アプリで確認してください。";
-    // Never include the host, time, mode, category or area: the lock screen may be visible to others.
-    case "invitation": return "新しいお誘いが届きました。アプリで確認してください。";
-  }
-};
