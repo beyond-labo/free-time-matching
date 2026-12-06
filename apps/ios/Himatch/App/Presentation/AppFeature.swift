@@ -49,6 +49,7 @@ struct AppFeature {
         var homeTimeline = HomeTimelineFeature.State()
         var automaticScheduling = AutomaticSchedulingFeature.State()
         var invitationHints = InvitationHintFeature.State()
+        var safety = SafetyFeature.State()
         var notificationSettings = NotificationSettingsFeature.State()
         /// An opened notification that arrived before the signed-in main screen was ready.
         var pendingOpenedNotification: OpenedNotification?
@@ -74,11 +75,6 @@ struct AppFeature {
         var friendCandidate: FriendProfile?
         var friendshipOperationID: UUID?
         var friendshipOperationKey: String?
-        var reportPresented = false
-        var reportReason: ReportReason = .nuisanceInvitation
-        var reportNote = ""
-        var reportReceipt: String?
-        var blockTarget: FriendProfile?
         var deleteConfirmationPresented = false
         var accountDeletionReceipt: AccountDeletionReceipt?
         var deletionOperationID: UUID?
@@ -156,6 +152,7 @@ struct AppFeature {
         case homeTimeline(HomeTimelineFeature.Action)
         case automaticScheduling(AutomaticSchedulingFeature.Action)
         case invitationHints(InvitationHintFeature.Action)
+        case safety(SafetyFeature.Action)
         case availabilityEditor(PresentationAction<AvailabilityEditorFeature.Action>)
         case removeAvailability(UUID)
         case quickSaveSucceeded(AppSnapshot, slotID: UUID)
@@ -214,13 +211,6 @@ struct AppFeature {
         case friendshipMutationFailed(String, reload: Bool, userID: String)
         case snapshotMutationCompleted(AppSnapshot)
 
-        case showReport(Bool)
-        case reportReasonChanged(ReportReason)
-        case reportNoteChanged(String)
-        case submitReportTapped
-        case reportSubmitted(ReportReceipt)
-        case setBlockTarget(FriendProfile?)
-        case confirmBlock(UUID)
 
         case toggleInvitationNotifications
         case toggleResponseNotifications
@@ -260,6 +250,9 @@ struct AppFeature {
         Scope(state: \.invitationHints, action: \.invitationHints) {
             InvitationHintFeature()
         }
+        Scope(state: \.safety, action: \.safety) {
+            SafetyFeature()
+        }
         Scope(state: \.notificationSettings, action: \.notificationSettings) {
             NotificationSettingsFeature()
         }
@@ -281,7 +274,15 @@ struct AppFeature {
             case .automaticScheduling(.delegate(.authenticationInvalidated)),
                  .notificationSettings(.delegate(.authenticationInvalidated)):
                 return .send(.authenticationInvalidated("サインインし直してください。"))
-            case .notificationSettings, .invitationHints:
+            case .safety(.delegate(.authenticationInvalidated)):
+                return .send(.authenticationInvalidated("サインインし直してください。"))
+            case .safety(.delegate(.relationshipsChanged)):
+                // Blocking or unblocking changes friends, requests, invitations and hints (ios-safety-settings 2.6).
+                if state.isDemo {
+                    return .run { send in await send(.snapshotMutationCompleted(await client.load())) }
+                }
+                return .merge(.send(.reloadFriendships), .send(.reloadHostings), refreshMatching(state))
+            case .notificationSettings, .invitationHints, .safety:
                 return .none
             case .automaticScheduling(.delegate(.safetyChanged)):
                 return .merge(.send(.reloadFriendships), .send(.reloadHostings))
@@ -332,6 +333,7 @@ struct AppFeature {
                     .send(.reloadAvailability), .send(.reloadHostings),
                     .send(.automaticScheduling(.activate(schedulingOwner))),
                     .send(.invitationHints(.activate(schedulingOwner))),
+                    .send(.safety(.activate(schedulingOwner))),
                     .run { _ in await notificationEffects.synchronize(schedulingOwner) },
                     .run { send in
                         if let id = await systemActionHandoffClient.pendingOperationID() {
@@ -584,6 +586,7 @@ struct AppFeature {
                 return .merge(.send(.reloadFriendships), .send(.reloadAvailability), .send(.reloadHostings),
                               .send(.automaticScheduling(.activate(owner))),
                               .send(.invitationHints(.activate(owner))),
+                              .send(.safety(.activate(owner))),
                               .send(.notificationSettings(.appeared(owner: owner))),
                               .run { _ in await notificationEffects.synchronize(owner) },
                               opened.map { .send(.notificationOpened($0)) } ?? .none)
@@ -747,7 +750,8 @@ struct AppFeature {
                     // The demo owner is routed to the prototype's automatic proposals by composition.
                     return .merge(
                         .send(.automaticScheduling(.activate(FirstMatchLocalStore.demoAccountKey))),
-                        .send(.invitationHints(.activate(FirstMatchLocalStore.demoAccountKey)))
+                        .send(.invitationHints(.activate(FirstMatchLocalStore.demoAccountKey))),
+                        .send(.safety(.activate(FirstMatchLocalStore.demoAccountKey)))
                     )
                 }
                 return state.authenticationSession == nil ? .none : .send(.reloadFriendships)
@@ -1124,6 +1128,13 @@ struct AppFeature {
                 state.reply = nil
                 return .none
 
+            case let .reply(.presented(.delegate(.report(reason)))):
+                // The reply sheet closes so the result can be shown on the main screens.
+                guard let invitation = state.reply?.invitation, let host = invitation.host else { return .none }
+                state.reply = nil
+                let target = ReportTarget(userID: host.id, name: host.displayName, hostingID: invitation.id)
+                return .send(.safety(.reportTapped(target, reason, .main)))
+
             case .reply:
                 return .none
 
@@ -1492,44 +1503,6 @@ struct AppFeature {
                 revalidateSelection(&state)
                 return refreshMatching(state)
 
-            case let .showReport(presented):
-                state.reportPresented = presented
-                if !presented { state.reportNote = "" }
-                return .none
-
-            case let .reportReasonChanged(reason):
-                state.reportReason = reason
-                return .none
-
-            case let .reportNoteChanged(note):
-                state.reportNote = String(note.prefix(500))
-                return .none
-
-            case .submitReportTapped:
-                let reason = state.reportReason
-                let note = state.reportNote
-                state.isLoading = true
-                return .run { send in
-                    do { await send(.reportSubmitted(try await client.submitReport(reason, note))) }
-                    catch { await send(.operationFailed(error.localizedDescription)) }
-                }
-
-            case let .reportSubmitted(receipt):
-                state.reportReceipt = receipt.reference
-                state.reportPresented = false
-                state.isLoading = false
-                state.alertMessage = "通報を受け付けました（\(receipt.reference)）。"
-                return .none
-
-            case let .setBlockTarget(friend):
-                state.blockTarget = friend
-                return .none
-
-            case let .confirmBlock(id):
-                state.blockTarget = nil
-                if !state.isDemo { return .send(.automaticScheduling(.send(.blockFriend(id)))) }
-                return .run { send in await send(.snapshotMutationCompleted(client.block(id))) }
-
             case .toggleInvitationNotifications:
                 state.invitationNotifications.toggle()
                 return .none
@@ -1762,7 +1735,7 @@ struct AppFeature {
         state.addFriendPresented = false
         state.friendCandidate = nil
         state.inviteCodeInput = ""
-        state.blockTarget = nil
+        state.safety = .init()
         state.homeTimeline.selection = nil
         state.homeInvite = HomeInviteSelection()
         state.hostingDetailID = nil

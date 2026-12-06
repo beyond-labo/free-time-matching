@@ -17,6 +17,7 @@ final class AppRuntime {
     let scheduling: AutomaticSchedulingUseCase
     let notificationDevices: NotificationDeviceRepository
     let invitationHints: InvitationHintRepository
+    let safety: SafetyRepository
     let pushEnvironment: String?
     private let notificationDeviceWriter = NotificationDeviceWriter()
     let deletionStore = KeychainDeletionStatusTokenStore().client()
@@ -41,6 +42,7 @@ final class AppRuntime {
             scheduling = AutomaticSchedulingUseCase(repository: BackendAutomaticSchedulingAdapter(baseURL: configuration.apiBaseURL).repository())
             notificationDevices = BackendNotificationDeviceAdapter(baseURL: configuration.apiBaseURL).repository()
             invitationHints = BackendInvitationHintAdapter(baseURL: configuration.apiBaseURL).repository()
+            safety = BackendSafetyAdapter(baseURL: configuration.apiBaseURL).repository()
         } catch {
             let message = error.localizedDescription
             authentication = .unconfigured(message)
@@ -52,6 +54,7 @@ final class AppRuntime {
             scheduling = AutomaticSchedulingUseCase(repository: BackendAutomaticSchedulingAdapter(baseURL: URL(string: "https://invalid.local/")!).repository())
             notificationDevices = BackendNotificationDeviceAdapter(baseURL: URL(string: "https://invalid.local/")!).repository()
             invitationHints = BackendInvitationHintAdapter(baseURL: URL(string: "https://invalid.local/")!).repository()
+            safety = BackendSafetyAdapter(baseURL: URL(string: "https://invalid.local/")!).repository()
         }
 
     }
@@ -114,6 +117,10 @@ final class AppRuntime {
 
     var invitationHintEffects: InvitationHintEffects {
         .live(repository: invitationHints, accessToken: ownerAccessToken(failure: InvitationHintFailure.unauthorized))
+    }
+
+    var safetyEffects: SafetyEffects {
+        .live(repository: safety, accessToken: ownerAccessToken(failure: SafetyFailure.unauthorized))
     }
 
     var notificationEffects: NotificationEffects {

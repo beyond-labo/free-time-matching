@@ -23,6 +23,7 @@ struct DemoScenarioClient: Sendable {
     var simulateAcceptance: @Sendable (_ hostingID: UUID) async -> AppSnapshot
     var scheduling: AutomaticSchedulingEffects
     var hints: InvitationHintEffects
+    var safety: SafetyEffects
     var simulateProposal: @Sendable () async -> SchedulingSnapshot
     var simulatePeerAcceptance: @Sendable (_ proposalID: UUID) async -> SchedulingSnapshot
 
@@ -41,6 +42,16 @@ struct DemoScenarioClient: Sendable {
                 execute: { command, _, _ in try await scenario.executeScheduling(command) }
             ),
             hints: InvitationHintEffects(load: { _ in await scenario.hintSnapshot() }, acknowledge: { _ in }),
+            safety: SafetyEffects(
+                execute: { command, _, _ in
+                    switch command {
+                    case let .block(id, _): await scenario.safetyBlock(id: id)
+                    case let .unblock(id, _): await scenario.unblock(id: id)
+                    case .report: break
+                    }
+                },
+                listBlocked: { _ in await scenario.blockedPeople() }
+            ),
             simulateProposal: { await scenario.simulateProposal() },
             simulatePeerAcceptance: { await scenario.simulatePeerAcceptance(proposalID: $0) }
         )
@@ -65,6 +76,17 @@ extension InvitationHintEffects {
         return Self(
             load: { owner in try await (owner == key ? demo : live).load(owner) },
             acknowledge: { owner in try await (owner == key ? demo : live).acknowledge(owner) }
+        )
+    }
+}
+
+extension SafetyEffects {
+    /// Routes the explicit demo owner to the prototype scenario and every real account to the live effects.
+    static func routingDemo(live: SafetyEffects, demo: SafetyEffects) -> Self {
+        let key = FirstMatchLocalStore.demoAccountKey
+        return Self(
+            execute: { command, operationID, owner in try await (owner == key ? demo : live).execute(command, operationID, owner) },
+            listBlocked: { owner in try await (owner == key ? demo : live).listBlocked(owner) }
         )
     }
 }

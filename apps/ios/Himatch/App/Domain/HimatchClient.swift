@@ -51,7 +51,6 @@ struct HimatchClient: Sendable {
     var confirmHosting: @Sendable (UUID) async throws -> AppSnapshot
     var acceptRequest: @Sendable (UUID) async -> AppSnapshot
     var removeFriend: @Sendable (UUID) async -> AppSnapshot
-    var submitReport: @Sendable (ReportReason, String) async throws -> ReportReceipt
     var block: @Sendable (UUID) async -> AppSnapshot
     var deleteAccount: @Sendable () async -> AppSnapshot
 }
@@ -101,7 +100,6 @@ extension HimatchClient {
         confirmHosting: { _ in throw PrototypeError.notFound },
         acceptRequest: { _ in .empty() },
         removeFriend: { _ in .empty() },
-        submitReport: { _, _ in throw PrototypeError.notFound },
         block: { _ in .empty() },
         deleteAccount: { .empty() }
     )

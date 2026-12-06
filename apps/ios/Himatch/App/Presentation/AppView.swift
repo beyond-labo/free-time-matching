@@ -306,6 +306,7 @@ private struct MainTabView: View {
         .sheet(item: Binding(get: { store.sentInvitation }, set: { if $0 == nil { store.send(.sentInvitationDismissed) } })) { invitation in
             InvitationSentView(invitation: invitation, now: Date()) { store.send(.sentInvitationDismissed) }
         }
+        .safetyPresentation(store.scope(state: \.safety, action: \.safety), surface: .main)
     }
 }
 
@@ -447,10 +448,17 @@ private struct SettingsView: View {
                     NotificationSettingsSection(store: store.scope(state: \.notificationSettings, action: \.notificationSettings))
                 }
 
-                Section("安全") {
-                    Label("友達や提案の詳細から通報・ブロックできます", systemImage: "hand.raised.slash")
-                    Text("ブロックすると新しい申請・招待・自動提案を止め、今後の確定予定を取り消します。")
-                        .font(.footnote).foregroundStyle(.secondary)
+                Section {
+                    NavigationLink {
+                        BlockedPeopleView(store: store.scope(state: \.safety, action: \.safety))
+                            .safetyPresentation(store.scope(state: \.safety, action: \.safety), surface: .settings)
+                    } label: {
+                        Label("ブロックした人", systemImage: "hand.raised.slash")
+                    }
+                } header: {
+                    Text("安全")
+                } footer: {
+                    Text("通報とブロックは、友達のプロフィールや届いたお誘いからできます。")
                 }
 
                 Section {
@@ -693,10 +701,12 @@ private struct FriendDetailView: View {
                 }
                 Button { reportConfirmationPresented = true } label: {
                     Label("通報", systemImage: "exclamationmark.bubble")
-                }.disabled(!store.automaticScheduling.canMutate)
-                Button(role: .destructive) { store.send(.setBlockTarget(friend)) } label: {
+                }.disabled(store.safety.isSending)
+                Button(role: .destructive) {
+                    store.send(.safety(.blockTapped(userID: friend.id, name: friend.displayName, .main)))
+                } label: {
                     Label("ブロック", systemImage: "hand.raised.slash")
-                }
+                }.disabled(store.safety.isSending)
                 Button(role: .destructive) { removeConfirmationPresented = true } label: {
                     Label("友達を解除", systemImage: "person.badge.minus")
                 }
@@ -716,25 +726,8 @@ private struct FriendDetailView: View {
             ProposalPermissionPickerView(store: pickerStore)
         }
         .onAppear { store.send(.automaticScheduling(.refresh)) }
-        .confirmationDialog("通報理由を選んでください", isPresented: $reportConfirmationPresented, titleVisibility: .visible) {
-            Button("迷惑な申請・お誘い") { store.send(.automaticScheduling(.send(.reportFriend(friend.id, .spam)))) }
-            Button("嫌がらせ") { store.send(.automaticScheduling(.send(.reportFriend(friend.id, .harassment)))) }
-            Button("表示名・なりすまし・その他") { store.send(.automaticScheduling(.send(.reportFriend(friend.id, .other)))) }
-        }
-        .sheet(isPresented: Binding(get: { store.reportPresented }, set: { store.send(.showReport($0)) })) {
-            ReportView(store: store, targetName: friend.displayName)
-        }
-        .confirmationDialog(
-            "\(friend.displayName)さんをブロックしますか？",
-            isPresented: Binding(
-                get: { store.blockTarget?.id == friend.id },
-                set: { if !$0 { store.send(.setBlockTarget(nil)) } }
-            ),
-            titleVisibility: .visible
-        ) {
-            Button("ブロック", role: .destructive) { store.send(.confirmBlock(friend.id)) }
-        } message: {
-            Text("友達関係を解除し、新しい申請・お誘い・自動提案を止め、未確定提案と今後の確定予定を取り消します。解除しても以前の友達関係や許可は復活しません。")
+        .reportReasonDialog(isPresented: $reportConfirmationPresented) { reason in
+            store.send(.safety(.reportTapped(ReportTarget(userID: friend.id, name: friend.displayName), reason, .main)))
         }
         .confirmationDialog(
             "\(friend.displayName)さんとの友達関係を解除しますか？",
@@ -755,32 +748,6 @@ private struct FriendDetailView: View {
     private var confirmedPlans: [SchedulingProposal] {
         (store.automaticScheduling.snapshot?.proposals ?? []).filter {
             $0.status == .confirmed && $0.peer?.userId == friend.id
-        }
-    }
-}
-
-private struct ReportView: View {
-    @Environment(\.dismiss) private var dismiss
-    let store: StoreOf<AppFeature>
-    let targetName: String
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                LabeledContent("対象", value: targetName)
-                Picker("理由", selection: Binding(get: { store.reportReason }, set: { store.send(.reportReasonChanged($0)) })) {
-                    ForEach(ReportReason.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                TextField("補足（任意・500文字以内）", text: Binding(get: { store.reportNote }, set: { store.send(.reportNoteChanged($0)) }), axis: .vertical)
-                    .lineLimit(4...8)
-                Text("運営が確認します。通報者情報は相手に表示されません。")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
-            .navigationTitle("通報")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("閉じる") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("送信") { store.send(.submitReportTapped) } }
-            }
         }
     }
 }

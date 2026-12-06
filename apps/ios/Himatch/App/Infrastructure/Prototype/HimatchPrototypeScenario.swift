@@ -4,7 +4,6 @@ import Foundation
 actor HimatchPrototypeScenario {
     private var state: AppSnapshot
     private var scheduling = SchedulingSnapshot.empty
-    private var reportSequence = 1000
     /// Demo friends' own free time. Only its overlap with the user's free time is ever returned (invitation-hints 9.1).
     private var friendAvailability: [UUID: [TimeIntervalRange]] = [:]
     private let clock: @Sendable () -> Date
@@ -39,7 +38,6 @@ actor HimatchPrototypeScenario {
             confirmHosting: { try await self.confirmHosting(id: $0) },
             acceptRequest: { await self.acceptRequest(id: $0) },
             removeFriend: { await self.removeFriend(id: $0) },
-            submitReport: { try await self.submitReport(reason: $0, note: $1) },
             block: { await self.block(id: $0) },
             deleteAccount: { await self.deleteAccount() }
         )
@@ -53,7 +51,6 @@ actor HimatchPrototypeScenario {
         demoProposalPeers = [:]
         state = Self.seed(now: now, kind: seed)
         friendAvailability = Self.friendAvailability(now: now)
-        reportSequence = 1000
     }
 
     /// Mirrors `public.invitation_hints()`: per friend, the earliest overlap of at least an hour with the
@@ -256,10 +253,17 @@ actor HimatchPrototypeScenario {
         return state
     }
 
-    private func submitReport(reason: ReportReason, note: String) throws -> ReportReceipt {
-        guard note.count <= 500 else { throw PrototypeError.noteTooLong }
-        reportSequence += 1
-        return ReportReceipt(reference: "HIM-\(reportSequence)")
+    /// The demo's block list for the safety effects.
+    func blockedPeople() -> [BlockedPerson] {
+        state.blocked.map { BlockedPerson(id: $0.id, nickname: $0.displayName, iconKey: $0.icon) }
+    }
+
+    func unblock(id: UUID) {
+        state.blocked.removeAll { $0.id == id }
+    }
+
+    func safetyBlock(id: UUID) {
+        _ = block(id: id)
     }
 
     private func block(id: UUID) -> AppSnapshot {

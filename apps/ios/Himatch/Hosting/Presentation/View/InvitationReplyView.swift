@@ -7,6 +7,7 @@ struct InvitationReplyView: View {
     let profileName: String
 
     @Environment(\.calendar) private var calendar
+    @State private var reportReasonPresented = false
 
     private var invitation: Hosting { store.invitation }
 
@@ -37,7 +38,18 @@ struct InvitationReplyView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("閉じる") { store.send(.closeTapped) } }
+                if invitation.host != nil {
+                    ToolbarItem(placement: .primaryAction) {
+                        Menu {
+                            Button { reportReasonPresented = true } label: { Label("通報", systemImage: "exclamationmark.bubble") }
+                        } label: {
+                            Image(systemName: "ellipsis.circle")
+                        }
+                        .accessibilityLabel("その他の操作")
+                    }
+                }
             }
+            .reportReasonDialog(isPresented: $reportReasonPresented) { store.send(.reportTapped($0)) }
         }
     }
 
