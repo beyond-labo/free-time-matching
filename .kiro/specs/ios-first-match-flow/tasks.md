@@ -267,12 +267,14 @@ kiro:
   - _Requirements: 2.6, 2.9, 15.1, 15.2_
   - _Boundary: HomeDashboard, PlansDashboard_
   - _Depends: invitation-hints（iOS の InvitationHintPolicy・TimeCandidate.Kind.hint と自動提案の削除）_
-- [ ] 12.2 誘うカードに「合いそう」を置き、ヒントから誘えるようにする
+  - 進捗（2026-12-06）: invitation-hints 3.3で `invite(matchHints:candidates:)`、ヒントを先頭に置く候補、件数にヒントを数えない投影を作り、テストが通った。自動提案の入力の除去は invitation-hints 4.3で行うため未完了。
+- [x] 12.2 誘うカードに「合いそう」を置き、ヒントから誘えるようにする
   - `HomeView` の誘うカードの「だれと遊ぶ？」の上に invitation-hints の `MatchHintSection` を置く。`inviteHintSelected` と `HomeInviteSelection.selectHint` で、その友達1人とヒントの時間を選択済みにし、`inviteTapped` から `.home` で作成画面を開く。ヒントの再取得で選択中の候補が消えたら `reconcile` で時間を外す。引き下げ更新でヒントも再取得する。
   - 完了条件：TestStore でヒントの選択から作成画面が友達と時間を選んだ状態で開くこと、選択後に友達と時間を変えられること、引き下げ更新でヒントを再取得すること、ヒントの消失で時間が外れることが検証でき、Simulator で「合いそう」と「いつ？」の先頭のヒントの候補が見える。
   - _Requirements: 2.8, 2.9, 4.5, 15.1, 15.5_
   - _Boundary: HomeInviteSelection, HomeSectionViews, HomeView, AppFeature_
   - _Depends: 12.1, invitation-hints（MatchHintSection、ヒントの状態と再取得）_
+  - 完了（2026-12-06）: invitation-hints 3.3・3.4と同じ変更で行った。TestStore の検証と Simulator のデモでの確認は invitation-hints の research に記録した。
 - [ ] 12.3 (P) 設定シートに通知の区分を置き、ヒントと許可を置かない画面を整える
   - 設定シートに notification の `NotificationSettingsSection` を置く。設定シート、友達プロフィール、お知らせに、自動提案の区分・提案してよい友達の画面・許可の行・ヒントが残らないことを確かめる。
   - 完了条件：設定シートに通知の区分が表示され、上記の画面に自動提案とヒントの表示・操作がないことを、View の構成の検査または Simulator の確認で記録する。
@@ -291,12 +293,14 @@ kiro:
   - _Requirements: 12.1_
   - _Boundary: AppFeature_
   - _Depends: 12.2_
-- [ ] 12.6 DEBUG デモでヒントから参加OKまでを通す
+  - 進捗（2026-12-06）: `resetAccountScopedState` でヒントの状態を消す実装と、認証の失効の TestStore は通った。ほかの境界（切替・サインアウト・削除受付・デモ開始）とヒントから選んだ選択の破棄の検証が残る。
+- [x] 12.6 DEBUG デモでヒントから参加OKまでを通す
   - デモ中はヒントの取得を `DemoScenarioClient.hints` に切り替える。DEBUG のホームの「デモ操作」を友達の申請と参加OKだけにする。デモの統合テストに、友達あり開始 → 「合いそう」のヒント → 作成画面で送る → デモ参加OK → お誘い中の人数と詳細、の経路を加える。Release 構成がシナリオとデモ client を含まないことの検査を維持する。
   - 完了条件：統合テストと構成検査が通る。
   - _Requirements: 10.1, 10.3, 10.4, 10.7_
   - _Boundary: DemoScenarioClient, AppFeature, HimatchTests_
   - _Depends: 12.2, invitation-hints（デモのヒント、Requirement 9）_
+  - 完了（2026-12-06）: invitation-hints 3.6と同じ変更で行った。統合テスト（ヒント → 送信 → デモ参加OK）と Release の検査が通った。
 - [ ] 12.7 ビルド・テスト・Simulator での確認を行う
   - Debug と Release のビルド、全 Swift Testing、Simulator でのデモ一巡（登録前画面、誘うカードの「合いそう」とヒントの時間候補、ヒントから送信、参加OKの受け取り、予定タブ、設定シートの通知の区分、友達プロフィール）、最大の Dynamic Type と VoiceOver の読み上げを確認する。
   - 再評価で未完了に戻したタスク（4.2、7、10.2、11.4、11.6、11.7、11.11）の受け入れ条件がこの確認で満たされたら、それぞれを完了に戻す。

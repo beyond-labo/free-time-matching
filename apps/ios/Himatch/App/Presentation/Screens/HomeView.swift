@@ -132,18 +132,8 @@ struct HomeView: View {
     static func hasDemoActions(_ snapshot: AppSnapshot, scheduling: SchedulingSnapshot?) -> Bool {
         (snapshot.friends.isEmpty && snapshot.requests.isEmpty)
             || snapshot.hostings.contains { $0.isHostedByMe && $0.status == .recruiting && $0.participants.count < $0.friends.count }
-            || canSimulateProposal(snapshot, scheduling: scheduling)
-            || !(scheduling?.proposals.filter { $0.status == .pending && $0.peerResponse == nil }.isEmpty ?? true)
     }
 
-    /// Mirrors the backend precondition: both sides enabled and permitted, with registered free time.
-    static func canSimulateProposal(_ snapshot: AppSnapshot, scheduling: SchedulingSnapshot?) -> Bool {
-        guard let scheduling, scheduling.enabled,
-              !scheduling.proposals.contains(where: { $0.status == .pending }) else { return false }
-        let now = Date()
-        return snapshot.availability.contains { $0.interval.end > now }
-            && snapshot.friends.contains { scheduling.permits($0.id) }
-    }
 
     @ViewBuilder
     private func demoControls(_ snapshot: AppSnapshot) -> some View {
@@ -154,17 +144,6 @@ struct HomeView: View {
             if snapshot.friends.isEmpty, snapshot.requests.isEmpty {
                 Button("りくさんがあなたのコードで申請する") { store.send(.demoFriendRequestTapped) }
                     .buttonStyle(.himatchSecondary(tint: HimatchColor.accent))
-            }
-            let scheduling = store.automaticScheduling.snapshot
-            if Self.canSimulateProposal(snapshot, scheduling: scheduling) {
-                Button("共通の暇が見つかり、提案が届く") { store.send(.demoProposalTapped) }
-                    .buttonStyle(.himatchSecondary(tint: HimatchColor.accent))
-            }
-            ForEach(scheduling?.proposals.filter { $0.status == .pending && $0.peerResponse == nil } ?? []) { proposal in
-                Button("相手が \(AvailabilityFormatting.timeSpan(proposal.interval, calendar: calendar)) の提案に参加OKする") {
-                    store.send(.demoPeerAcceptanceTapped(proposal.id))
-                }
-                .buttonStyle(.himatchSecondary(tint: HimatchColor.accent))
             }
             ForEach(open) { hosting in
                 if hosting.participants.count < hosting.friends.count {

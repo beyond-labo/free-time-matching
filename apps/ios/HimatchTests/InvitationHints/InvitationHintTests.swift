@@ -371,3 +371,63 @@ struct AvailabilityMeaningPromptTests {
         #expect(AvailabilityMeaningPrompt.points.count == 3)
     }
 }
+
+@MainActor
+@Suite("デモのヒント")
+struct DemoHintTests {
+    private let now = AvailabilityTestClock.date(day: 1, hour: 16, minute: 0)
+
+    @Test("友達ありのデモは重なる友達だけをヒントにし、お誘い中の相手の時間を除く")
+    func scenarioHints() async {
+        let fixed = now
+        let scenario = HimatchPrototypeScenario(now: now, seed: .withFriends, clock: { fixed })
+        let snapshot = await scenario.hintSnapshot()
+        #expect(snapshot.acknowledged)
+        #expect(snapshot.hints.map(\.nickname) == ["さくら", "ゆい"]) // りく overlaps りく's own invitation
+        let own = await scenario.snapshot().availability[0].interval
+        #expect(snapshot.hints[0].range.start == own.start && snapshot.hints[0].range.end == own.end)
+        #expect(snapshot.hints[1].range.duration == 3600)
+        let none = await HimatchPrototypeScenario(now: now, seed: .noFriends, clock: { fixed }).hintSnapshot()
+        #expect(none.hints.isEmpty)
+    }
+
+    @Test("ヒントからお誘いを送り、デモの友達の参加OKまで進める")
+    func hintToAcceptance() async throws {
+        let fixed = now
+        let scenario = HimatchPrototypeScenario(now: now, seed: .withFriends, clock: { fixed })
+        let store = TestStore(initialState: AppFeature.State()) { AppFeature() } withDependencies: {
+            $0.demoScenarioClient = .live(scenario)
+            $0.invitationHintEffects = .routingDemo(live: .unconfigured, demo: $0.demoScenarioClient.hints)
+            $0.firstMatchLocalStore = .inMemory()
+            $0.date.now = fixed
+            $0.calendar = AvailabilityTestClock.calendar
+            $0.uuid = .incrementing
+            $0.continuousClock = ImmediateClock()
+        }
+        store.exhaustivity = .off
+        await store.send(.startDemo(.withFriends))
+        await store.receive(\.demoSnapshotLoaded)
+        await store.send(.saveProfileTapped)
+        await store.receive(\.profileSaved)
+        await store.receive(\.invitationHints.loaded)
+        let hint = try #require(store.state.invitationHints.snapshot?.hints.first)
+        #expect(hint.nickname == "さくら")
+
+        await store.send(.inviteHintSelected(hint))
+        await store.send(.inviteTapped)
+        await store.receive(\.startInvitation)
+        #expect(store.state.composer?.sendsHintTime == true)
+        await store.send(.composer(.presented(.modeSelected(.online))))
+        await store.send(.composer(.presented(.submitTapped)))
+        await store.receive(\.hostingCreated)
+        let created = try #require(store.state.snapshot?.hostings.first { $0.isHostedByMe && $0.status == .recruiting })
+        #expect(created.friends.map(\.displayName) == ["さくら"])
+        // The invited friend's hint disappears at the next load (5.4).
+        await store.receive(\.invitationHints.loaded)
+        #expect(store.state.invitationHints.snapshot?.hints.map(\.nickname) == ["ゆい"])
+
+        await store.send(.demoAcceptanceTapped(created.id))
+        await store.receive(\.snapshotMutationCompleted)
+        #expect(store.state.snapshot?.hostings.first { $0.id == created.id }?.participants.count == 1)
+    }
+}

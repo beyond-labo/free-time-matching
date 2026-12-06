@@ -42,7 +42,7 @@ kiro:
   - _Requirements: 3.1, 3.4, 6.3_
   - _Depends: 1.2_
 
-- [ ] 3. iOS でヒントを表示し、お誘いにつなげる
+- [x] 3. iOS でヒントを表示し、お誘いにつなげる
 - [x] 3.1 ヒントの取得と方針を作る (P)
   - `InvitationHints` の Domain・Policy・Port・Backend Adapter と、`TimeCandidate.Kind.hint(friendID:)`、ヒントを候補の先頭に置く `TimeCandidatePolicy` の引数を作る。
   - 完了条件: Swift Testing で、3件・2件の上限、開始の順、終わったヒントと承認済みでない相手の除外、ヒントが先頭で既存の候補が残ること、Adapter の要求と応答が通る。
@@ -54,12 +54,12 @@ kiro:
   - 完了条件: アプリの文字列に「非公開」の表示が残らないことを検査するテストが通り、i ボタンの44pt と VoiceOver のラベルを確かめる。Simulator で3か所を確かめる。
   - _Requirements: 6.1, 6.2_
   - _Boundary: InfoButton, AvailabilityMeaningSheet_
-- [ ] 3.3 誘うカードの「合いそう」とヒントの選択を作る
+- [x] 3.3 誘うカードの「合いそう」とヒントの選択を作る
   - `MatchHintSection`（i ボタンのシートを含む）、ヒントを押したときの選択、AppFeature のヒントの状態と再取得（ホーム表示・引き下げ・フォアグラウンド・暇・お誘い・友達の変更・お誘いの作成後）、取得失敗で区分を出さない処理を作る。ホームの配置は ios-first-match-flow タスク12.1・12.2 と同じ変更として行う。
   - 完了条件: Reducer テストで、ヒントを押すと友達1人と時間が選ばれること、選択の変更、再取得の契機、失敗で区分が消えること、お知らせの件数に数えないことが通る。Simulator で区分、i ボタンのシート、VoiceOver の読み上げを確かめる。
   - _Requirements: 4.1, 4.2, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 5.4_
   - _Depends: 3.1, 3.2_
-  - 進捗（2026-12-06）: 実装と Reducer・投影のテストは通った。残り: Simulator での区分・i ボタンのシート・読み上げの確認（デモのヒントはタスク3.6で作るため、その後に行う）。
+  - 進捗（2026-12-06）: Reducer・投影のテストが通り、Simulator のデモで区分・i ボタンのシート・ヒントの選択を確かめた。VoiceOver の実際の読み上げはこの環境で確かめられず、タスク5へ移した（行のラベルはテストで確かめた）。
 - [x] 3.4 ヒントから送ったお誘いに origin を付ける
   - `HostingDraft.origin` を作り、作成画面の時間がヒントの候補のまま送られたときだけ `BackendHostingAdapter` が `origin: "hint"` を送る。
   - 完了条件: Swift Testing で、ヒントのまま送ると `hint`、時間を変えると付けないこと、作成画面が友達と時間を選択済みで開くことが通る。
@@ -70,7 +70,7 @@ kiro:
   - 完了条件: Reducer テストで、未確認で1度だけ出ること、成功で閉じること、失敗で閉じずに再試行できることが通る。
   - _Requirements: 6.3_
   - _Depends: 3.3_
-- [ ] 3.6 デモでヒントからお誘いまでを体験できるようにする
+- [x] 3.6 デモでヒントからお誘いまでを体験できるようにする
   - `HimatchPrototypeScenario` にデモの友達の暇とヒントの応答を加え、提案の処理を消す。ホームのデモの提案の操作を外す。
   - 完了条件: Prototype シナリオのテストで、ヒント → お誘い → デモの友達の参加OK までが完了し、Release ビルドにデモが含まれないことを確かめる。
   - _Requirements: 9.1, 9.2_
@@ -94,7 +94,7 @@ kiro:
   - _Depends: notification 3.4, ios-safety-settings 7, 3.6_
 
 - [ ] 5. 通しで確認し、評価と文書を整える
-  - ローカル DB に全 migration を順に当てて全 pgTAP、Worker のテスト、iOS のテストを流す。Simulator のデモでヒントからお誘い・参加OKまでを確かめる。
+  - ローカル DB に全 migration を順に当てて全 pgTAP、Worker のテスト、iOS のテストを流す。Simulator のデモでヒントからお誘い・参加OKまでを確かめ、「合いそう」の行と i ボタンの VoiceOver の読み上げを確かめる（タスク3.3から移した）。
   - 小規模検証で、暇が重なる時間として伝わることへの受け止めを確かめる質問と、評価のビューの読み方を `docs/` に書く。`docs/architecture/api-contracts.md` を更新する。
   - STG と実機での確認は配備の許可を得てから行い、未実施なら成功と記録しない。
   - 完了条件: 文書が更新され、検証結果が research.md に記録されている。

@@ -22,6 +22,7 @@ struct DemoScenarioClient: Sendable {
     var simulateFriendRequest: @Sendable () async -> AppSnapshot
     var simulateAcceptance: @Sendable (_ hostingID: UUID) async -> AppSnapshot
     var scheduling: AutomaticSchedulingEffects
+    var hints: InvitationHintEffects
     var simulateProposal: @Sendable () async -> SchedulingSnapshot
     var simulatePeerAcceptance: @Sendable (_ proposalID: UUID) async -> SchedulingSnapshot
 
@@ -39,6 +40,7 @@ struct DemoScenarioClient: Sendable {
                 load: { _ in await scenario.schedulingSnapshot() },
                 execute: { command, _, _ in try await scenario.executeScheduling(command) }
             ),
+            hints: InvitationHintEffects(load: { _ in await scenario.hintSnapshot() }, acknowledge: { _ in }),
             simulateProposal: { await scenario.simulateProposal() },
             simulatePeerAcceptance: { await scenario.simulatePeerAcceptance(proposalID: $0) }
         )
@@ -52,6 +54,17 @@ extension AutomaticSchedulingEffects {
         return Self(
             load: { owner in try await (owner == key ? demo : live).load(owner) },
             execute: { command, operationID, owner in try await (owner == key ? demo : live).execute(command, operationID, owner) }
+        )
+    }
+}
+
+extension InvitationHintEffects {
+    /// Routes the explicit demo owner to the prototype scenario and every real account to the live effects.
+    static func routingDemo(live: InvitationHintEffects, demo: InvitationHintEffects) -> Self {
+        let key = FirstMatchLocalStore.demoAccountKey
+        return Self(
+            load: { owner in try await (owner == key ? demo : live).load(owner) },
+            acknowledge: { owner in try await (owner == key ? demo : live).acknowledge(owner) }
         )
     }
 }

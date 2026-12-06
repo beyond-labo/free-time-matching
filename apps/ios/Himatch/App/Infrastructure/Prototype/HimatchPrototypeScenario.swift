@@ -5,6 +5,9 @@ actor HimatchPrototypeScenario {
     private var state: AppSnapshot
     private var scheduling = SchedulingSnapshot.empty
     private var reportSequence = 1000
+    /// Demo friends' own free time. Only its overlap with the user's free time is ever returned (invitation-hints 9.1).
+    private var friendAvailability: [UUID: [TimeIntervalRange]] = [:]
+    private let clock: @Sendable () -> Date
 
     /// Demo starting states. `showcase` keeps the original fixture used by the integration tests and previews.
     enum Seed: Sendable {
@@ -13,8 +16,10 @@ actor HimatchPrototypeScenario {
         case withFriends
     }
 
-    init(now: Date = Date(), seed: Seed = .showcase) {
+    init(now: Date = Date(), seed: Seed = .showcase, clock: @escaping @Sendable () -> Date = { Date() }) {
+        self.clock = clock
         state = Self.seed(now: now, kind: seed)
+        friendAvailability = Self.friendAvailability(now: now)
     }
 
     nonisolated func client() -> HimatchClient {
@@ -42,11 +47,47 @@ actor HimatchPrototypeScenario {
 
     func snapshot() -> AppSnapshot { state }
 
-    func reset(now: Date = Date(), seed: Seed = .showcase) {
+    func reset(now: Date? = nil, seed: Seed = .showcase) {
+        let now = now ?? clock()
         scheduling = .empty
         demoProposalPeers = [:]
         state = Self.seed(now: now, kind: seed)
+        friendAvailability = Self.friendAvailability(now: now)
         reportSequence = 1000
+    }
+
+    /// Mirrors `public.invitation_hints()`: per friend, the earliest overlap of at least an hour with the
+    /// user's free time in the next 14 days, cut at 24 hours, skipping times with a recruiting invitation
+    /// between the two.
+    func hintSnapshot() -> HintSnapshot {
+        let now = clock()
+        let windowStart = Date(timeIntervalSinceReferenceDate: (now.timeIntervalSinceReferenceDate / 900).rounded(.up) * 900)
+        let windowEnd = now.addingTimeInterval(14 * 24 * 60 * 60)
+        let hour: TimeInterval = 60 * 60
+        let hints = state.friends.compactMap { friend -> InvitationHint? in
+            let busy = recruitingRanges(with: friend.id)
+            let overlaps = state.availability.flatMap { mine in
+                (friendAvailability[friend.id] ?? []).compactMap { theirs -> TimeIntervalRange? in
+                    let lower = max(mine.interval.start, theirs.start, windowStart)
+                    let upper = min(mine.interval.end, theirs.end, windowEnd)
+                    guard upper.timeIntervalSince(lower) >= hour else { return nil }
+                    return TimeIntervalRange(start: lower, end: min(upper, lower.addingTimeInterval(24 * hour)))
+                }
+            }
+            guard let earliest = overlaps
+                .filter({ range in !busy.contains { $0.overlaps(range) } })
+                .min(by: { $0.start < $1.start }) else { return nil }
+            return InvitationHint(friendID: friend.id, nickname: friend.displayName, iconKey: friend.icon, range: earliest)
+        }
+        return HintSnapshot(acknowledged: true, hints: hints.sorted { $0.range.start < $1.range.start })
+    }
+
+    private func recruitingRanges(with friendID: UUID) -> [TimeIntervalRange] {
+        let hosted = state.hostings.filter { $0.status == .recruiting && $0.friends.contains { $0.id == friendID } }
+        let received = state.invitations.filter {
+            $0.status == .recruiting && $0.host?.id == friendID && $0.myInvitation?.status != .declined
+        }
+        return (hosted + received).map(\.candidateRange)
     }
 
     private func saveProfile(name: String, icon: String) throws -> AppSnapshot {
@@ -357,6 +398,17 @@ actor HimatchPrototypeScenario {
         FriendProfile(id: PrototypeIDs.sakura, displayName: "さくら", icon: "leaf.fill"),
         FriendProfile(id: PrototypeIDs.yui, displayName: "ゆい", icon: "gamecontroller.fill"),
     ]
+
+    /// りく overlaps the invitation りく sent, so only さくら and ゆい become hints in the 友達あり demo.
+    private static func friendAvailability(now: Date) -> [UUID: [TimeIntervalRange]] {
+        let start = AvailabilityPolicy.nextQuarterHour(after: now).addingTimeInterval(24 * 60 * 60)
+        let hour: TimeInterval = 60 * 60
+        return [
+            PrototypeIDs.riku: [TimeIntervalRange(start: start, end: start.addingTimeInterval(2 * hour))],
+            PrototypeIDs.sakura: [TimeIntervalRange(start: start.addingTimeInterval(-hour), end: start.addingTimeInterval(3 * hour))],
+            PrototypeIDs.yui: [TimeIntervalRange(start: start.addingTimeInterval(hour), end: start.addingTimeInterval(4 * hour))],
+        ]
+    }
 
     private static func seed(now: Date, kind: Seed) -> AppSnapshot {
         let showcase = showcaseSeed(now: now)

@@ -23,6 +23,7 @@ enum AppCompositionRoot {
 #if DEBUG
             // The explicit demo owner is served by the prototype scenario; real accounts use the live effects.
             $0.automaticSchedulingEffects = .routingDemo(live: runtime.schedulingEffects, demo: $0.demoScenarioClient.scheduling)
+            $0.invitationHintEffects = .routingDemo(live: runtime.invitationHintEffects, demo: $0.demoScenarioClient.hints)
 #endif
             let service = runtime.systemActions
             $0.systemActionHandoffClient = SystemActionHandoffClient(
