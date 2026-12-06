@@ -48,6 +48,7 @@ kiro:
   - お誘いの通知を開くと、最新状態を取り直してからお知らせを開き、返事が必要なお誘いを「要対応」に出す。取消・期限切れのお誘いには返事の操作を出さない。
   - 設定シートの通知の説明に、自動提案とお誘いが届いたときに通知することを示す。
   - 完了条件: Swift Testing で通知の開封から再取得とお知らせ表示までを確認し、Simulator で通知の開封からお知らせが開くことを確かめる。実 APNs・実機での受信は未実施として区別する。
+  - 進捗（2026-12-06）: `AppFeature.notificationOpened` と通知設定の説明を実装し、Swift Testing 267件（新規4件）が通過した。Simulator（iPhone 17、デモ）でホームの「やること」、鈴の件数、お知らせの「要対応」にお誘いが出ること、設定シートの新しい説明文を確認した。デモは OS の通知許可を求めず、`simctl` からも許可を与えられないため、通知を開いてお知らせが開く操作は Simulator で未確認。実アカウントの Debug 版または実機で確認してから完了にする。
   - _Requirements: 6.5, 6.6, 6.7, 6.8_
   - _Boundary: SchedulingAppDelegate, AppView, AppFeature, SchedulingNotificationSettingsView_
   - _Depends: backend-hosting task 4_
