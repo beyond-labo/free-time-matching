@@ -314,7 +314,7 @@ enum InvitationHintPolicy {
 - `public.user_profiles.availability_meaning_acknowledged_at timestamptz`（既存の行は null、新しい行は作成時刻）。
 - `public.hostings.origin text not null default 'manual' check (origin in ('manual','hint'))`（backend-hosting Requirement 8 が持つ）。
 - `private.invitation_hint_daily`（上記）。
-- 計算のための索引: `availability_slots(owner_user_id, start_at)` が既存の索引で足りるかを実装時に `explain` で確かめ、足りなければ加える。
+- 計算のための索引: 暇は既存の `availability_slots(owner_user_id, start_at)` で足りる。友達の取り出しのため `friendships(user_high_id) where active` を加える（research.md）。
 
 ## Error Handling
 

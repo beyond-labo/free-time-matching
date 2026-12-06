@@ -32,6 +32,9 @@ import { createNotificationRoutes } from "../Notification/Presentation/Notificat
 import type { SafetyRepository } from "../Safety/Application/Port/SafetyRepository";
 import { SupabaseSafetyRepository } from "../Safety/Infrastructure/Repository/SupabaseSafetyRepository";
 import { createSafetyRoutes } from "../Safety/Presentation/SafetyRoutes";
+import type { InvitationHintRepository } from "../InvitationHints/Application/Port/InvitationHintRepository";
+import { SupabaseInvitationHintRepository } from "../InvitationHints/Infrastructure/Repository/SupabaseInvitationHintRepository";
+import { createInvitationHintRoutes } from "../InvitationHints/Presentation/InvitationHintRoutes";
 import type { AutomaticSchedulingRepository } from "../AutomaticScheduling/Application/Port/AutomaticSchedulingRepository";
 import { SupabaseAutomaticSchedulingRepository } from "../AutomaticScheduling/Infrastructure/Repository/SupabaseAutomaticSchedulingRepository";
 import { createAutomaticSchedulingRoutes } from "../AutomaticScheduling/Presentation/Route/AutomaticSchedulingRoutes";
@@ -61,6 +64,7 @@ export interface AppDependencies {
   readonly automaticScheduling?: AutomaticSchedulingRepository;
   readonly notificationDevices?: NotificationDeviceRepository;
   readonly safety?: SafetyRepository;
+  readonly invitationHints?: InvitationHintRepository;
 }
 
 export const createApp = (
@@ -168,6 +172,11 @@ export const createApp = (
     report: (actor, token, input) => dependencies().safety!.report(actor, token, input),
   };
 
+  const lazyInvitationHints: InvitationHintRepository = {
+    load: (actor, token) => dependencies().invitationHints!.load(actor, token),
+    acknowledge: (actor, token) => dependencies().invitationHints!.acknowledge(actor, token),
+  };
+
   app.get("/healthz", healthRoute);
   app.route(
     "/v1",
@@ -184,6 +193,7 @@ export const createApp = (
   app.route("/v1", createHostingRoutes({ tokenVerifier: lazyTokenVerifier, hosting: lazyHosting }));
   app.route("/v1", createNotificationRoutes({ tokenVerifier: lazyTokenVerifier, devices: lazyNotificationDevices }));
   app.route("/v1", createSafetyRoutes({ tokenVerifier: lazyTokenVerifier, safety: lazySafety }));
+  app.route("/v1", createInvitationHintRoutes({ tokenVerifier: lazyTokenVerifier, hints: lazyInvitationHints }));
   app.route("/v1", createAutomaticSchedulingRoutes({ tokenVerifier: lazyTokenVerifier, automaticScheduling: lazyAutomaticScheduling }));
   app.route(
     "/v1",
@@ -238,6 +248,7 @@ const createRuntimeDependencies = (bindings: BackendBindings): AppDependencies =
     automaticScheduling: new SupabaseAutomaticSchedulingRepository(userConfiguration),
     notificationDevices: new SupabaseNotificationDeviceRepository(userConfiguration),
     safety: new SupabaseSafetyRepository(userConfiguration),
+    invitationHints: new SupabaseInvitationHintRepository(userConfiguration),
   };
 };
 

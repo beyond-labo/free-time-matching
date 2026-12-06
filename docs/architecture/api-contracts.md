@@ -153,6 +153,13 @@ Availability の応答は `Cache-Control: private, no-store` とし、端末や�
 
 自動提案の旧ブロック・通報の RPC は、自動提案を削除するまでこの契約の処理へ委ねる。
 
+## お誘いのヒント契約
+
+- `GET /v1/invitation-hints` → `{ acknowledged, hints: [{ friend: { id, nickname, iconKey }, start, end }] }`。本人と承認済みの友達の暇が重なる時間を、友達1人につき最も早い1件、開始の早い順に返す。
+- `POST /v1/invitation-hints/acknowledgement` ← `{}` → `{ acknowledged: true }`。本人が暇の新しい意味づけを確認したことを記録する。何度呼んでも成功する。
+
+ヒントは現在から14日以内の、1時間以上の重なりだけを返し、24時間を超える重なりは開始から24時間で切る。2人の間の募集中のお誘いと重なる候補は飛ばす。友達の暇の一覧、重ならない時間、カテゴリと公開設定は返さない。本人または友達が意味づけを確認していない、退会手続き中、ブロックがある場合はヒントを返さず、本人が未確認なら `acknowledged: false` と空の一覧を返す。認証は `401`、退会手続き中は `403 account_deletion_in_progress`、DB の障害は `503`。全ての応答は `Cache-Control: private, no-store` とし、区間と友達の識別子をログに出さない。
+
 ## 現在の配置
 
 HTTP実装は存在しますが、OpenAPI生成スクリプトと生成クライアントはまだ存在しません。初版iOS Adapterはプロフィール、友達関係、削除の固定契約を局所DTOへ変換し、生成経路導入時に置き換えます。

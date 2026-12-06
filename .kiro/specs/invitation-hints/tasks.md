@@ -20,23 +20,23 @@ kiro:
 
 # Implementation Plan
 
-- [ ] 1. ヒントの DB を作る
-- [ ] 1.1 意味づけの確認を記録する
+- [x] 1. ヒントの DB を作る
+- [x] 1.1 意味づけの確認を記録する
   - migration `202612070004_invitation_hints.sql` で `user_profiles.availability_meaning_acknowledged_at` を加え（既存の行は null、その後に既定値を `now()`）、`public.availability_meaning_acknowledge()` を作る。
   - 完了条件: pgTAP で、既存の行が未確認、新しいプロフィールが確認済み、確認の冪等性、本人以外の行を変えないことが通る。
   - _Requirements: 6.3, 6.4_
-- [ ] 1.2 重なる時間を計算して返す
+- [x] 1.2 重なる時間を計算して返す
   - `public.invitation_hints()` を作る。対象（承認済み、有効、確認済み、ブロックなし）、14日・15分・1時間・24時間・友達1人1件、募集中のお誘いと重なる候補を飛ばす規則、応答の項目を設計どおりにする。
   - 完了条件: pgTAP で、対象外の各条件、計算の各規則、応答に暇の一覧・カテゴリ・重ならない区間がないこと、本人の未確認で空と `acknowledged: false`、暇・お誘い・友達が変わらないことが通る。`explain` で索引の要否を確かめ、結果を research.md に記録する。
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 3.1, 3.2, 3.3, 3.5, 6.5, 6.6_
   - _Depends: 1.1, backend-safety 1.1_
-- [ ] 1.3 評価の集計を作る
+- [x] 1.3 評価の集計を作る
   - `private.invitation_hint_daily` と、ヒント由来・通常のお誘い数と参加OK数を母数つきで出す `private.invitation_hint_metrics` ビュー（service role だけ）を作り、ヒントの取得で日ごとに加算する。
   - 完了条件: pgTAP で、加算、ビューの数、個人の値（利用者・区間・相手・内容）がないこと、クライアントから読めないことが通る。
   - _Requirements: 8.1, 8.2_
   - _Depends: 1.2, backend-hosting 5_
 
-- [ ] 2. ヒントの API を作る
+- [x] 2. ヒントの API を作る
   - Worker の `InvitationHints` モジュール（`GET /v1/invitation-hints`、`POST /v1/invitation-hints/acknowledgement`）を作り、`createApp` に載せる。
   - 完了条件: Worker テストで、応答の形、`no-store`、認証と退会中の扱い、ログに区間と友達の識別子が出ないことが通る。
   - _Requirements: 3.1, 3.4, 6.3_
