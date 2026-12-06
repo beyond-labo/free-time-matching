@@ -130,8 +130,15 @@ kiro:
 - 文書: 評価のビューの読み方と小規模検証の質問を [お誘いのヒントの評価と検証](../../../docs/operations/invitation-hints.md) に、API 契約を `docs/architecture/api-contracts.md` に、iOS の構成を `docs/architecture/ios-architecture.md` と `apps/ios/README.md` に反映した。
 - 未実施: VoiceOver の読み上げの確認（このセッションの Simulator ツールでは VoiceOver を操作できない。行は `accessibilityElement(children: .ignore)` と `MatchHintSection.spokenLabel`（名前・日時・「空いていそう」の1文）で1要素にしており、文の組み立てはテストで確かめたが、実際の読み上げは聞いていない）。STG への適用・配備と実機の確認は許可を得てから行う。小規模検証は未実施で、質問だけを用意した。
 
+## STG への配備の記録（2026-12-06）
+
+- PR #25 の merge（`2b4875f`）で Backend CD（staging、run 47643558713）が成功した。staging の DB に `202612070001`〜`202612070005` が順に当たり、リモートの migration 履歴がローカルと一致した。Worker の cron は `* * * * *`（通知の配送）だけになった。`/healthz` の smoke が通った。
+- 外からの認証なしの確認: `/healthz` は 200。`/v1/invitation-hints`、`/v1/invitation-hints/acknowledgement`、`/v1/safety/blocks`、`/v1/safety/reports`、`/v1/notifications/device` は 401 で `private, no-store`。旧 `/v1/automatic-scheduling/*` は未定義の経路と同じ 404。
+- 未実施: サインインした2アカウントでのヒント・お誘い・参加OK、通知、ブロック・通報の確認（実機と Apple のサインインが要る）。production への適用は STG の確認の後に別途判断する。
+
 ## 変更記録
 
+- 2026-12-06: STG へ配備し、CD と認証なしの経路を確かめた。サインインした確認は未実施。
 - 2026-12-06: タスク5のローカルの確認と文書を行った。ヒントと同じ区間のあなたの暇を出さないことにし、要件4.3・設計を同期した。VoiceOver・STG・実機・小規模検証は未実施。
 - 2026-12-06: タスク4.3を実装した。Backend の旧経路の 410 を削除し、要件7.5・設計・タスク4.2を同期した。i ボタンをポップオーバーにした。
 
