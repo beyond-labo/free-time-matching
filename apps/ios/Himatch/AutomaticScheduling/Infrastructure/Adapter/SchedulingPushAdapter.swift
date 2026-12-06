@@ -75,8 +75,16 @@ final class SchedulingAppDelegate: NSObject, UIApplicationDelegate, UNUserNotifi
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
         SchedulingPushAdapter.shared.failed()
     }
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        await MainActor.run { NotificationCenter.default.post(name: .schedulingNotificationOpened, object: nil) }
+    /// The async variant resumes UIKit's completion off the main thread and aborts on open, so complete on main.
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping @Sendable () -> Void
+    ) {
+        Task { @MainActor in
+            NotificationCenter.default.post(name: .schedulingNotificationOpened, object: nil)
+            completionHandler()
+        }
     }
 }
 
