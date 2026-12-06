@@ -82,6 +82,26 @@ describe("notification delivery", () => {
     expect(JSON.parse(calls[1]!.init.body as string)).toEqual({ p_id: delivery.id, p_outcome: "sent" });
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify([{ ...delivery, token: "../../arbitrary" }]))));
     await expect(repository.claim()).rejects.toThrow("invalid_notification_delivery");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify([{ ...delivery, kind: "unknown" }]))));
+    await expect(repository.claim()).rejects.toThrow("invalid_notification_delivery");
+  });
+
+  it("delivers a received invitation with a generic body that carries no hosting content", async () => {
+    const invitation: NotificationDelivery = { ...delivery, id: "00000000-0000-4000-8000-000000000003", kind: "invitation" };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify([invitation]))));
+    expect(await new SupabaseNotificationDeliveryRepository("https://db.example", "service-secret").claim()).toEqual([invitation]);
+
+    const keys = await generateKeyPair("ES256", { extractable: true });
+    const bodies: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => {
+      bodies.push(init.body as string);
+      return new Response(null, { status: 200 });
+    }));
+    const adapter = new ApnsNotificationAdapter({ teamId: "TEAM", keyId: "KEY", privateKey: await exportPKCS8(keys.privateKey), topic: "com.beyond-labo.aimano" });
+    expect(await adapter.send(invitation)).toBe("sent");
+    expect(JSON.parse(bodies[0]!)).toEqual({
+      aps: { alert: { title: "アイマノ", body: "新しいお誘いが届きました。アプリで確認してください。" }, sound: "default" },
+    });
   });
 
   it("leaves outbox untouched until credentials exist and rejects partial configuration", async () => {

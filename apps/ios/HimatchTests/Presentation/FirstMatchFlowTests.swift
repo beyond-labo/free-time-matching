@@ -994,3 +994,91 @@ struct FirstMatchBoundaryTests {
         #expect(store.state.snapshot?.friends == [tanaka])
     }
 }
+
+@MainActor
+@Suite("お誘いの通知を開く")
+struct InvitationNotificationOpenTests {
+    let now = t(1, 16)
+    let tanaka = friend("田中")
+
+    private func invitation(id: UUID, status: HostingStatus = .recruiting) -> Hosting {
+        makeHosting(
+            id: id, range: TimeIntervalRange(start: t(2, 19), end: t(2, 21)), status: status, hostedByMe: false,
+            myInvitation: HostingInvitation(status: .pending, version: 1, intervals: nil), friends: [tanaka]
+        )
+    }
+
+    private func store(_ snapshot: AppSnapshot, client: HimatchClient, route: AppFeature.State.Route = .main) -> TestStoreOf<AppFeature> {
+        var state = AppFeature.State()
+        state.route = route
+        state.authenticationSession = AuthenticationSession(userID: "user-1", accessToken: "access")
+        state.snapshot = snapshot
+        let store = TestStore(initialState: state) { AppFeature() } withDependencies: {
+            $0.himatchClient = client
+            $0.firstMatchLocalStore = .inMemory()
+            $0.date.now = now
+            $0.calendar = clock.calendar
+            $0.uuid = .incrementing
+            $0.continuousClock = ImmediateClock()
+        }
+        store.exhaustivity = .off
+        return store
+    }
+
+    private func toAnswer(_ store: TestStoreOf<AppFeature>) -> [UUID] {
+        (store.state.snapshot?.invitations ?? []).filter { !$0.isHostedByMe && HomeDashboard.needsAnswer($0, now: now) }.map(\.id)
+    }
+
+    @Test("通知を開くと最新のお誘いを取り直してお知らせを開き、届いたお誘いを要対応に出す")
+    func openingShowsNewInvitation() async {
+        var snapshot = AppSnapshot.empty()
+        snapshot.friends = [tanaka]
+        let received = invitation(id: UUID(120))
+        var client = HimatchClient.productionPlaceholder
+        client.loadHostings = { ([], [received]) }
+        let store = store(snapshot, client: client)
+
+        await store.send(.notificationOpened)
+        await store.receive(\.systemActionsForeground)
+        await store.receive(\.showInbox)
+        await store.receive(\.hostingLoadCompleted)
+        #expect(store.state.inboxPresented)
+        #expect(toAnswer(store) == [UUID(120)])
+        #expect(HomeDashboard.make(snapshot: store.state.snapshot!, record: store.state.firstMatchRecord, now: now, calendar: clock.calendar).noticeCount == 1)
+    }
+
+    @Test("通知を開いたときに取り消されていたお誘いは返事の対象に出さない")
+    func cancelledInvitationOffersNoReply() async {
+        var snapshot = AppSnapshot.empty()
+        snapshot.friends = [tanaka]
+        snapshot.invitations = [invitation(id: UUID(121))]
+        let cancelled = invitation(id: UUID(121), status: .cancelled)
+        var client = HimatchClient.productionPlaceholder
+        client.loadHostings = { ([], [cancelled]) }
+        let store = store(snapshot, client: client)
+        #expect(toAnswer(store) == [UUID(121)])
+
+        await store.send(.notificationOpened)
+        await store.receive(\.showInbox)
+        await store.receive(\.hostingLoadCompleted)
+        #expect(store.state.inboxPresented)
+        #expect(toAnswer(store).isEmpty)
+    }
+
+    @Test("ログイン前に通知を開いてもお知らせは開かない")
+    func openingBeforeMainDoesNotPresentInbox() async {
+        let store = store(AppSnapshot.empty(), client: .productionPlaceholder, route: .onboarding)
+        await store.send(.notificationOpened)
+        await store.receive(\.systemActionsForeground)
+        #expect(!store.state.inboxPresented)
+    }
+
+    @Test("通知設定の説明は自動提案とお誘いの両方を示し、相手名や日時を出さないことを伝える")
+    func settingsFooterNamesBothSources() {
+        let footer = SchedulingNotificationSettingsView.footer
+        #expect(footer.contains("自動提案"))
+        #expect(footer.contains("お誘い"))
+        #expect(footer.contains("相手名や日時は表示しません"))
+    }
+}
+
