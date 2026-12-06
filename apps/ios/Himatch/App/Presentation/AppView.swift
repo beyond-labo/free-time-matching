@@ -84,15 +84,12 @@ private struct OnboardingView: View {
 
                 VStack(alignment: .leading, spacing: HimatchSpacing.m) {
                     OnboardingStep(number: 1, title: "時間を選ぶ", detail: "今夜・明日の夜など、候補からすぐ選べます。", tint: HimatchColor.accent)
-                    OnboardingStep(number: 2, title: "友達を誘う", detail: "選んだ友達にだけお誘いが届きます。", tint: HimatchColor.hosting)
-                    OnboardingStep(number: 3, title: "参加OKで集まる", detail: "友達が来られる時間を返してくれます。", tint: HimatchColor.plan)
+                    OnboardingStep(number: 2, title: "友達を誘う", detail: "選んだ友達にだけ、お誘いの内容が届きます。", tint: HimatchColor.hosting)
+                    OnboardingStep(number: 3, title: "参加OKで集まる", detail: "友達が参加OKした時間が伝わります。", tint: HimatchColor.plan)
                 }
                 .himatchCard()
 
-                Label("あなたの暇は友達に公開されません。伝わるのは、お誘いの内容と参加OKした時間だけです。", systemImage: "lock.fill")
-                    .font(HimatchFont.supporting)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                AvailabilityMeaningLine()
 
                 SignInWithAppleButton(.signIn) { request in
                     request.requestedScopes = []

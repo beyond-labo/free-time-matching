@@ -224,23 +224,19 @@ struct InvitationComposerView: View {
         VStack(alignment: .leading, spacing: HimatchSpacing.s) {
             Label("この時間は、設定の違うあなたの暇とつながります", systemImage: "exclamationmark.triangle")
                 .font(HimatchFont.cardTitle)
-            Text("つながったあとの暇の設定を選んでください。友達に暇が見えることはありません。")
+            Text("つながったあとの暇のカテゴリを選んでください。")
                 .font(HimatchFont.supporting).foregroundStyle(.secondary)
+            // The stored visibility is no longer shown (invitation-hints 6.2): the connected free time keeps its own.
+            let visibility = store.availabilityConflict?.existing.first?.visibility ?? .privateUntilAccepted
+            let chosen = store.availabilityConflict?.chosen
             FlowLayout(spacing: HimatchSpacing.xs) {
                 ForEach(ActivityCategory.allCases, id: \.self) { category in
-                    let chosen = store.availabilityConflict?.chosen
                     SelectableChip(title: category.rawValue, systemImage: category.systemImage, isSelected: chosen?.category == category) {
-                        store.send(.availabilityMetadataChosen(
-                            chosen?.category == category ? nil : category,
-                            chosen?.visibility ?? .privateUntilAccepted
-                        ))
+                        store.send(.availabilityMetadataChosen(category, visibility))
                     }
                 }
-            }
-            ForEach(AvailabilityVisibility.allCases, id: \.self) { visibility in
-                let chosen = store.availabilityConflict?.chosen?.visibility == visibility
-                SelectableChip(title: visibility.title, systemImage: visibility.systemImage, isSelected: chosen) {
-                    store.send(.availabilityMetadataChosen(store.availabilityConflict?.chosen?.category, visibility))
+                SelectableChip(title: "なし", systemImage: "circle.dashed", isSelected: chosen != nil && chosen?.category == nil) {
+                    store.send(.availabilityMetadataChosen(nil, visibility))
                 }
             }
         }
@@ -270,7 +266,7 @@ struct InvitationComposerView: View {
             }
             .buttonStyle(.himatchPrimary)
             .disabled(!store.canSubmit)
-            Text("選んだ友達全員に、相手の暇の有無に関係なく届きます。この時間はあなたの暇（非公開）にも入ります。")
+            Text("選んだ友達全員に、相手の暇の有無に関係なく届きます。この時間はあなたの暇にも入ります。")
                 .font(HimatchFont.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }

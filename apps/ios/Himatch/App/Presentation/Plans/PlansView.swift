@@ -60,7 +60,8 @@ struct PlansView: View {
         case let .availability(slots, busyIDs):
             VStack(alignment: .leading, spacing: HimatchSpacing.xs) {
                 HStack {
-                    SectionHeader("あなたの暇（非公開）")
+                    SectionHeader("あなたの暇")
+                    AvailabilityMeaningInfoButton()
                     Spacer(minLength: 0)
                     Button { store.send(.showCalendar(true)) } label: { Label("カレンダー", systemImage: "calendar") }
                         .font(.subheadline.weight(.semibold))

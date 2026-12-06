@@ -559,10 +559,6 @@ struct TimelineBlockView: View {
                         Text(segment.item.title)
                             .font(.caption.weight(.semibold))
                             .lineLimit(1)
-                        if case let .availability(visibility) = segment.item.kind {
-                            Image(systemName: visibility.systemImage)
-                                .font(.caption2)
-                        }
                     }
                     if !compact {
                         Text(timeText)
@@ -608,7 +604,7 @@ struct TimelineBlockView: View {
     private var accessibilityText: String {
         let kind: String
         switch segment.item.kind {
-        case let .availability(visibility): kind = "暇、\(visibility.title)"
+        case .availability: kind = "暇"
         case .hosting: kind = "お誘い中"
         case .plan: kind = "確定した予定"
         }

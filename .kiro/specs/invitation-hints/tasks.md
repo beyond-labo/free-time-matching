@@ -49,7 +49,7 @@ kiro:
   - _Requirements: 4.1, 4.3, 4.4_
   - _Boundary: InvitationHintPolicy, BackendInvitationHintAdapter, TimeCandidatePolicy_
   - _Depends: 2_
-- [ ] 3.2 i ボタンと暇の意味づけの説明を置く (P)
+- [x] 3.2 i ボタンと暇の意味づけの説明を置く (P)
   - DesignSystem の `InfoButton`、`AvailabilityMeaningSheet` を作り、登録前の説明・暇の登録画面・予定タブのあなたの暇の見出しに短い一文と i ボタンを置く。「非公開」の表示（`あなたの暇（非公開）`、`参加OKするまで非公開`、`非公開で登録`、作成画面の説明、`AvailabilityFormatting` の説明）を外す。
   - 完了条件: アプリの文字列に「非公開」の表示が残らないことを検査するテストが通り、i ボタンの44pt と VoiceOver のラベルを確かめる。Simulator で3か所を確かめる。
   - _Requirements: 6.1, 6.2_

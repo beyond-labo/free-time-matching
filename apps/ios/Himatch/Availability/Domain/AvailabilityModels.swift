@@ -10,13 +10,6 @@ enum ActivityCategory: String, CaseIterable, Codable, Equatable, Sendable {
 enum AvailabilityVisibility: String, CaseIterable, Codable, Equatable, Sendable {
     case privateUntilAccepted
     case shareOnHosting
-
-    var title: String {
-        switch self {
-        case .privateUntilAccepted: "参加OKするまで非公開"
-        case .shareOnHosting: "お誘い時に主催者へ共有"
-        }
-    }
 }
 
 struct TimeIntervalRange: Equatable, Codable, Identifiable, Sendable {

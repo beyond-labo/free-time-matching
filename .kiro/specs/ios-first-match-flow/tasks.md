@@ -279,7 +279,7 @@ kiro:
   - _Requirements: 15.2, 15.3, 15.4_
   - _Boundary: AppView（SettingsView のシート、FriendProfileView、InboxView）_
   - _Depends: notification（iOS の NotificationSettingsSection）, invitation-hints（自動提案の削除）_
-- [ ] 12.4 (P) 暇の説明を短い一文と i ボタンにし、「非公開」の表示を外す
+- [x] 12.4 (P) 暇の説明を短い一文と i ボタンにし、「非公開」の表示を外す
   - 登録前画面の暇の説明と予定タブの「あなたの暇」の見出しが invitation-hints の一文と i ボタン（`AvailabilityMeaningSheet`）になっていることを確かめ、登録前画面にお誘いで内容と参加OKした時間が伝わることを段階の短い説明で示す。お誘い作成画面の送信前の説明を、全員に届くこととあなたの暇にも入ることの短い一文にする。
   - 完了条件：アプリ内の表示文字列に「非公開」が残らないことを検索で確かめ、文言を検証しているテストを更新して通り、Simulator で登録前画面・予定タブ・作成画面を確認する。
   - _Requirements: 1.2, 5.7, 5.11, 9.2, 13.2_

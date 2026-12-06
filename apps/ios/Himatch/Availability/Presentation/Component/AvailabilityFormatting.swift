@@ -105,23 +105,6 @@ extension AvailabilityValidationError {
     }
 }
 
-extension AvailabilityVisibility {
-    var systemImage: String {
-        switch self {
-        case .privateUntilAccepted: "lock.fill"
-        case .shareOnHosting: "person.crop.circle.badge.checkmark"
-        }
-    }
-
-    var explanation: String {
-        switch self {
-        case .privateUntilAccepted:
-            "友達には表示されません。お誘いに参加OKするまでは、主催者にも暇時間を表示しません。"
-        case .shareOnHosting:
-            "友達からお誘いが届いたとき、お誘いと重なる暇時間を主催者に表示します。自動で参加OKにはなりません。"
-        }
-    }
-}
 
 extension ActivityCategory {
     var systemImage: String {

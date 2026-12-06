@@ -12,7 +12,7 @@ struct AvailabilityEditorView: View {
                     timeSection
                     durationSection
                     if store.hasConflictingMetadata {
-                        Label("重なる暇のカテゴリや公開設定が異なります。下の選択を統合後の全区間に適用します。", systemImage: "exclamationmark.triangle")
+                        Label("重なる暇と設定が異なります。下の選択でまとめて登録します。", systemImage: "exclamationmark.triangle")
                             .font(HimatchFont.supporting)
                             .foregroundStyle(HimatchColor.danger)
                         Button(store.metadataConfirmed ? "この設定で統合を確認済み" : "選択した設定で統合する") {
@@ -21,10 +21,7 @@ struct AvailabilityEditorView: View {
                         .disabled(store.metadataConfirmed || store.isSaving)
                     }
                     categorySection
-                    InfoRow(icon: "lock.fill", title: "暇時間は非公開", detail: "登録は参加OKではありません。自動提案への回答は別に行います。")
-                    Label("暇を登録しても、参加OKや予定の確定にはなりません。", systemImage: "info.circle")
-                        .font(HimatchFont.supporting)
-                        .foregroundStyle(.secondary)
+                    AvailabilityMeaningLine()
                 }
                 .padding(HimatchSpacing.m)
             }
@@ -122,19 +119,6 @@ struct AvailabilityEditorView: View {
         }
     }
 
-    private var visibilitySection: some View {
-        VStack(alignment: .leading, spacing: HimatchSpacing.s) {
-            SectionHeader("公開設定", subtitle: "新しい暇は毎回「参加OKするまで非公開」から始まります")
-            ForEach(AvailabilityVisibility.allCases, id: \.self) { visibility in
-                VisibilityOptionCard(
-                    visibility: visibility,
-                    isSelected: store.visibility == visibility
-                ) {
-                    store.send(.visibilityChanged(visibility))
-                }
-            }
-        }
-    }
 
     private var saveBar: some View {
         VStack(spacing: HimatchSpacing.xs) {
@@ -301,45 +285,3 @@ private struct ValidationMessage: View {
     }
 }
 
-private struct VisibilityOptionCard: View {
-    let visibility: AvailabilityVisibility
-    let isSelected: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(alignment: .top, spacing: HimatchSpacing.s) {
-                IconAvatar(systemImage: visibility.systemImage, size: 36)
-                VStack(alignment: .leading, spacing: HimatchSpacing.xxs) {
-                    Text(visibility.title)
-                        .font(HimatchFont.cardTitle)
-                        .foregroundStyle(.primary)
-                    Text(visibility.explanation)
-                        .font(HimatchFont.supporting)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.title3)
-                    .foregroundStyle(isSelected ? HimatchColor.accent : HimatchColor.secondaryText)
-                    .accessibilityHidden(true)
-            }
-            .multilineTextAlignment(.leading)
-            .padding(HimatchSpacing.m)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: HimatchRadius.card, style: .continuous)
-                    .fill(HimatchColor.surface)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: HimatchRadius.card, style: .continuous)
-                    .strokeBorder(isSelected ? HimatchColor.accent : Color.clear, lineWidth: 2)
-            )
-            .contentShape(RoundedRectangle(cornerRadius: HimatchRadius.card))
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-    }
-}

@@ -47,7 +47,7 @@ struct TimelineSelectionOverlay: View {
                 .accessibilityAction(named: "開始を15分遅くする") { store.send(.selectionEdgeStepped(.start, quarters: 1)) }
                 .accessibilityAction(named: "終了を15分延ばす") { store.send(.selectionEdgeStepped(.end, quarters: 1)) }
                 .accessibilityAction(named: "終了を15分縮める") { store.send(.selectionEdgeStepped(.end, quarters: -1)) }
-                .accessibilityAction(named: "非公開で登録") { store.send(.quickSaveTapped) }
+                .accessibilityAction(named: "暇を登録") { store.send(.quickSaveTapped) }
                 .accessibilityAction(named: "詳細を調整") { store.send(.adjustDetailsTapped) }
                 .accessibilityAction(named: "選択を取消") { store.send(.selectionCleared) }
 
@@ -205,7 +205,7 @@ struct SelectionConfirmationBar: View {
                     .buttonStyle(.himatchSecondary(tint: HimatchColor.accent, fullWidth: false))
                     .frame(minHeight: HimatchMetrics.primaryButtonHeight)
                     .disabled(selection.isSaving || store.selectionMode != .availability)
-                    .accessibilityHint("選んだ時間のまま、カテゴリや公開設定を編集します")
+                    .accessibilityHint("選んだ時間のまま、カテゴリを編集します")
             }
         }
         .padding(.horizontal, HimatchSpacing.m)

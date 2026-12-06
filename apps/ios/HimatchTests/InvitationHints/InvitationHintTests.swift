@@ -129,3 +129,28 @@ private func hintSession(_ handler: @escaping @Sendable (URLRequest, Data?) thro
     configuration.protocolClasses = [HintURLProtocol.self]
     return URLSession(configuration: configuration)
 }
+
+@Suite("Availability meaning")
+struct AvailabilityMeaningTests {
+    @Test("説明は一文と5行で、アプリの文字列に「非公開」が残らない")
+    func noPrivateWording() throws {
+        #expect(AvailabilityMeaning.lines.count == 5)
+        #expect(!AvailabilityMeaning.line.contains("非公開"))
+        // Scan the app's Swift sources: every string literal shown to people lives there.
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Himatch")
+        let files = try #require(FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil))
+        var offenders: [String] = []
+        var scanned = 0
+        for case let url as URL in files where url.pathExtension == "swift" {
+            scanned += 1
+            let text = try String(contentsOf: url, encoding: .utf8)
+            // Only quoted text counts; comments may explain the history.
+            for line in text.split(separator: "\n") where !line.trimmingCharacters(in: .whitespaces).hasPrefix("//") {
+                if line.contains("非公開"), line.contains("\"") { offenders.append(url.lastPathComponent) }
+            }
+        }
+        #expect(scanned > 50)
+        #expect(offenders.isEmpty, "\(offenders)")
+    }
+}
