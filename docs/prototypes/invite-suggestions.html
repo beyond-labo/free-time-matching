@@ -1,0 +1,485 @@
+<meta charset="utf-8">
+<title>アイマノ お誘いのヒント</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: 2台の端末（あなた／田中さん）を並べ、右に「この画面で変えたこと」を同期表示。狭い画面では端末を切替。 */
+:root {
+  --page: #F1F1F6; --ink: #1C1C24; --muted: #686878; --line: rgba(60,60,80,.16);
+  --os-bg: #F2F2F7; --surface: #FFFFFF; --fill: rgba(118,118,128,.12);
+  --accent: #5856D6; --accent-tint: rgba(88,86,214,.12); --on-accent: #FFFFFF;
+  --orange: #E08600; --orange-tint: rgba(255,149,0,.14);
+  --green: #248A3D; --green-tint: rgba(52,199,89,.16);
+  --danger: #D70015; --frame: #1C1C22; --shadow: 0 18px 50px rgba(30,30,60,.18);
+  --font: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --page: #0D0D12; --ink: #ECECF2; --muted: #9A9AAA; --line: rgba(200,200,230,.14);
+  --os-bg: #000000; --surface: #1C1C1E; --fill: rgba(118,118,128,.24);
+  --accent: #7D7AFF; --accent-tint: rgba(125,122,255,.18); --on-accent: #FFFFFF;
+  --orange: #FFB340; --orange-tint: rgba(255,159,10,.18);
+  --green: #4CD964; --green-tint: rgba(48,209,88,.18);
+  --danger: #FF6961; --frame: #2C2C34; --shadow: 0 18px 50px rgba(0,0,0,.5); color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --page: #0D0D12; --ink: #ECECF2; --muted: #9A9AAA; --line: rgba(200,200,230,.14);
+  --os-bg: #000000; --surface: #1C1C1E; --fill: rgba(118,118,128,.24);
+  --accent: #7D7AFF; --accent-tint: rgba(125,122,255,.18); --on-accent: #FFFFFF;
+  --orange: #FFB340; --orange-tint: rgba(255,159,10,.18);
+  --green: #4CD964; --green-tint: rgba(48,209,88,.18);
+  --danger: #FF6961; --frame: #2C2C34; --shadow: 0 18px 50px rgba(0,0,0,.5); color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { background: var(--page); color: var(--ink); font-family: var(--font); font-size: 14px; line-height: 1.6; }
+.wrap { max-width: 1240px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 22px; }
+h1 { font-size: 26px; line-height: 1.3; margin: 0; text-wrap: balance; letter-spacing: .01em; }
+h2 { font-size: 18px; margin: 0; text-wrap: balance; }
+.lede { color: var(--muted); max-width: 68ch; margin: 6px 0 0; }
+.eyebrow { font-size: 11px; letter-spacing: .12em; color: var(--accent); font-weight: 700; }
+
+.scen { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.scen span { color: var(--muted); font-size: 12px; margin-right: 4px; }
+.btn-ghost { font: inherit; font-size: 13px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.btn-ghost[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-tint); font-weight: 600; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.stage { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 28px; align-items: start; }
+.switch { display: none; }
+.dev { display: grid; gap: 10px; justify-items: center; }
+.dev-label { font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .04em; }
+.dev-label b { color: var(--ink); }
+
+/* ---------- Phone ---------- */
+.phone { width: 344px; height: 720px; border-radius: 48px; background: var(--frame); padding: 10px; box-shadow: var(--shadow); max-width: 100%; }
+.screen { position: relative; width: 100%; height: 100%; border-radius: 39px; overflow: hidden; background: var(--os-bg); display: flex; flex-direction: column; }
+.status { height: 44px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 6px 26px 0; font-size: 14px; font-weight: 600; }
+.island { width: 96px; height: 28px; border-radius: 20px; background: #000; }
+.scroll { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 4px 16px 16px; display: flex; flex-direction: column; gap: 14px; scrollbar-width: none; }
+.scroll::-webkit-scrollbar { display: none; }
+.nav { display: flex; align-items: center; justify-content: space-between; padding: 2px 16px 6px; flex: none; }
+.nav h3 { font-size: 30px; margin: 0; line-height: 1.2; letter-spacing: .01em; }
+.icon-btn { width: 40px; height: 40px; border-radius: 20px; border: none; background: var(--surface); color: var(--ink); display: grid; place-items: center; position: relative; cursor: pointer; }
+.badge { position: absolute; top: 2px; right: 2px; min-width: 17px; height: 17px; border-radius: 9px; background: var(--danger); color: #fff; font-size: 10px; font-weight: 700; display: grid; place-items: center; padding: 0 4px; }
+.tabbar { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); padding: 6px 8px 22px; border-top: 1px solid var(--line); background: var(--surface); }
+.tab { border: none; background: none; font: inherit; font-size: 10px; color: var(--muted); display: grid; justify-items: center; gap: 2px; cursor: pointer; padding: 4px 0; }
+.tab[aria-current="true"] { color: var(--accent); font-weight: 600; }
+.tab svg { width: 24px; height: 24px; }
+.dock { flex: none; padding: 10px 16px; background: color-mix(in srgb, var(--os-bg) 86%, transparent); border-top: 1px solid var(--line); display: grid; gap: 6px; }
+
+.card { background: var(--surface); border-radius: 16px; padding: 14px; display: grid; gap: 10px; }
+.card.hl-orange { box-shadow: inset 0 0 0 1.5px var(--orange); }
+.card.hl-green { box-shadow: inset 0 0 0 1.5px var(--green); }
+.sec-h { font-size: 13px; font-weight: 600; color: var(--muted); margin: 4px 4px -6px; display: flex; justify-content: space-between; }
+.sec-h a, .link { color: var(--accent); font-weight: 600; cursor: pointer; background: none; border: none; font: inherit; font-size: 13px; padding: 0; }
+.t-title { font-size: 16px; font-weight: 700; line-height: 1.35; }
+.t-sub { font-size: 13px; color: var(--muted); line-height: 1.5; }
+.t-big { font-size: 22px; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.row > .grow { flex: 1; min-width: 0; }
+.pill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; }
+.pill.o { background: var(--orange-tint); color: var(--orange); }
+.pill.g { background: var(--green-tint); color: var(--green); }
+.pill.a { background: var(--accent-tint); color: var(--accent); }
+.pill.m { background: var(--fill); color: var(--muted); }
+.av { width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; font-weight: 700; font-size: 14px; flex: none; background: var(--accent-tint); color: var(--accent); }
+.av.sm { width: 28px; height: 28px; font-size: 12px; }
+
+.btn { font: inherit; border: none; border-radius: 12px; min-height: 48px; padding: 0 16px; font-size: 16px; font-weight: 700; cursor: pointer; width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.btn.primary { background: var(--accent); color: var(--on-accent); }
+.btn.primary:disabled { background: var(--fill); color: var(--muted); cursor: not-allowed; }
+.btn.tonal { background: var(--accent-tint); color: var(--accent); }
+.btn.green { background: var(--green); color: #fff; }
+.btn.black { background: var(--ink); color: var(--page); }
+.btn.small { min-height: 36px; font-size: 14px; border-radius: 10px; width: auto; padding: 0 14px; }
+.btn.text { background: none; color: var(--muted); min-height: 40px; font-weight: 600; font-size: 14px; }
+.btn.danger-text { background: none; color: var(--danger); min-height: 40px; font-weight: 600; font-size: 14px; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 12px; padding: 8px 12px; min-height: 44px; cursor: pointer; text-align: left; line-height: 1.3; }
+.chip small { display: block; color: var(--muted); font-size: 11px; }
+.chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-tint); color: var(--accent); font-weight: 600; }
+.chip[aria-pressed="true"] small { color: var(--accent); }
+.daystrip { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.daystrip::-webkit-scrollbar { display: none; }
+.day { flex: none; width: 48px; min-height: 56px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); font: inherit; font-size: 11px; color: var(--ink); cursor: pointer; display: grid; place-items: center; line-height: 1.2; padding: 4px 0; }
+.day b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.day[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.selects { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; }
+select { font: inherit; font-size: 17px; font-weight: 600; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 0 10px; font-variant-numeric: tabular-nums; width: 100%; }
+input[type="text"] { font: inherit; font-size: 17px; min-height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 0 14px; width: 100%; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.friendpick { display: flex; gap: 14px; flex-wrap: wrap; }
+.fp { border: none; background: none; font: inherit; font-size: 12px; color: var(--ink); display: grid; justify-items: center; gap: 4px; cursor: pointer; position: relative; padding: 0; min-width: 52px; }
+.fp .av { width: 50px; height: 50px; border-radius: 25px; font-size: 17px; box-shadow: inset 0 0 0 2px transparent; }
+.fp[aria-pressed="true"] .av { background: var(--accent); color: var(--on-accent); }
+.fp .tick { position: absolute; top: 34px; right: 2px; width: 18px; height: 18px; border-radius: 9px; background: var(--surface); color: var(--accent); display: none; place-items: center; font-size: 12px; font-weight: 800; }
+.fp[aria-pressed="true"] .tick { display: grid; }
+
+.steps { display: grid; gap: 0; }
+.step { display: grid; grid-template-columns: 28px 1fr; gap: 10px; padding: 8px 0; align-items: start; }
+.step + .step { border-top: 1px solid var(--line); }
+.dot { width: 26px; height: 26px; border-radius: 13px; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: var(--fill); color: var(--muted); }
+.step.done .dot { background: var(--green); color: #fff; }
+.step.now .dot { background: var(--accent); color: var(--on-accent); }
+.step.later { opacity: .55; }
+.step .t-title { font-size: 15px; }
+.progress { height: 6px; border-radius: 3px; background: var(--fill); overflow: hidden; }
+.progress i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+
+.bar { position: relative; height: 34px; border-radius: 8px; background: var(--fill); overflow: hidden; }
+.bar .seg-host { position: absolute; top: 0; bottom: 0; background: var(--orange-tint); }
+.bar .seg-ok { position: absolute; top: 6px; bottom: 6px; background: var(--green); border-radius: 5px; opacity: .9; }
+.bar .lbl { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 14px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-weight: 600; }
+.note { font-size: 12px; color: var(--muted); line-height: 1.55; display: flex; gap: 6px; }
+.note svg { flex: none; width: 14px; height: 14px; margin-top: 2px; }
+.radio { display: grid; gap: 8px; }
+.radio .chip { width: 100%; display: flex; justify-content: space-between; align-items: center; }
+.radio .chip .r { width: 20px; height: 20px; border-radius: 10px; border: 2px solid var(--line); flex: none; }
+.radio .chip[aria-pressed="true"] .r { border: 6px solid var(--accent); }
+
+.sheet-back { position: absolute; inset: 0; background: rgba(0,0,0,.28); display: flex; align-items: flex-end; z-index: 5; }
+.sheet { width: 100%; max-height: 94%; background: var(--os-bg); border-radius: 22px 22px 0 0; display: flex; flex-direction: column; overflow: hidden; }
+.sheet.full { height: 94%; }
+.sheet-h { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 6px; }
+.sheet-h b { font-size: 17px; }
+.grabber { width: 36px; height: 5px; border-radius: 3px; background: var(--fill); margin: 8px auto 0; flex: none; }
+.toast { position: absolute; left: 12px; right: 12px; top: 50px; z-index: 9; background: var(--surface); border-radius: 16px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.18); display: flex; gap: 10px; align-items: center; animation: drop .35s ease-out; }
+@keyframes drop { from { transform: translateY(-16px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+.center { text-align: center; justify-items: center; }
+.hero-ic { width: 72px; height: 72px; border-radius: 36px; display: grid; place-items: center; background: var(--accent-tint); color: var(--accent); }
+.hero-ic svg { width: 36px; height: 36px; }
+.ob-step { display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: start; }
+.ob-step .num { width: 40px; height: 40px; border-radius: 12px; background: var(--accent-tint); color: var(--accent); display: grid; place-items: center; font-weight: 800; font-size: 17px; }
+.ob-step:nth-child(2) .num { background: var(--orange-tint); color: var(--orange); }
+.ob-step:nth-child(3) .num { background: var(--green-tint); color: var(--green); }
+.code { font-family: var(--mono); font-size: 26px; font-weight: 700; letter-spacing: .14em; text-align: center; padding: 10px; border-radius: 12px; background: var(--fill); }
+.empty { text-align: center; color: var(--muted); padding: 22px 8px; font-size: 13px; }
+
+/* ---------- Notes panel ---------- */
+.notes { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.npanel { background: var(--surface); border-radius: 18px; padding: 18px; display: grid; gap: 12px; border: 1px solid var(--line); }
+.npanel h2 { font-size: 15px; display: flex; gap: 8px; align-items: center; }
+.npanel .who { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--accent-tint); color: var(--accent); }
+.npanel .who.fr { background: var(--orange-tint); color: var(--orange); }
+.ba { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ba li { display: grid; grid-template-columns: 52px 1fr; gap: 8px; font-size: 13px; line-height: 1.6; }
+.ba .k { font-size: 11px; font-weight: 700; color: var(--muted); padding-top: 2px; letter-spacing: .04em; }
+.ba .k.after { color: var(--accent); }
+.ba .k.spec { color: var(--orange); }
+.hint { font-size: 13px; padding: 10px 12px; border-radius: 12px; background: var(--accent-tint); color: var(--ink); }
+.hint b { color: var(--accent); }
+
+.doc { display: grid; gap: 14px; }
+.doc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.doc .npanel ul { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; font-size: 13px; }
+.doc code { font-family: var(--mono); font-size: 12px; background: var(--fill); padding: 1px 5px; border-radius: 4px; }
+
+@media (max-width: 1120px) {
+  .stage { grid-template-columns: auto auto; justify-content: center; }
+  .notes { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; }
+  .doc-grid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 760px) {
+  .stage { grid-template-columns: minmax(0, 1fr); }
+  .switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--fill); padding: 4px; border-radius: 12px; }
+  .switch button { font: inherit; font-size: 13px; font-weight: 600; border: none; border-radius: 9px; min-height: 36px; background: none; color: var(--muted); cursor: pointer; }
+  .switch button[aria-pressed="true"] { background: var(--surface); color: var(--ink); }
+  .dev[data-hidden-narrow="true"] { display: none; }
+  .notes { grid-template-columns: minmax(0, 1fr); }
+  .doc-grid { grid-template-columns: minmax(0, 1fr); }
+  .phone { width: 100%; max-width: 360px; height: 700px; border-radius: 40px; }
+  .screen { border-radius: 31px; }
+}
+</style>
+
+<style>
+.bar .seg-plan { position: absolute; top: 0; bottom: 0; border: 2px solid var(--accent); border-radius: 8px; background: var(--accent-tint); }
+.bar .lane { position: absolute; left: 0; right: 0; height: 8px; }
+.lanes { display: grid; gap: 6px; }
+.lane-row { display: grid; grid-template-columns: 44px 1fr; gap: 8px; align-items: center; font-size: 12px; }
+.lane-row .track { position: relative; height: 14px; border-radius: 7px; background: var(--fill); }
+.lane-row .track i { position: absolute; top: 2px; bottom: 2px; border-radius: 5px; background: var(--green); }
+.lane-row .track .sel { position: absolute; top: -3px; bottom: -3px; border: 2px solid var(--accent); border-radius: 7px; background: transparent; }
+.ticks { display: grid; grid-template-columns: 44px 1fr; gap: 8px; font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ticks div { display: flex; justify-content: space-between; }
+.who-list { display: grid; gap: 6px; }
+.who-list .row { font-size: 14px; }
+.plan-card { background: var(--surface); border-radius: 16px; padding: 14px; display: grid; gap: 10px; box-shadow: inset 0 0 0 1.5px var(--accent); }
+.plan-card.cancelled { box-shadow: inset 0 0 0 1.5px var(--line); opacity: .85; }
+.avs { display: flex; gap: -6px; }
+.avs .av { margin-right: -6px; box-shadow: 0 0 0 2px var(--surface); }
+.dialog-back { position: absolute; inset: 0; background: rgba(0,0,0,.32); display: grid; place-items: center; z-index: 8; padding: 20px; }
+.dialog { background: var(--surface); border-radius: 18px; padding: 18px; display: grid; gap: 10px; width: 100%; }
+.dialog .t-title { text-align: center; }
+.dialog .t-sub { text-align: center; }
+.open-q { margin: 0; padding-left: 1.2em; display: grid; gap: 8px; font-size: 13px; }
+.open-q b { color: var(--orange); }
+.toggle { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+.toggle input { width: 18px; height: 18px; accent-color: var(--accent); }
+</style>
+<style>
+.stage.cmp { grid-template-columns: auto auto minmax(0, 1fr); }
+.now-shots { width: 344px; height: 720px; border-radius: 48px; background: var(--frame); padding: 10px; box-shadow: var(--shadow); max-width: 100%; }
+.now-shots .screen { overflow-y: auto; display: block; scrollbar-width: none; }
+.now-shots img { display: block; width: 100%; height: auto; }
+.top { display: flex; align-items: center; justify-content: space-between; padding: 2px 16px 8px; flex: none; }
+.top .me { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; background: none; border: none; color: var(--ink); font-family: inherit; cursor: pointer; padding: 0; }
+.scroll > * { flex: none; }
+.todo { display: grid; gap: 0; background: var(--surface); border-radius: 16px; overflow: hidden; }
+.todo button { font: inherit; color: var(--ink); background: none; border: none; text-align: left; display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 10px; width: 100%; align-items: center; padding: 12px 14px; min-height: 56px; cursor: pointer; }
+.todo button + button { border-top: 1px solid var(--line); }
+.todo .mark { width: 10px; height: 10px; border-radius: 5px; background: var(--orange); }
+.todo .mark.g { background: var(--green); }
+.todo .mark.a { background: var(--accent); }
+.todo .go { font-size: 13px; font-weight: 700; color: var(--accent); white-space: nowrap; }
+.todo .l1 { font-size: 15px; font-weight: 600; line-height: 1.35; }
+.todo .l2 { font-size: 12px; color: var(--muted); }
+.invite { background: var(--surface); border-radius: 20px; padding: 16px; display: grid; gap: 14px; }
+.invite h4 { margin: 0; font-size: 20px; line-height: 1.3; }
+.invite .q { font-size: 13px; font-weight: 700; color: var(--muted); margin-bottom: -6px; }
+.fp.add .av { background: none; border: 1.5px dashed var(--line); color: var(--muted); font-size: 22px; }
+.chip .dotm { display: inline-block; width: 6px; height: 6px; border-radius: 3px; background: var(--green); margin-right: 4px; vertical-align: middle; }
+.mini { background: var(--surface); border-radius: 16px; padding: 12px 14px; display: grid; gap: 4px; }
+.mini.plan { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.tabbar.t3 { grid-template-columns: repeat(3, 1fr); }
+.ctrl { display: grid; gap: 8px; }
+.ctrl .scen { gap: 6px; }
+.chip:disabled { opacity: .45; cursor: not-allowed; }
+.ann { font-size: 11px; font-weight: 700; color: var(--accent); background: var(--accent-tint); border-radius: 6px; padding: 1px 6px; margin-left: 6px; vertical-align: 1px; }
+@media (max-width: 1120px) { .stage.cmp { grid-template-columns: auto auto; } }
+@media (max-width: 760px) {
+  .stage.cmp { grid-template-columns: minmax(0, 1fr); }
+  .now-shots { width: 100%; max-width: 360px; height: 700px; border-radius: 40px; }
+}
+</style>
+<style>
+.hintrow { display: grid; gap: 8px; }
+.sugg { font: inherit; color: var(--ink); text-align: left; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 10px; align-items: center; width: 100%; min-height: 56px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
+.sugg[aria-pressed="true"] { border-color: var(--green); background: var(--green-tint); }
+.sugg .l1 { font-size: 15px; font-weight: 700; line-height: 1.3; }
+.sugg .l2 { font-size: 12px; color: var(--muted); }
+.tag-g { font-size: 11px; font-weight: 700; color: var(--green); background: var(--green-tint); border-radius: 6px; padding: 1px 6px; white-space: nowrap; }
+.list { background: var(--surface); border-radius: 16px; overflow: hidden; }
+.list button { font: inherit; color: var(--ink); background: none; border: none; width: 100%; display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 10px 14px; min-height: 56px; text-align: left; cursor: pointer; }
+.list button + button { border-top: 1px solid var(--line); }
+.chk { width: 24px; height: 24px; border-radius: 12px; border: 2px solid var(--line); display: grid; place-items: center; font-size: 13px; font-weight: 800; color: transparent; }
+.chk.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.setrow { font: inherit; color: var(--ink); background: var(--surface); border: none; border-radius: 14px; width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; min-height: 52px; cursor: pointer; text-align: left; }
+.setrow small { color: var(--muted); font-size: 13px; }
+</style>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">PROTOTYPE · お誘いのヒント</div>
+    <h1>自動提案を「お誘いのヒント」に置き換える案</h1>
+    <p class="lede">システムが予定を作るのではなく、空いていそうな友達と時間をホストに示し、いつものお誘いで誘ってもらう。友達の暇は、本人が選んだ相手にだけ、ホストも暇を登録した時間に限ってヒントとして使う。</p>
+  </header>
+
+  <div class="ctrl">
+    <div class="scen"><span>はじめの状態</span>
+      <button class="btn-ghost" data-scen="off">田中さんがまだ選んでいない</button>
+      <button class="btn-ghost" data-scen="on">田中さんがあなたを選び済み</button>
+    </div>
+  </div>
+
+  <div class="switch" role="group" aria-label="表示する端末">
+    <button data-show="me">あなた（ホスト）</button>
+    <button data-show="fr">田中さん</button>
+  </div>
+
+  <div class="stage">
+    <div class="dev" id="dev-me"><div class="dev-label"><b>あなた</b>（誘う側）</div><div class="phone"><div class="screen" id="me"></div></div></div>
+    <div class="dev" id="dev-fr"><div class="dev-label"><b>田中さん</b>（ヒントを許可する側）</div><div class="phone"><div class="screen" id="fr"></div></div></div>
+    <div class="notes">
+      <div class="npanel">
+        <h2>試す順番</h2>
+        <ol class="open-q">
+          <li>田中さん：右上のアイコン → 設定 →「ヒントに使ってよい友達」であなたを選んで保存</li>
+          <li>あなた：ホームの誘うカードに「合いそう」が出る → 押すと友達と時間が選ばれる → 誘う</li>
+          <li>田中さん：やることに届いたお誘い → 返事</li>
+        </ol>
+      </div>
+      <div class="npanel">
+        <h2>今の自動提案から変わること</h2>
+        <ul class="ba">
+          <li><span class="k">なくす</span><span>お知らせの提案カード、匿名の提案、双方OKでの自動確定、参加OKを共有するかの選択、全体のオン・オフ</span></li>
+          <li><span class="k after">一本化</span><span>ヒントから送ったものは普通の「お誘い」。受け取る側には手動のお誘いと区別がない</span></li>
+          <li><span class="k after">許可</span><span>双方の許可ではなく一方向。田中さんがあなたを選ぶと、あなたに田中さんのヒントが出る</span></li>
+          <li><span class="k spec">流用</span><span>Backend の重なる時間の検出、友達ごとの許可、頻度の制限、ブロック・退会での失効</span></li>
+        </ul>
+      </div>
+      <div class="npanel">
+        <h2>決めたいこと（仮の値で表示中）</h2>
+        <ol class="open-q">
+          <li><b>見せる範囲</b>：ホスト自身の暇と重なる時間だけ。友達1人につき直近の1件、1時間以上。</li>
+          <li><b>探られる懸念</b>：ホストが暇を出し入れすると相手の暇を探れる。表示の更新頻度を抑えるか、許可時の説明で受け入れるか。</li>
+          <li><b>ヒントのない友達</b>：今の時間候補（今夜・明日の夜・土曜の午後・自分の暇）はそのまま残す。</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const ICON = {
+  bell: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>',
+  info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>',
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10l9-7 9 7v10a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>',
+  cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
+  people: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M1 21v-1a7 7 0 0114 0v1M17 11a4 4 0 000-8M23 21v-1a7 7 0 00-5-6.7"/></svg>',
+  send: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg>',
+  check: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" style="color:var(--green);flex:none"><path d="M20 6L9 17l-5-5"/></svg>',
+};
+const FRIENDS = [{ id: 'tanaka', name: '田中', c: '田' }, { id: 'sato', name: '佐藤', c: '佐' }, { id: 'suzuki', name: '鈴木', c: '鈴' }];
+// あなたの暇: 土 6日 13:00–18:00 / 田中さんの暇: 土 6日 12:00–17:00 → 重なり 13:00–17:00
+const HINT = { friend: 'tanaka', label: '土 12/6 13:00–17:00', note: 'あなたの暇と重なる時間' };
+const BASE_TIMES = [
+  { id: 'tonight', l: '今夜', s: '19:00–22:00' },
+  { id: 'tmrw', l: '明日の夜', s: '19:00–22:00' },
+  { id: 'sat', l: '土曜の午後', s: '13:00–17:00' },
+  { id: 'mine', l: '土 13:00–18:00', s: 'あなたの暇', mine: true },
+];
+let S;
+function reset(scen) {
+  S = {
+    scen, allowMe: scen === 'on',
+    me: { pick: [], time: null, sheet: null, toast: null, sent: null },
+    fr: { sheet: null, draft: null, reply: null, toast: null, replied: null },
+    invite: null,
+  };
+  document.querySelectorAll('[data-scen]').forEach(b => b.setAttribute('aria-pressed', b.dataset.scen === scen));
+  render();
+}
+const esc = s => s;
+function status() { return `<div class="status"><span>9:41</span><span class="island"></span><span>●●●</span></div>`; }
+function tabbar() { return `<nav class="tabbar t3"><button class="tab" aria-current="true">${ICON.home}ホーム</button><button class="tab">${ICON.cal}予定</button><button class="tab">${ICON.people}友達</button></nav>`; }
+function topBar(who, badge) {
+  return `<div class="top"><button class="me" data-a="${who}:settings"><span class="av sm">${who === 'me' ? 'あ' : '田'}</span>${who === 'me' ? 'あなた' : '田中'}</button><button class="icon-btn" aria-label="お知らせ">${ICON.bell}${badge ? `<span class="badge">${badge}</span>` : ''}</button></div>`;
+}
+function hintOn() { return S.allowMe; }
+function friendName(id) { return FRIENDS.find(f => f.id === id).name; }
+
+function renderMe() {
+  const m = S.me;
+  let h = status() + topBar('me', 0) + '<div class="scroll">';
+  // お誘い中
+  const inviteCard = S.invite ? `<div class="sec-h">お誘い中</div><div class="todo"><button><span class="mark ${S.invite.reply ? 'g' : 'a'}"></span><span><div class="l1">${S.invite.time} · オンライン</div><div class="l2">${S.invite.reply ? `参加OK 1人（${S.invite.reply}）` : '返事待ち'}</div></span><span class="go">詳細</span></button></div>` : '';
+  // 誘うカード
+  h += `<div class="invite"><h4>だれと遊ぶ？</h4>`;
+  if (hintOn() && !S.invite) {
+    const pressed = m.pick.length === 1 && m.pick[0] === HINT.friend && m.time === 'hint';
+    h += `<div class="q">合いそう</div><div class="hintrow"><button class="sugg" aria-pressed="${pressed}" data-a="me:hint"><span class="av">田</span><span><div class="l1">田中さん · ${HINT.label}</div><div class="l2">${HINT.note}</div></span><span class="tag-g">空いていそう</span></button></div>`;
+  }
+  h += `<div class="q">友達</div><div class="friendpick">` + FRIENDS.map(f => `<button class="fp" aria-pressed="${m.pick.includes(f.id)}" data-a="me:pick:${f.id}"><span class="av">${f.c}</span><span class="tick">✓</span>${f.name}</button>`).join('') + `<button class="fp add"><span class="av">＋</span>追加</button></div>`;
+  if (m.pick.length) {
+    const times = [...BASE_TIMES];
+    if (hintOn() && m.pick.includes(HINT.friend)) times.unshift({ id: 'hint', l: HINT.label, s: '田中さんも空いていそう', hint: true });
+    h += `<div class="q">いつ？</div><div class="chips">` + times.map(t => `<button class="chip" aria-pressed="${m.time === t.id}" data-a="me:time:${t.id}">${t.hint ? '<span class="dotm"></span>' : ''}${t.l}<small>${t.s}</small></button>`).join('') + `<button class="chip">ほかの日時</button></div>`;
+  }
+  const ready = m.pick.length && m.time;
+  h += `<button class="btn primary" ${ready ? '' : 'disabled'} data-a="me:compose">${ICON.send}誘う</button>`;
+  if (!ready) h += `<div class="t-sub">${!m.pick.length ? '友達を選んでください' : 'いつにするか選んでください'}</div>`;
+  h += `</div>` + inviteCard;
+  if (!hintOn()) h += `<div class="note">${ICON.info}<span>友達があなたを「ヒントに使ってよい友達」に選ぶと、あなたの暇と重なる時間が「合いそう」として出ます。</span></div>`;
+  h += '</div>' + tabbar();
+  if (m.sheet === 'compose') {
+    const t = m.time === 'hint' ? HINT.label : BASE_TIMES.find(x => x.id === m.time).l + ' ' + BASE_TIMES.find(x => x.id === m.time).s;
+    h += `<div class="sheet-back"><div class="sheet full"><div class="grabber"></div><div class="sheet-h"><button class="link" data-a="me:close">キャンセル</button><b>お誘い</b><span style="width:60px"></span></div><div class="scroll">
+      <div class="card"><dl class="kv"><dt>だれと</dt><dd>${m.pick.map(friendName).join('、')}</dd><dt>いつ</dt><dd>${t}</dd></dl></div>
+      <div class="sec-h">会い方</div><div class="seg"><button class="chip" aria-pressed="true">オンライン</button><button class="chip">会う</button></div>
+      <div class="sec-h">なにする（任意）</div><div class="chips"><button class="chip">通話</button><button class="chip">ゲーム</button><button class="chip">ごはん</button></div>
+      <div class="note">${ICON.info}<span>選んだ友達全員に届きます。「空いていそう」はヒントで、参加OKとは限りません。</span></div>
+    </div><div class="dock"><div class="t-sub">送信先：${m.pick.map(f => friendName(f) + 'さん').join('、')}</div><button class="btn primary" data-a="me:send">${ICON.send}お誘いを送る</button></div></div></div>`;
+  }
+  if (m.toast) h += `<div class="toast" role="status">${ICON.check}<span>${m.toast}</span></div>`;
+  return h;
+}
+
+function renderFr() {
+  const f = S.fr;
+  const pending = S.invite && !S.invite.reply && S.invite.to.includes('tanaka');
+  let h = status() + topBar('fr', pending ? 1 : 0) + '<div class="scroll">';
+  if (pending) h += `<div class="sec-h">やること</div><div class="todo"><button data-a="fr:open"><span class="mark"></span><span><div class="l1">あなたからのお誘い</div><div class="l2">${S.invite.time} · オンライン · 期限 開始まで</div></span><span class="go">返事する</span></button></div>`;
+  h += `<div class="invite"><h4>だれと遊ぶ？</h4><div class="friendpick"><button class="fp"><span class="av">あ</span>あなた</button><button class="fp"><span class="av">佐</span>佐藤</button><button class="fp add"><span class="av">＋</span>追加</button></div><button class="btn primary" disabled>${ICON.send}誘う</button></div>`;
+  if (f.replied) h += `<div class="sec-h">返事したお誘い</div><div class="mini"><div class="t-title" style="font-size:15px">あなたのお誘い · ${S.invite.time}</div><div class="t-sub">参加OK（${f.replied}）</div></div>`;
+  h += '</div>' + tabbar();
+  if (f.sheet === 'settings') {
+    const n = S.allowMe ? 1 : 0;
+    h += `<div class="sheet-back"><div class="sheet full"><div class="grabber"></div><div class="sheet-h"><span style="width:60px"></span><b>設定</b><button class="link" data-a="fr:close">完了</button></div><div class="scroll">
+      <div class="sec-h">お誘いのヒント</div>
+      <button class="setrow" data-a="fr:pickscreen"><span>ヒントに使ってよい友達</span><small>${n === 0 ? 'だれも選んでいません' : `2人中${n}人`} ›</small></button>
+      <div class="t-sub" style="padding:0 4px">選んだ友達が誘うとき、あなたも空いていそうな時間がヒントとして出ます。</div>
+      <div class="sec-h">そのほか</div><button class="setrow"><span>プロフィール</span><small>›</small></button><button class="setrow"><span>ブロックしたユーザー</span><small>›</small></button>
+    </div></div></div>`;
+  }
+  if (f.sheet === 'pick') {
+    const d = f.draft;
+    const changed = d !== S.allowMe;
+    h += `<div class="sheet-back"><div class="sheet full"><div class="grabber"></div><div class="sheet-h"><button class="link" data-a="fr:back">戻る</button><b>ヒントに使ってよい友達</b><button class="link" ${changed ? '' : 'disabled style="color:var(--muted)"'} data-a="fr:save">保存</button></div><div class="scroll">
+      <div class="list"><button data-a="fr:toggle"><span class="av sm">あ</span><span>あなた</span><span class="chk ${d ? 'on' : ''}">✓</span></button><button><span class="av sm">佐</span><span>佐藤</span><span class="chk">✓</span></button></div>
+      <div class="card"><div class="t-title" style="font-size:15px">選んだ友達に伝わること</div>
+        <ul class="open-q" style="color:var(--ink)"><li>相手が暇を登録した時間と、あなたの暇が重なるとき、「空いていそう」として相手のホームに出ます。</li><li>あなたの暇の一覧や、重ならない時間は見せません。</li><li>ただし出た時間から、あなたがその時間に暇を登録していることは分かります。</li><li>お誘いが届いても、見送ったことは相手に伝わりません。</li></ul></div>
+    </div></div></div>`;
+  }
+  if (f.sheet === 'reply') {
+    const opts = [['all', '全部 13:00–17:00'], ['first', '前半 13:00–15:00'], ['second', '後半 15:00–17:00'], ['custom', '時間を指定']];
+    h += `<div class="sheet-back"><div class="sheet full"><div class="grabber"></div><div class="sheet-h"><button class="link" data-a="fr:close">閉じる</button><b>お誘い</b><span style="width:60px"></span></div><div class="scroll">
+      <div class="card"><dl class="kv"><dt>主催</dt><dd>あなた</dd><dt>いつ</dt><dd>${S.invite.time}</dd><dt>会い方</dt><dd>オンライン</dd></dl></div>
+      <div class="sec-h">参加できる時間</div><div class="radio">${opts.map(([k, l]) => `<button class="chip" aria-pressed="${f.reply === k}" data-a="fr:r:${k}">${l}<span class="r"></span></button>`).join('')}</div>
+      <div class="note">${ICON.info}<span>選んだ時間と表示名が主催者に伝わります。期限まで変更・取り消しできます。</span></div>
+    </div><div class="dock"><button class="btn green" ${f.reply ? '' : 'disabled'} data-a="fr:send">参加OKを送る</button><button class="btn text" data-a="fr:close">今回は見送る（通知されません）</button></div></div></div>`;
+  }
+  if (f.toast) h += `<div class="toast" role="status">${ICON.check}<span>${f.toast}</span></div>`;
+  return h;
+}
+
+function render() {
+  document.getElementById('me').innerHTML = renderMe();
+  document.getElementById('fr').innerHTML = renderFr();
+}
+function toast(who, msg) { S[who].toast = msg; render(); setTimeout(() => { S[who].toast = null; render(); }, 2400); }
+
+document.addEventListener('click', e => {
+  const sc = e.target.closest('[data-scen]'); if (sc) return reset(sc.dataset.scen);
+  const sw = e.target.closest('[data-show]');
+  if (sw) { document.querySelectorAll('[data-show]').forEach(b => b.setAttribute('aria-pressed', b === sw)); document.getElementById('dev-me').dataset.hiddenNarrow = sw.dataset.show !== 'me'; document.getElementById('dev-fr').dataset.hiddenNarrow = sw.dataset.show !== 'fr'; return; }
+  const el = e.target.closest('[data-a]'); if (!el) return;
+  const [who, act, arg] = el.dataset.a.split(':');
+  const m = S.me, f = S.fr;
+  if (who === 'me') {
+    if (act === 'hint') { m.pick = [HINT.friend]; m.time = 'hint'; }
+    if (act === 'pick') { m.pick = m.pick.includes(arg) ? m.pick.filter(x => x !== arg) : [...m.pick, arg]; if (m.time === 'hint' && !m.pick.includes(HINT.friend)) m.time = null; if (!m.pick.length) m.time = null; }
+    if (act === 'time') m.time = arg;
+    if (act === 'compose') m.sheet = 'compose';
+    if (act === 'close') m.sheet = null;
+    if (act === 'send') {
+      const t = m.time === 'hint' ? HINT.label : (BASE_TIMES.find(x => x.id === m.time).l + ' ' + BASE_TIMES.find(x => x.id === m.time).s);
+      S.invite = { to: [...m.pick], time: t, reply: null };
+      m.sheet = null; m.pick = []; m.time = null;
+      return toast('me', 'お誘いを送りました。参加OKが届くとお誘い中に出ます');
+    }
+  } else {
+    if (act === 'settings') f.sheet = 'settings';
+    if (act === 'close') { f.sheet = null; f.reply = null; }
+    if (act === 'pickscreen') { f.sheet = 'pick'; f.draft = S.allowMe; }
+    if (act === 'back') f.sheet = 'settings';
+    if (act === 'toggle') f.draft = !f.draft;
+    if (act === 'save') { S.allowMe = f.draft; f.sheet = 'settings'; }
+    if (act === 'open') f.sheet = 'reply';
+    if (act === 'r') f.reply = arg;
+    if (act === 'send') {
+      const lbl = { all: '13:00–17:00', first: '13:00–15:00', second: '15:00–17:00', custom: '14:00–16:00' }[f.reply];
+      S.invite.reply = '田中さん ' + lbl; f.replied = lbl; f.sheet = null; f.reply = null;
+      return toast('fr', '参加OKを送りました');
+    }
+  }
+  render();
+});
+document.querySelector('[data-show="me"]').setAttribute('aria-pressed', 'true');
+document.getElementById('dev-fr').dataset.hiddenNarrow = 'true';
+reset('off');
+</script>
+</body>
