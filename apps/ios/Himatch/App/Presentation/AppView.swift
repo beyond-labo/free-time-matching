@@ -41,8 +41,7 @@ struct AppView: View {
             store.send(.systemActionsForeground)
         }
         .onReceive(NotificationCenter.default.publisher(for: .schedulingNotificationOpened)) { _ in
-            store.send(.systemActionsForeground)
-            if store.route == .main { store.send(.showInbox(true)) }
+            store.send(.notificationOpened)
         }
         .sheet(isPresented: Binding(
             get: { store.route == .main && store.systemActionOperationID != nil },

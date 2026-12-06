@@ -187,6 +187,8 @@ struct AppFeature {
         case cancelHosting(UUID)
 
         case showInbox(Bool)
+        /// A push notification (automatic proposal or received invitation) was opened (ios-hosting 6.7).
+        case notificationOpened
         case showAddFriend(Bool)
         case inviteCodeChanged(String)
         case reloadFriendships
@@ -1127,6 +1129,14 @@ struct AppFeature {
                 if isResponse { state.reply = nil }
                 if !isResponse, state.hostingDetailID == id { state.hostingDetailID = nil }
                 return .none
+
+            case .notificationOpened:
+                // Refresh first; お知らせ then shows only what is still actionable, so cancelled or
+                // expired invitations never offer a reply (ios-hosting 6.2, 6.7).
+                return .concatenate(
+                    .send(.systemActionsForeground),
+                    state.route == .main ? .send(.showInbox(true)) : .none
+                )
 
             case let .showInbox(presented):
                 state.inboxPresented = presented
