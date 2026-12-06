@@ -38,10 +38,28 @@ kiro:
 - 招待コードの解決にブロックの判定を加え、無効なコードと同じエラーにする（Requirement 2.4）。今は申請の挿入時にだけ拒否していた。
 - 退会時の通報は、通報者と相手の識別子を null にし、理由・日時・お誘いの参照を残す（Requirement 7.3）。
 - ブロックの一覧は日時を返さない。並び順にだけ使う。
-- 旧 RPC（`automatic_scheduling_block`・`_block_proposal`・`_report`・`_report_friend`）と `scheduling_blocked` を、自動提案の削除までこの仕様の処理へ委ねる。旧表は移行の同じトランザクションで消す。
+- 旧 RPC（`automatic_scheduling_block`・`_block_proposal`・`_report`・`_report_friend`）と `scheduling_blocked` を、自動提案の削除までこの仕様の処理へ委ねる。旧表は残して書き込みを止め、自動提案の表と一緒に invitation-hints の contract migration で消す（実装時に変更。下記）。
 - API は `/v1/safety/blocks`（POST・DELETE・GET）と `/v1/safety/reports`。相手の有無と理由を区別しない404を共通にする。
 
+## 実装の記録（2026-12-06、タスク1〜3）
+
+- migration `202612070002_safety.sql` を追加した。設計に加えた細部は次のとおり。
+  - 旧 `scheduling_blocks`・`scheduling_reports` は消さず、以後は書き込まない。`scripts/verify.mjs` と運用（`docs/operations/supabase-auth.md`）は表の削除を承認済みの contract migration に分けるため。自動提案の削除の migration（invitation-hints タスク4.1）で他の表と一緒に消す。この migration の破壊的な候補は `safety_unblock` の実行時の DELETE だけで、既存の migration と同じくマーカーと説明を付けた。
+  - 通報に `operation_id` を持たせ、移行した通報の操作IDを残した。旧経路の再送は、自動提案の削除までは旧 `scheduling_operations` で判定する。
+  - ブロックの作成は `safety_create_block` にまとめ、lock を取ってから接点を判定する。新たに保存したときだけ効果を適用する（既にあれば成功だけ返す）。旧 `scheduling_apply_block` はこれを呼び、旧エラー `scheduling_unavailable` と自動提案の許可のオフを保つ。
+  - `resolve_friend_invite_code` は lock の後の判定が確定したブロックを読むよう `volatile` にした。
+  - Worker は通報の理由の値の誤りを 400 `safety_invalid` で返す。DB は直接の呼び出しに対して要件 5.6 どおり `safety_unavailable` を返す。
+- 検証（ローカル DB `supabase_db_himatch`）:
+  - `safety.test.sql` 65件と、既存の全 pgTAP（認証23、自動提案75、暇29、友達38、お誘い46、お誘いの通知13、通知39）が通った。`automatic_scheduling.test.sql` の通報の3件は、保存先を `safety_reports` に改めた。
+  - 移行のデータは、スキーマを複製した一時の DB に旧ブロック2件と旧通報2件（提案からの通報を含む）を置いてから migration を当てる検査で9件を確かめた。全て移り、提案からの通報は相手・理由・日時・操作IDを保ち、移行の直後も拒否が続き、旧ガードがなく新しいガードが3つある。
+  - 同じ一時の DB で自動提案のグローバルな lock のトリガーを止め（自動提案の削除後の状態）、2つのセッションで次を確かめた。承認が先ならブロックは lock を待って友達を解除する。ブロックが先なら承認は `friendship_unavailable` で拒否される。招待が先ならブロックは待って招待を見送る。いずれも関係や有効な招待が残らない。
+  - 移行前の状態と並行の検査は CI の pgTAP では作れないため、リポジトリに置かない。
+  - Worker の typecheck とテスト（68件、うち Safety 4件）が通った。
+- 未実施: STG への適用、`supabase db lint`。
+
 ## 変更記録
+
+- 2026-12-06: タスク1〜3を実装し、ローカルで確かめた。旧表は残し、自動提案の削除で消すように設計を改めた。
 
 - 2026-12-06: 設計を生成した。上記の設計判断を記録し、未決事項を解消した。
 - 2026-12-06: 自動提案をテーブルごと削除する決定に伴い新設。

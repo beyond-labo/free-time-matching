@@ -95,7 +95,7 @@ select public.automatic_scheduling_settings(true,'71000000-0000-4000-8000-000000
 select is(jsonb_array_length(public.automatic_scheduling_snapshot()->'proposals'),1,'cancel and re-enable do not reset weekly count');
 reset role;
 select is((select count(*)::integer from private.scheduling_notifications where kind='cancelled'),2,'cancel notification is unique per participant');
-select is((select count(*)::integer from private.scheduling_reports),2,'proposal and friend reports persist independently');
+select is((select count(*)::integer from private.safety_reports),2,'proposal and friend reports persist independently');
 update private.scheduling_receipts set created_at=now()-interval '8 days';
 update private.scheduling_proposals set created_at=now()-interval '8 days';
 select is(public.automatic_scheduling_tick(),0,'same pair is suppressed after seven days but before fourteen');
@@ -211,11 +211,11 @@ select lives_ok($$select public.automatic_scheduling_report_friend('71000000-000
 set local request.jwt.claim.sub='71000000-0000-4000-8000-000000000002';
 select throws_ok($$select public.automatic_scheduling_report_friend('71000000-0000-4000-8000-000000000005','spam','71000000-0000-4000-8000-000000000105')$$,'P0002','scheduling_unavailable','unrelated caller cannot report arbitrary profile IDs');
 reset role;
-select is((select count(*)::integer from private.scheduling_reports),5,'request and former-friend reports persist once each');
-select is((select count(*)::integer from private.scheduling_reports
- where reporter_id='71000000-0000-4000-8000-000000000001'
-   and ((operation_id='71000000-0000-4000-8000-000000000035' and proposal_id=current_setting('test.scheduling_id')::uuid)
-     or (operation_id='71000000-0000-4000-8000-000000000103' and proposal_id is null and target_user_id='71000000-0000-4000-8000-000000000005'))),
+select is((select count(*)::integer from private.safety_reports),5,'request and former-friend reports persist once each');
+select is((select count(*)::integer from private.safety_reports
+ where reporter_id='71000000-0000-4000-8000-000000000001' and hosting_id is null
+   and ((operation_id='71000000-0000-4000-8000-000000000035' and target_user_id is not null)
+     or (operation_id='71000000-0000-4000-8000-000000000103' and target_user_id='71000000-0000-4000-8000-000000000005'))),
  2,'proposal and friend receipt operation IDs persist once each, including replay');
 select * from finish();
 rollback;

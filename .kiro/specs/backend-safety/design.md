@@ -192,7 +192,7 @@ private.safety_apply_block(p_actor uuid, p_target uuid) returns void
 
 - `private.safety_guard_relationship()`: `friendships`（`new.active`）と `friendship_requests`（`new.status in ('pending','accepted')`）の BEFORE INSERT OR UPDATE で、2人の lock を取ってから `safety_blocked` を判定し、ブロック中は今と同じ `friendship_unavailable` を返す（2.4）。
 - `private.safety_guard_invitation()`: `hosting_invitations` の同じ契機で、主催者と招待先について判定し、今と同じ `hosting_unavailable` を返す（2.4）。
-- `resolve_friend_invite_code` は、コードの所有者と actor がブロック関係のとき、無効なコードと同じエラーを返す。関数は `create or replace` で、判定を加える以外の振る舞いを変えない（2.4）。
+- `resolve_friend_invite_code` は、コードの所有者と actor がブロック関係のとき、無効なコードと同じエラーを返す。関数は `create or replace` で、判定を加える以外の振る舞いを変えない（2.4）。lock の後の判定が確定したブロックを読むよう、`stable` から `volatile` にする。
 - ヒントの対象外（2.5）は invitation-hints が `safety_blocked` を使って満たす。
 
 #### Migration
@@ -206,7 +206,7 @@ private.safety_apply_block(p_actor uuid, p_target uuid) returns void
    - `private.scheduling_blocked` は `safety_blocked` を返す。
    - `scheduling_apply_block` は `safety_block` の処理を呼んでから、自動提案の許可のオフと再評価だけを行う。
    - `automatic_scheduling_report`・`_report_friend` は `safety_reports` へ保存する（提案からの通報は相手を解決して保存する、8.4）。
-7. `scheduling_blocks`・`scheduling_reports` を消す。自動提案の他の表は invitation-hints が消す。
+7. `scheduling_blocks`・`scheduling_reports` は残し、以後は書き込まない。表の削除は破壊的な変更のため、自動提案の表と一緒に invitation-hints の contract migration で消す。
 
 ### Backend
 
@@ -237,7 +237,7 @@ interface SafetyRepository {
 | Table | Columns | Keys and Constraints |
 |---|---|---|
 | `private.safety_blocks` | user_id → auth.users cascade、blocked_user_id → auth.users cascade、created_at | pk(user_id, blocked_user_id)、check(user_id <> blocked_user_id)、index(blocked_user_id) |
-| `private.safety_reports` | id、reporter_id → auth.users set null、target_user_id → auth.users set null、hosting_id → public.hostings set null、reason、created_at | check(reason in spam・harassment・other) |
+| `private.safety_reports` | id、reporter_id → auth.users set null、target_user_id → auth.users set null、hosting_id → public.hostings set null、reason、operation_id、created_at | check(reason in spam・harassment・other) |
 | `private.safety_operations` | user_id → auth.users cascade、operation_id、kind、digest、created_at | pk(user_id, operation_id) |
 
 - 3つの表は RLS を有効にし、クライアントの権限を外す。
@@ -248,7 +248,7 @@ interface SafetyRepository {
 
 | 状況 | DB | HTTP |
 |---|---|---|
-| 入力の形式の誤り | `23514 safety_invalid` | 400 |
+| 入力の形式の誤り（Worker は通報の理由の値もここで拒否する） | `23514 safety_invalid` | 400 |
 | 自分・接点なし・存在しない・解除対象なし・通報の条件外 | `P0002 safety_unavailable` | 404 |
 | 操作IDの異なる内容での再利用 | `23505 safety_conflict` | 409 |
 | 退会手続き中 | `account_deletion_in_progress` | 403 |

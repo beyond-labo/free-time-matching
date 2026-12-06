@@ -228,7 +228,7 @@ public.availability_meaning_acknowledge() returns jsonb   -- {"acknowledged": tr
 2. `private.scheduling_lock()` を取る。
 3. 8つのラッパーを消し、`<name>_before_scheduling` を元の名前へ戻して、`authenticated` への EXECUTE と `public`・`anon` からの剥奪を元の migration と同じにする（7.4）。`availability_union_interval` は、ホスティングのガードのラッパー（`availability_union_guard`）を経由する元の連鎖に戻る。
 4. 自動提案のトリガー（statement lock、changed、friendship_revoked、account_deletion、user_deleting）と、`private.scheduling_*`・`public.automatic_scheduling_*` の関数を消す。
-5. `private.scheduling_*` の表を全て消す（設定・許可・提案・回答・受領・操作・評価・通知・端末・配送・書き込みガード）。`DROP` で消え、バックアップの保持期間を除いて残らない（7.2、7.6）。
+5. `private.scheduling_*` の表を全て消す（設定・許可・提案・回答・受領・操作・評価・通知・端末・配送・書き込みガード、backend-safety が書き込みを止めた旧ブロック・通報）。`DROP` で消え、バックアップの保持期間を除いて残らない（7.2、7.6）。
 6. 友達・申請・招待のブロックの拒否は backend-safety のガードが持つため、削除の影響を受けない（7.4）。
 
 ### Backend

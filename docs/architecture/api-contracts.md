@@ -140,6 +140,19 @@ Availability の応答は `Cache-Control: private, no-store` とし、端末や�
 
 通知の依頼・配送の取り出し・結果の記録は DB 関数と service role の RPC で、クライアント向けの API を持たない。APNs のペイロードは固定の本文と、表示されない独自キー `kind`・`recipientId` だけを持つ。
 
+## ブロック・通報契約
+
+- `POST /v1/safety/blocks` ← `{ userId, operationId }` → `{ blocked: true }`
+- `DELETE /v1/safety/blocks/:userId` ← `{ operationId }` → `{ blocked: false }`
+- `GET /v1/safety/blocks` → `{ blocks: [{ userId, nickname, iconKey }] }`（新しい順、日時なし、削除済みの相手を含めない）
+- `POST /v1/safety/reports` ← `{ userId, reason, hostingId?, operationId }` → `201 { reported: true }`。`reason` は `spam`・`harassment`・`other`。`hostingId` は、そのお誘いの招待先が主催者を通報するときだけ受け付ける。
+
+本人は JWT の subject だけで決める。ブロックと通報は、友達関係（解除済みを含む）・友達申請・お誘いのいずれかで接点のある相手だけを対象にする。ブロックは友達の解除、未処理の申請の取消、募集中のお誘いの招待の見送りを、通常の操作と同じ状態で同じトランザクションに適用し、解除しても戻さない。ブロック中は申請・友達の成立・招待を拒否し、相手の招待コードは無効なコードと同じ `invite_code_unavailable` にする。
+
+同じ `operationId` の同じ内容の再送は保存済みの結果を返し、異なる内容は `409 safety_conflict`。入力の誤りは `400 safety_invalid`。自分・接点なし・存在しない相手・解除の対象なし・通報の条件外は、理由を区別しない `404 safety_unavailable`。認証は `401`、退会手続き中は `403 account_deletion_in_progress`、DB の障害は `503`。全ての応答は `Cache-Control: private, no-store` とする。
+
+自動提案の旧ブロック・通報の RPC は、自動提案を削除するまでこの契約の処理へ委ねる。
+
 ## 現在の配置
 
 HTTP実装は存在しますが、OpenAPI生成スクリプトと生成クライアントはまだ存在しません。初版iOS Adapterはプロフィール、友達関係、削除の固定契約を局所DTOへ変換し、生成経路導入時に置き換えます。
