@@ -1,19 +1,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { supabaseFetch } from "../src/Shared/Infrastructure/SupabaseRestClient";
-import { runAutomaticSchedulingTick } from "../src/AutomaticScheduling/Infrastructure/Adapter/SupabaseSchedulingTickAdapter";
 import { SupabaseNotificationDeliveryRepository } from "../src/Notification/Infrastructure/Repository/SupabaseNotificationDeliveryRepository";
 
 afterEach(() => vi.unstubAllGlobals());
 describe("Supabase authentication headers", () => {
-  it("uses secret keys only as apikey for scheduled matching and notification RPCs", async () => {
+  it("uses secret keys only as apikey for notification delivery RPCs", async () => {
     const calls: Headers[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
       calls.push(new Headers(init.headers));
-      return new Response(JSON.stringify(url.endsWith("_tick") ? 0 : []));
+      return new Response(JSON.stringify([]));
     }));
-    await runAutomaticSchedulingTick({ SUPABASE_URL: "https://db.example", SUPABASE_SECRET_KEY: "sb_secret_test-only" });
     await new SupabaseNotificationDeliveryRepository("https://db.example", "sb_secret_test-only").claim();
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(1);
     for (const headers of calls) {
       expect(headers.get("apikey")).toBe("sb_secret_test-only");
       expect(headers.has("authorization")).toBe(false);

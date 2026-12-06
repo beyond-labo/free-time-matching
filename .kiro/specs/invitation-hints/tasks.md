@@ -82,7 +82,7 @@ kiro:
   - 完了条件: pgTAP で、前提がないと止まること、適用後に `scheduling_*` の表と関数がないこと、8つの関数の権限が元どおりであることが通る。暇・お誘い・友達・ブロックの既存の pgTAP が全て通る。`automatic_scheduling.test.sql` は削除する。
   - _Requirements: 7.2, 7.3, 7.4, 7.6_
   - _Depends: notification 1.3, backend-safety 1.3_
-- [ ] 4.2 Worker から自動提案を削除し、旧 API に終了を返す
+- [x] 4.2 Worker から自動提案を削除し、旧 API に終了を返す
   - `AutomaticScheduling` モジュールと tick、`*/15` の cron を消し、`/v1/automatic-scheduling/*` に 410 `automatic_scheduling_ended` を返す。
   - 完了条件: Worker テストで、旧経路が認証の有無にかかわらず 410 を返すこと、cron が配送だけになることが通る。
   - _Requirements: 7.2, 7.5_

@@ -26,18 +26,12 @@ kiro:
     - apps/backend/src/Shared/Infrastructure/SupabaseRestClient.ts
     - apps/backend/src/EntryPoint/index.ts
     - apps/backend/wrangler.jsonc
-    - apps/backend/test/automatic-scheduling.worker.test.ts
     - apps/backend/test/notification.worker.test.ts
     - apps/backend/test/supabase-rest-client.worker.test.ts
     - apps/ios/Himatch/App/Presentation/AppFeature.swift
     - apps/ios/Himatch/App/Presentation/AppView.swift
     - apps/ios/Himatch/Himatch.entitlements
     - apps/ios/HimatchTests/AutomaticScheduling/AutomaticSchedulingTests.swift
-    - apps/backend/src/AutomaticScheduling/Application/Port/AutomaticSchedulingRepository.ts
-    - apps/backend/src/AutomaticScheduling/Domain/Model/AutomaticScheduling.ts
-    - apps/backend/src/AutomaticScheduling/Infrastructure/Adapter/SupabaseSchedulingTickAdapter.ts
-    - apps/backend/src/AutomaticScheduling/Infrastructure/Repository/SupabaseAutomaticSchedulingRepository.ts
-    - apps/backend/src/AutomaticScheduling/Presentation/Route/AutomaticSchedulingRoutes.ts
     - apps/backend/src/Notification/Application/Port/NotificationDeliveryPort.ts
     - apps/backend/src/Notification/Application/UseCase/DeliverNotifications.ts
     - apps/backend/src/Notification/Composition/Factory/dispatchNotifications.ts
@@ -165,4 +159,4 @@ XcodeBuildMCPのRelease build_simが成功（警告/エラー0）し、生成物
 
 ## 削除（2026-12-06）
 
-invitation-hints タスク4.1の migration `202612070005_remove_automatic_scheduling.sql` で自動提案の DB を削除し、`supabase/tests/automatic_scheduling.test.sql` を削除した。この文書の依存からも外した。
+invitation-hints タスク4.1の migration `202612070005_remove_automatic_scheduling.sql` で自動提案の DB を削除し、`supabase/tests/automatic_scheduling.test.sql` を削除した。この文書の依存からも外した。同じ日のタスク4.2で Worker の `AutomaticScheduling` モジュールとそのテストを削除し、依存から外した。

@@ -105,8 +105,16 @@ kiro:
 - 検証: ローカル DB に未適用の migration（202612060001〜202612070005）を順に当て、全 pgTAP が通った（認証23、暇29、友達38、お誘い46、お誘いの通知10、お誘いの origin 13、ヒント30、通知39、削除30、ブロック・通報58）。前提の検査は、通知の表がない状態と旧通知トリガーが残る状態で止まることを一時の検査で確かめた（移行前の状態は CI の pgTAP では作れないため、リポジトリに置かない）。
 - STG への適用は未実施（配備の許可を得てから行う）。
 
+## 実装の記録（2026-12-06、タスク4.2）
+
+- Worker の `AutomaticScheduling` モジュール、tick、`*/15` の cron（`wrangler.jsonc` の staging・production と `scripts/verify.mjs` の期待値）を消した。定期処理は通知の配送（毎分）だけで、ほかの cron は「Unknown scheduled task.」で失敗させる。
+- 旧経路 `/v1/automatic-scheduling` とその配下は、全メソッドで認証の前に 410 `{error: {code: "automatic_scheduling_ended"}}`（`private, no-store`）を返す（`InvitationHints/Presentation/AutomaticSchedulingEndedRoutes.ts`）。
+- `apps/backend/README.md`、`docs/operations/notification.md` の cron の記述、`docs/operations/automatic-scheduling.md`（履歴の注記）、`docs/README.md` の一覧を改めた。`docs/architecture/api-contracts.md` ほかの文書の全体の同期はタスク5で行う。
+- 検証: `tsc --noEmit`、Worker のテスト 61件、health smoke 3件、`node scripts/verify.mjs` が通った。STG への配備は未実施（削除の migration の後に配備する）。
+
 ## 変更記録
 
+- 2026-12-06: タスク4.2を実装した。
 - 2026-12-06: タスク4.1を実装し、ローカルの pgTAP で確かめた。旧経路を確かめていた pgTAP を改めた。
 - 2026-12-06: タスク3.6を実装し、タスク3.3の Simulator の確認を行った。VoiceOver の読み上げの確認をタスク5へ移した。
 

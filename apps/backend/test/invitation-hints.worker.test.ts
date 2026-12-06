@@ -65,6 +65,25 @@ describe("invitation hints API", () => {
   });
 });
 
+describe("ended automatic scheduling API", () => {
+  it("answers 410 on every old path and method, with or without authentication", async () => {
+    const { app, hints } = setup();
+    for (const [method, path, authorization] of [
+      ["GET", "/v1/automatic-scheduling", "Bearer valid-token"],
+      ["GET", "/v1/automatic-scheduling/snapshot", undefined],
+      ["PUT", "/v1/automatic-scheduling/settings", "Bearer valid-token"],
+      ["POST", "/v1/automatic-scheduling/proposals/x/response", "Bearer other"],
+      ["DELETE", "/v1/automatic-scheduling/devices", undefined],
+    ] as const) {
+      const response = await app.request(path, { method, headers: authorization ? { authorization } : {} });
+      expect(response.status).toBe(410);
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
+      expect(((await response.json()) as { error: { code: string } }).error.code).toBe("automatic_scheduling_ended");
+    }
+    expect(hints.load).not.toHaveBeenCalled();
+  });
+});
+
 describe("Supabase invitation hint repository", () => {
   it("calls the RPCs with the user's token and keeps only the documented fields", async () => {
     const calls: { url: string; init: RequestInit }[] = [];

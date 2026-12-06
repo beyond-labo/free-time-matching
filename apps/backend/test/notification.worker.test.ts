@@ -138,23 +138,16 @@ describe("notification logging", () => {
 });
 
 describe("scheduled tasks", () => {
-  it("routes each cron to its own task", async () => {
-    const order: string[] = [];
-    const tick = async () => { order.push("tick"); };
-    const dispatch = async () => { order.push("dispatch"); };
-    await runScheduledTasks("* * * * *", {}, tick, dispatch);
-    await runScheduledTasks("*/15 * * * *", {}, tick, dispatch);
-    expect(order).toEqual(["dispatch", "tick"]);
-    await expect(runScheduledTasks("0 0 * * *", {}, tick, dispatch)).rejects.toThrow("Unknown scheduled task.");
-    expect(order).toHaveLength(2);
+  it("runs only notification delivery", async () => {
+    const dispatch = vi.fn(async () => {});
+    await runScheduledTasks("* * * * *", {}, dispatch);
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    await expect(runScheduledTasks("*/15 * * * *", {}, dispatch)).rejects.toThrow("Unknown scheduled task.");
+    expect(dispatch).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps failures independent and never leaks the underlying error", async () => {
-    const dispatch = vi.fn(async () => {});
-    await expect(runScheduledTasks("*/15 * * * *", {}, async () => { throw new Error("private SQL"); }, dispatch))
-      .rejects.toThrow(/^Scheduled automatic scheduling failed\.$/);
-    expect(dispatch).not.toHaveBeenCalled();
-    await expect(runScheduledTasks("* * * * *", {}, async () => {}, async () => { throw new Error("private device token"); }))
+  it("never leaks the underlying error", async () => {
+    await expect(runScheduledTasks("* * * * *", {}, async () => { throw new Error("private device token"); }))
       .rejects.toThrow(/^Scheduled notification delivery failed\.$/);
   });
 });
@@ -221,7 +214,7 @@ describe("notification device API", () => {
       new Response(JSON.stringify({ enabled: false })),
       new Response(JSON.stringify({ message: "account_deletion_in_progress" }), { status: 400 }),
       new Response(JSON.stringify({ code: "23514", message: "notification_invalid" }), { status: 400 }),
-      new Response(JSON.stringify({ enabled: false, automaticScheduling: {} })),
+      new Response(JSON.stringify({ enabled: false, extra: {} })),
       new Response(JSON.stringify([])),
     ];
     vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => { calls.push({ url, init }); return responses.shift()!; }));

@@ -12,7 +12,7 @@
   "env": {
     "staging": {
       "name": "himatch-backend-staging",
-      "triggers": { "crons": ["* * * * *", "*/15 * * * *"] },
+      "triggers": { "crons": ["* * * * *"] },
       "workers_dev": false,
       "routes": [
         {
@@ -23,7 +23,7 @@
     },
     "production": {
       "name": "himatch-backend-production",
-      "triggers": { "crons": ["* * * * *", "*/15 * * * *"] },
+      "triggers": { "crons": ["* * * * *"] },
       "workers_dev": false,
       "routes": [
         {

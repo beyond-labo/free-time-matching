@@ -1,4 +1,6 @@
-# 自動提案・予定成立の運用
+# 自動提案・予定成立の運用（履歴）
+
+> 自動提案は 2026-12-06 の決定で [お誘いのヒント](../../.kiro/specs/invitation-hints/requirements.md) に置き換えられ、DB は migration `202612070005_remove_automatic_scheduling.sql`、Worker は同じ変更で削除した。旧 API `/v1/automatic-scheduling/*` は 410 `automatic_scheduling_ended` を返す。通知は [通知の運用](notification.md)、ブロック・通報は backend-safety を参照する。以下は削除前の記録として残す。
 
 製品契約と受け入れ条件は [自動予定成立仕様](../../.kiro/specs/automatic-friend-scheduling/requirements.md)、責務とRPCは [設計](../../.kiro/specs/automatic-friend-scheduling/design.md) を参照します。
 
