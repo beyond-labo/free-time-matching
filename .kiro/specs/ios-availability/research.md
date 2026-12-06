@@ -69,6 +69,9 @@ kiro:
 
 ## Change Log
 
+- 2026-12-06: 設計とタスクの自動提案の記述を、[invitation-hints](../invitation-hints/design.md)・[notification](../notification/design.md)・[backend-safety](../backend-safety/design.md) の設計へ同期した。冒頭の第一段階での適用を改め、本文の自動提案の前提を外した。「非公開」の表示を設計から外し、短い一文と i ボタン（`AvailabilityMeaningSheet`）へ置き換えた。ユーザーの指示（UI が文字だらけにならないよう i ボタンを使う）で要件 3.1 の説明の置き方を改めた。何を説明するかは変えていないため、要件の承認は維持した。
+- 2026-12-06: ユーザーの決定（自動提案をお誘いのヒントに置き換え、通知とブロック・通報を独立させる。[roadmap](../../steering/roadmap.md)）に合わせて要件を同期した。根拠と新しい正本は [invitation-hints](../invitation-hints/requirements.md)、[notification](../notification/requirements.md)、[backend-safety](../backend-safety/requirements.md)。ユーザーが同期の内容を承認した。設計とタスクの自動提案の記述は未同期で、次の設計工程で扱う。
+
 - 2026-10-04: ホームUI相談結果とユーザーの0.1.7対応指示を根拠に、要件1.1、1.2、1.8–1.12、設計、タスク8を改訂した。今回の改訂範囲は仕様生成・実装の許可対象とし、既存の未承認工程全体への承認は付与しない。タスク8の検証結果は下記の0.1.7検証記録を参照する。
 
 - 2026-09-27: 時間軸の3操作を同じ選択範囲から開始し、募集中候補を投影する実装に合わせて現行判断を修正した。旧確定予定の表示は Prototype 限定の履歴として扱う。

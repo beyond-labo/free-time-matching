@@ -25,10 +25,16 @@ import type { HostingRepository } from "../Hosting/Application/Port/HostingRepos
 import { SupabaseHostingRepository } from "../Hosting/Infrastructure/Repository/SupabaseHostingRepository";
 import { createHostingRoutes } from "../Hosting/Presentation/HostingRoutes";
 
-import type { NotificationBindings } from "../Notification/Composition/Factory/dispatchSchedulingNotifications";
-import type { AutomaticSchedulingRepository } from "../AutomaticScheduling/Application/Port/AutomaticSchedulingRepository";
-import { SupabaseAutomaticSchedulingRepository } from "../AutomaticScheduling/Infrastructure/Repository/SupabaseAutomaticSchedulingRepository";
-import { createAutomaticSchedulingRoutes } from "../AutomaticScheduling/Presentation/Route/AutomaticSchedulingRoutes";
+import type { NotificationBindings } from "../Notification/Composition/Factory/dispatchNotifications";
+import type { NotificationDeviceRepository } from "../Notification/Application/Port/NotificationDeviceRepository";
+import { SupabaseNotificationDeviceRepository } from "../Notification/Infrastructure/Repository/SupabaseNotificationDeviceRepository";
+import { createNotificationRoutes } from "../Notification/Presentation/NotificationRoutes";
+import type { SafetyRepository } from "../Safety/Application/Port/SafetyRepository";
+import { SupabaseSafetyRepository } from "../Safety/Infrastructure/Repository/SupabaseSafetyRepository";
+import { createSafetyRoutes } from "../Safety/Presentation/SafetyRoutes";
+import type { InvitationHintRepository } from "../InvitationHints/Application/Port/InvitationHintRepository";
+import { SupabaseInvitationHintRepository } from "../InvitationHints/Infrastructure/Repository/SupabaseInvitationHintRepository";
+import { createInvitationHintRoutes } from "../InvitationHints/Presentation/InvitationHintRoutes";
 
 export interface BackendBindings extends NotificationBindings {
   readonly SUPABASE_URL?: string;
@@ -52,7 +58,9 @@ export interface AppDependencies {
   readonly deletionStatus: AccountDeletionStatusPort;
   readonly availability?: AvailabilityRepository;
   readonly hosting?: HostingRepository;
-  readonly automaticScheduling?: AutomaticSchedulingRepository;
+  readonly notificationDevices?: NotificationDeviceRepository;
+  readonly safety?: SafetyRepository;
+  readonly invitationHints?: InvitationHintRepository;
 }
 
 export const createApp = (
@@ -135,18 +143,20 @@ export const createApp = (
     cancel: (actorId, token, hostingId, input) => dependencies().hosting!.cancel(actorId, token, hostingId, input),
   };
 
-  const lazyAutomaticScheduling: AutomaticSchedulingRepository = {
-    snapshot: (actor, token) => dependencies().automaticScheduling!.snapshot(actor, token),
-    settings: (actor, token, input) => dependencies().automaticScheduling!.settings(actor, token, input),
-    permission: (actor, token, id, input) => dependencies().automaticScheduling!.permission(actor, token, id, input),
-    respond: (actor, token, id, input) => dependencies().automaticScheduling!.respond(actor, token, id, input),
-    cancel: (actor, token, id, input) => dependencies().automaticScheduling!.cancel(actor, token, id, input),
-    feedback: (actor, token, id, input) => dependencies().automaticScheduling!.feedback(actor, token, id, input),
-    block: (actor, token, id, input) => dependencies().automaticScheduling!.block(actor, token, id, input),
-    blockProposal: (actor, token, id, input) => dependencies().automaticScheduling!.blockProposal(actor, token, id, input),
-    report: (actor, token, id, input) => dependencies().automaticScheduling!.report(actor, token, id, input),
-    reportFriend: (actor, token, id, input) => dependencies().automaticScheduling!.reportFriend(actor, token, id, input),
-    device: (actor, token, input) => dependencies().automaticScheduling!.device(actor, token, input),
+  const lazyNotificationDevices: NotificationDeviceRepository = {
+    put: (actor, token, input) => dependencies().notificationDevices!.put(actor, token, input),
+  };
+
+  const lazySafety: SafetyRepository = {
+    block: (actor, token, input) => dependencies().safety!.block(actor, token, input),
+    unblock: (actor, token, input) => dependencies().safety!.unblock(actor, token, input),
+    list: (actor, token) => dependencies().safety!.list(actor, token),
+    report: (actor, token, input) => dependencies().safety!.report(actor, token, input),
+  };
+
+  const lazyInvitationHints: InvitationHintRepository = {
+    load: (actor, token) => dependencies().invitationHints!.load(actor, token),
+    acknowledge: (actor, token) => dependencies().invitationHints!.acknowledge(actor, token),
   };
 
   app.get("/healthz", healthRoute);
@@ -163,7 +173,9 @@ export const createApp = (
   );
   app.route("/v1", createAvailabilityRoutes({ tokenVerifier: lazyTokenVerifier, availability: lazyAvailability }));
   app.route("/v1", createHostingRoutes({ tokenVerifier: lazyTokenVerifier, hosting: lazyHosting }));
-  app.route("/v1", createAutomaticSchedulingRoutes({ tokenVerifier: lazyTokenVerifier, automaticScheduling: lazyAutomaticScheduling }));
+  app.route("/v1", createNotificationRoutes({ tokenVerifier: lazyTokenVerifier, devices: lazyNotificationDevices }));
+  app.route("/v1", createSafetyRoutes({ tokenVerifier: lazyTokenVerifier, safety: lazySafety }));
+  app.route("/v1", createInvitationHintRoutes({ tokenVerifier: lazyTokenVerifier, hints: lazyInvitationHints }));
   app.route(
     "/v1",
     createAccountDeletionRoutes({
@@ -187,7 +199,7 @@ const createRuntimeDependencies = (bindings: BackendBindings): AppDependencies =
 
   // Normal request repositories always carry the user's JWT and publishable
   // key. The secret is restricted to deletion administration and the separate
-  // scheduled job / notification factories, never ordinary scheduling APIs.
+  // notification delivery factory, never ordinary request APIs.
   const deletionAdmin = new SupabaseDeletionAdminAdapter(
     supabaseUrl,
     requireBinding(bindings, "SUPABASE_SECRET_KEY"),
@@ -214,7 +226,9 @@ const createRuntimeDependencies = (bindings: BackendBindings): AppDependencies =
     deletionStatus: new SupabaseDeletionStatusAdapter(userConfiguration),
     availability: new SupabaseAvailabilityRepository(userConfiguration),
     hosting: new SupabaseHostingRepository(userConfiguration),
-    automaticScheduling: new SupabaseAutomaticSchedulingRepository(userConfiguration),
+    notificationDevices: new SupabaseNotificationDeviceRepository(userConfiguration),
+    safety: new SupabaseSafetyRepository(userConfiguration),
+    invitationHints: new SupabaseInvitationHintRepository(userConfiguration),
   };
 };
 

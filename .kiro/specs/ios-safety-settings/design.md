@@ -9,24 +9,25 @@ sources:
     title: iOS 安全機能・設定調査
 kiro:
   depends_on:
-    - .kiro/specs/automatic-friend-scheduling/requirements.md
+    - .kiro/specs/invitation-hints/design.md
+    - .kiro/specs/notification/design.md
+    - .kiro/specs/backend-safety/design.md
     - .kiro/specs/ios-safety-settings/requirements.md
     - .kiro/specs/ios-hosting/design.md
     - .kiro/specs/ios-friendship/design.md
 ---
 
-## 第一段階での適用（2026-10-30）
+## 第一段階での適用（2026-12-06 改訂）
 
-自動提案・予定と友達プロフィールの定型通報/ブロックを実Backendへ接続する。匿名相手は提案IDから解決する。既存Prototypeの任意補足やblock一覧を実保存・実提供されたと表示しない。ブロック/退会でpendingと未来予定を停止する。通知許可・device登録とAPNs配送はAutomaticScheduling/Notificationへ委譲する。
+友達プロフィールとお誘いからの定型の通報、ブロック・解除・一覧を backend-safety の `/v1/safety` へ接続する。通知の許可は notification の設定の区分が持つ。提案・自動確定への影響の表示は置かない。
 
-新しい受け入れ条件と実装タスクは [自動提案・予定成立](../automatic-friend-scheduling/requirements.md) と [その実装計画](../automatic-friend-scheduling/tasks.md) を正本とする。既存タスクのチェックは記載された既存契約の証拠であり、新しい提案・確定・通知・安全の達成を示さない。
-
+第一段階の方針は [ロードマップ](../../steering/roadmap.md) の「誘いの後押し」とし、自動提案（automatic-friend-scheduling）は置換済みである。新しい設計と実装計画は [お誘いのヒント](../invitation-hints/design.md)、[通知](../notification/design.md)、[Backend ブロック・通報](../backend-safety/design.md) を正本とする。既存タスクのチェックは記載された既存契約の証拠であり、ヒント・通知・安全の新しい達成を示さない。
 
 # Design Document
 
 ## Overview
 
-Safety、NotificationSettings、AccountDeletion を Application 境界として分け、Settings はそれらへの Navigation を合成する。通報とブロックは独立コマンド、第一段階の匿名2人のブロックは固定効果の説明 → confirm → server最新状態適用、削除は accepted → processing → completed / actionRequired の長期状態として表す。
+Safety、ReminderSettings、AccountDeletion を Application 境界として分け、Settings はそれらと notification の通知の区分への Navigation を合成する。通報とブロックは独立コマンド、ブロックは固定効果の説明 → confirm → server最新状態適用、削除は accepted → processing → completed / actionRequired の長期状態として表す。
 
 ## Boundary Commitments
 
@@ -71,6 +72,7 @@ apps/ios/Himatch/Safety/
 ├── Application/Port/SafetyRepository.swift
 ├── Application/UseCase/{SubmitReport,ManageBlock}.swift
 ├── Infrastructure/Adapter/PrototypeSafetyAdapter.swift
+├── Infrastructure/Adapter/BackendSafetyAdapter.swift   # backend-safety の /v1/safety
 └── Presentation/{Reducer,View}/
 apps/ios/Himatch/AccountDeletion/
 ├── Domain/Model/AccountDeletionStatus.swift
@@ -78,20 +80,20 @@ apps/ios/Himatch/AccountDeletion/
 ├── Infrastructure/Adapter/{API,Prototype}AccountDeletionAdapter.swift
 └── Presentation/{Reducer,View}/
 apps/ios/Himatch/Settings/Presentation/{Reducer,View}/
-apps/ios/Himatch/Settings/Application/Port/NotificationSettingsRepository.swift
-apps/ios/Himatch/Settings/Infrastructure/Adapter/PrototypeNotificationSettingsAdapter.swift
 apps/ios/HimatchTests/{Safety,AccountDeletion,Settings}/
 ```
+
+通知の設定の区分と端末登録は notification の `apps/ios/Himatch/Notification/` が持ち、この仕様の Settings は区分を並べるだけにする。暇登録のリマインダー（Requirement 3.2）はローカルの設定として Settings に残す。
 
 ## State and Contracts
 
 - `ReportTarget`: user(userID, contextID?) / hosting(hostingID, userID?)。
 - `ReportReason`: 新しい実契約はspam/harassment/other。成功したoperationIDを受付番号としてDB行と一意に対応付ける。任意補足は旧Prototypeだけに残し、実保存されたと表示しない。
-- `BlockImpact`: 旧Prototypeの件数/version previewモデル。新しい匿名2人提案では使用せず、定型の効果説明だけを確認表示し、対象はサーバーで解決する。
-- `BlockResult`: 旧Prototypeの影響IDモデル。実契約はAutomaticSchedulingの安全なsnapshotを返し、完了後にFriendship/Hosting投影を再取得する。
+- `BlockImpact`: 旧Prototypeの件数/version previewモデル。実契約では使用せず、定型の効果説明だけを確認表示する。
+- `BlockResult`: 旧Prototypeの影響IDモデル。実契約は backend-safety の `{blocked}` だけを返し、完了後にFriendship/Hosting投影とヒントを再取得する。
 - `AccountDeletionStatus`: idle、confirmingImpact、reauthenticating、submitting、accepted(reference, estimate)、processing、completed、actionRequired(reference, message)。fresh Apple再認証からauthorization codeを取得し、UUIDの冪等キーとともにBackendへ送る。
-- `NotificationSettingsRepository`: load、save(settings, operationID)、systemAuthorizationStatus。アプリ内購読設定と OS 許可状態を別フィールドにする。
-- 自動提案の安全commandはoperationIDを持つ。状態依存の回答/取消だけactor versionを使い、固定効果のブロックへ旧preview versionを要求しない。ambiguous transportは同じoperationID/内容で再送する。
+- `NotificationSettingsRepository`: 暇登録リマインダー（Requirement 3.2）のローカル設定だけを load・save する。端末の通知のオン・オフ、OS の許可、端末登録、失敗の表示は notification の `NotificationEffects`・`NotificationSettingsFeature` が持つ（Requirement 3.1、3.3、3.4、3.6）。
+- ブロック・解除・通報は operationID を持ち、`SafetyEffects` が `SafetyRepository`（`BackendSafetyAdapter`）を通して backend-safety の `/v1/safety` を呼ぶ。固定効果のブロックへ旧preview versionを要求しない。ambiguous transportは同じoperationID/内容で再送する。お誘いからの通報は `hostingId` を付ける。ブロック一覧と解除は設定シートの安全の区分から開く。
 
 設定の文書 URL は構成値とし、空・無効 URL をリリース検証で失敗させる。本実装では到達先の準備状態を文書化し、架空 URL を有効と見せない。
 
@@ -101,7 +103,7 @@ apps/ios/HimatchTests/{Safety,AccountDeletion,Settings}/
 |---|---|---|
 | 1.1-1.5 | ReportFeature | target / retry tests |
 | 2.1-2.6 | BlockFeature, BlockImpact, BlockResult | fixed impact / privacy / idempotency / projection reload tests |
-| 3.1-3.6 | NotificationSettingsFeature, NotificationSettingsRepository | permission-independent / persistence tests |
+| 3.1-3.6 | notification の NotificationSettingsFeature（3.1、3.3、3.4、3.6）, NotificationSettingsRepository（3.2）, 本文の検査（3.5） | permission-independent / persistence tests |
 | 4.1-4.4 | SettingsFeature, docs | navigation / content review |
 | 5.1-5.7 | AccountDeletionFeature | lifecycle / failure tests |
 | 6.1-6.4 | value validation, safety adapter | enum / suspension tests |

@@ -35,6 +35,9 @@ kiro:
 
 ## Change Log
 
+- 2026-12-06: 設計とタスクの自動提案の記述を、[invitation-hints](../invitation-hints/design.md)・[notification](../notification/design.md)・[backend-safety](../backend-safety/design.md) の設計へ同期した。冒頭の第一段階での適用を改め、本文の自動提案の前提を外した。Composition の自動提案の Client を、通知・ヒント・安全の Client へ置き換えた。お知らせの提案カードと提案してよい友達の画面の記述を外した。
+- 2026-12-06: ユーザーの決定（自動提案をお誘いのヒントに置き換え、通知とブロック・通報を独立させる。[roadmap](../../steering/roadmap.md)）に合わせて要件を同期した。根拠と新しい正本は [invitation-hints](../invitation-hints/requirements.md)、[notification](../notification/requirements.md)、[backend-safety](../backend-safety/requirements.md)。ユーザーが同期の内容を承認した。設計とタスクの自動提案の記述は未同期で、次の設計工程で扱う。
+
 - 2026-09-27: Release に予定確定 Backend がないため、Home と友達プロフィールの確定予定投影、および確定フローの fixture 検証を DEBUG Prototype に限定した。根拠は今回の承認済み計画の「最終確定は対象外」と既存の実 API 契約。
 - 2026-09-26: Release Composition の Hosting Placeholder を実Backend Adapterへ置き換え、受信箱の招待・部分回答を別アカウント間で扱う契約へ更新した。根拠はユーザーが承認した実招待計画と backend-hosting 要件。
 

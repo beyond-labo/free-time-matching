@@ -15,16 +15,16 @@ sources:
     title: Offering account deletion in your app
 kiro:
   depends_on:
-    - .kiro/specs/automatic-friend-scheduling/requirements.md
+    - .kiro/specs/backend-safety/requirements.md
     - .kiro/specs/ios-safety-settings/brief.md
     - .kiro/specs/ios-hosting/requirements.md
 ---
 
-## 第一段階での適用（2026-10-30）
+## 第一段階での適用（2026-12-06 改訂）
 
-自動提案・予定と友達プロフィールの定型通報/ブロックを実Backendへ接続する。匿名相手は提案IDから解決する。既存Prototypeの任意補足やblock一覧を実保存・実提供されたと表示しない。ブロック/退会でpendingと未来予定を停止する。通知許可・device登録とAPNs配送はAutomaticScheduling/Notificationへ委譲する。
+友達プロフィール、友達申請、お誘いからの定型通報とブロックを [backend-safety](../backend-safety/requirements.md) の実APIへ接続する。ブロックの解除と一覧も backend-safety を使う。通知の許可・端末登録・APNs配送は [notification](../notification/requirements.md) へ委譲する。自動提案の提案・確定予定への効果は扱わない。
 
-新しい受け入れ条件と実装タスクは [自動提案・予定成立](../automatic-friend-scheduling/requirements.md) と [その実装計画](../automatic-friend-scheduling/tasks.md) を正本とする。既存タスクのチェックは記載された既存契約の証拠であり、新しい提案・確定・通知・安全の達成を示さない。
+第一段階の方針は [ロードマップ](../../steering/roadmap.md) の「誘いの後押し」とし、自動提案（automatic-friend-scheduling）は置換済みである。新しい受け入れ条件は [お誘いのヒント](../invitation-hints/requirements.md)、[通知](../notification/requirements.md)、[Backend ブロック・通報](../backend-safety/requirements.md) を正本とする。既存タスクのチェックは記載された既存契約の証拠であり、ヒント・通知・安全の新しい達成を示さない。
 
 
 # Requirements Document
@@ -36,7 +36,7 @@ kiro:
 ## Boundary Context
 
 - **In scope**: iOS の通報・ブロック入力と状態、設定、通知設定、サポート文書導線、Apple再認証を伴う実アカウント削除。
-- **Out of scope**: 運営管理、SLA、非同期削除Queue。APNs配信と通報・ブロックのBackend横断処理はAutomaticSchedulingが所有し、本仕様の入口から実契約へ接続する。
+- **Out of scope**: 運営管理、SLA、非同期削除Queue。APNs配信は notification、通報・ブロックのBackend処理は backend-safety が所有し、本仕様の入口から実契約へ接続する。
 - **Adjacent expectations**: Backend はApple token失効とSupabase Auth user削除を所有し、iOSへ必要最小限の削除状態だけ返す。
 
 ## Requirements
@@ -47,7 +47,7 @@ kiro:
 
 #### Acceptance Criteria
 
-1. When プロフィール、友達申請、招待、募集詳細、自動提案・予定から通報を開いた, the iOS app shall 対象ユーザーまたは募集・提案を自動設定する。匿名提案は提案IDからサーバーが対象を解決し、相手IDを開示しない
+1. When プロフィール、友達申請、届いたお誘いから通報を開いた, the iOS app shall 対象ユーザーと、お誘いから開いた場合はそのお誘いを自動設定する（backend-safety Requirement 5.3）
 2. The iOS app shall 不適切な表示名、迷惑な招待、なりすまし、嫌がらせ、その他の定型理由と定型通報を提供する。既存Prototypeの任意補足は実保存されたと表示しない
 3. The iOS app shall 通報者情報を相手へ表示しないことと運営が確認することを説明する
 4. When 通報が受理された, the iOS app shall 受付番号と完了を表示し任意のブロック導線を提供する
@@ -60,10 +60,10 @@ kiro:
 #### Acceptance Criteria
 
 1. The iOS app shall 通報せずブロック、ブロックせず通報の両方を許可する
-2. Before ブロックを実行する, the iOS app shall 匿名の2人提案の固定効果として、友達解除、新規申請・招待停止、未確定提案と今後の確定予定の取消を確認表示し、相手の識別情報や影響IDを返す旧Prototype previewを使わない
+2. Before ブロックを実行する, the iOS app shall 固定効果として、友達解除、未処理の申請の取消、募集中のお誘いの招待の無効化、以後の申請・お誘い・ヒントの停止を確認表示し、影響IDを返す旧Prototype previewを使わない（backend-safety Requirement 2）
 3. When ブロックが完了した, the iOS app shall 誰が誰をブロックしたかを他の参加者へ表示しない
 4. When ブロックを解除した, the iOS app shall 友達関係と以前の招待が自動復活しないことを表示する
-5. When ブロックを確認した, the iOS app shall 最新の関係・提案・予定に同じ固定効果を原子的に適用し、成功応答のsnapshotから再取得する。結果不明なら同じ操作IDで再試行する
+5. When ブロックを確認した, the iOS app shall Backend が最新の関係・申請・お誘いへ同じ固定効果を原子的に適用した結果を受け、所有機能を再取得する。結果不明なら同じ操作IDで再試行する
 6. When ブロックが完了した, the iOS app shall Backendの最新snapshotと所有機能の再読込で各投影を更新し、友達解除、未確定回答無効化、今後の招待停止、確定予定の離脱または取消結果を表示する
 
 ### Requirement 3: 通知設定と Push 非必須
@@ -72,7 +72,7 @@ kiro:
 
 #### Acceptance Criteria
 
-1. The iOS app shall 自動提案、確定、取消の通知許可を変更できるようにする
+1. The iOS app shall 設定シートの通知の区分で、端末の通知のオン・オフを変更できるようにする（[notification](../notification/requirements.md) Requirement 6）
 2. The iOS app shall 暇登録リマインダーを初期オフにし、有効化時だけ曜日・時刻を設定する
 3. The iOS app shall 通知拒否後に繰り返し許可を迫らず、OS通知設定への明示的な導線を提供する
 4. The iOS app shall Push 許可をログイン、受信箱、回答、確定の利用条件にしない

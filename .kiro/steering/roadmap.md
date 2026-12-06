@@ -1,61 +1,74 @@
 ---
 type: Roadmap
-title: "自動提案・予定成立の第一段階ロードマップ"
-description: "既存基盤を再利用し4週間の仮説検証単位で2人の遊びを成立させる"
-status: stable
+title: "お誘いの後押しへの移行ロードマップ"
+description: "自動提案をお誘いのヒントに置き換え、通知と安全機能を独立させる"
+status: draft
 sources:
+  - id: user-invite-hints
+    resource: conversation://2026-12-06/invite-hints
+    title: 自動提案を手動のお誘いの入口へ置き換える決定
+  - id: prototype-invite-hints
+    resource: ../../docs/prototypes/invite-suggestions.html
+    title: お誘いのヒントのプロトタイプ
   - id: user-stage-one
     resource: conversation://2026-10-29/automatic-friend-scheduling
-    title: ホストなしの自動提案と双方OKでの予定確定
+    title: ホストなしの自動提案と双方OKでの予定確定（置換済みの旧方針）
 kiro:
   depends_on:
     - docs/product/overview.md
-    - .kiro/specs/automatic-friend-scheduling/requirements.md
+    - .kiro/steering/product.md
+    - .kiro/specs/notification/brief.md
+    - .kiro/specs/backend-safety/brief.md
+    - .kiro/specs/invitation-hints/brief.md
 ---
 
-# 第一段階ロードマップ
+# お誘いの後押しロードマップ
 
 ## Overview
 
-手動の暇登録を起点に、許可された承認済み友達2人の共通時間をシステムが検出し、一つの提案へ各自が参加OK／見送りで回答する。双方OKで自動確定し、通知・取消・安全機能まで実Backendで成立させる。[^user-stage-one]
-4週間は小規模開発の計画仮説とし、5〜20人の既知の友達で検証する。機能の生成、承認、実装、実環境検証は区別する。
+第一段階の検証仮説を「誰も動かずに予定が成立する」から「誘いの後押し」へ変える。[^user-invite-hints]
+システムが予定を作るのではなく、ホストの暇と友達の暇が重なる時間を、ホームの誘うカードに「合いそう」として示し、いつものお誘いで誘ってもらう。[^prototype-invite-hints]
+お誘い・返事・参加OKの流れは手動のお誘い（Hosting）の1本だけにし、ホストなしの提案、双方OKでの自動確定、提案してよい友達の設定はなくす。
+自動提案が持っていた通知とブロック・通報は、どの機能からも使える独立した仕様へ切り出す。
 
 ## Approach Decision
 
-既存の認証・友達・本人暇を再利用し、ホストなしの提案・予定ライフサイクルを `automatic-friend-scheduling` にまとめる。
-手動Hostingのホスト権限・複数招待・部分回答へ名前だけ置換して流用しない。手動募集は既存API互換性として保持し、第一段階の必須導線から外す。
+- **お誘いのヒント**：承認済みの友達全員を対象とし、友達ごとの同意画面は置かない。相手に伝わるのは、相手自身の暇と重なる時間だけで、暇の一覧は見せない。ヒントはホームの誘うカードにだけ出し、お知らせやプッシュでは届けない。
+- **暇の意味づけ**：暇は「予定を入れたい時間」であり、「友達に、重なる時間として伝わってもよい時間」とする。これまでの「暇は非公開」の契約を置き換える。
+- **通知**：通知の記録、端末登録、配送を `notification` に切り出し、自動提案や手動のお誘いから独立させる。各機能は通知を作る側として通知を使い、通知は各機能に依存しない。
+- **安全**：ブロックと通報を `backend-safety` に切り出し、友達・お誘い・ヒントに共通の規則とする。
+- **自動提案の削除**：提案・回答・確定・許可・頻度のテーブル、API、定期実行、iOS の画面をテーブルごと削除する。通知とブロック・通報のデータは切り出し先へ移してから削除する。
+
+旧方針（2026-10-29、ホストなしの自動提案と双方OKでの自動確定）は、この決定で置き換わった。[^user-stage-one]
 
 ## Scope
 
-- 15分単位・未来14日の非公開手動暇登録、承認済み友達2人のオンラインの遊び。
-- 初期オフの自動提案、友達別の相互許可、共通時間検出、一つの日時の提案。
-- ワンタップ回答、双方OKで自動確定、取消、通知、受信箱、通報・ブロック・退会の整合。
-- 週1件までと同一ペア連続抑制、成立・煩わしさ・プライバシーの小規模評価。
-
-次段階は3人以上、パーソナライズ、定期暇学習、カレンダー連携、自動再調整。当面はLLM交渉、位置推定、店舗検索・予約、チャット、未知の人を対象外とする。
+- In: ヒントの計算と表示、暇の意味づけの変更、通知の汎用化、ブロック・通報の独立、自動提案の削除、手動のお誘いを第一段階の主導線へ戻すこと。
+- Out: ヒントのプッシュ・お知らせでの配信、友達ごとのヒントの同意、友達の暇の一覧表示、3人以上を対象にしたヒントの組合せ、予定の最終確定（後続の plan-confirmation）、Android への配信。
 
 ## Constraints
 
-- 暇登録、自動提案許可、参加OK、予定確定は別の意思と状態。
-- 相手の生の暇は公開しない。名前と参加OKの共有は本人が選択し初期オフ。双方OK後は互いの名前と予定を表示する。本人限定RLSを広げず内部照合の権限を分ける。
-- サーバーで許可・安全・暇・競合・頻度を再検証し、通知失敗でも確定状態を二重化しない。
-- Pushを利用条件にしない。Prototypeの成功を認可・並行性・実配信の証拠にしない。
-- iOS17以降、SwiftUI/TCA、Swift Testing、既存Clean Architectureの依存方向を維持する。
+- 暇登録、お誘い、参加OK、予定確定は別の意思表示として扱う。ヒントを参加OKや予定の確定に読み替えない。
+- ヒントは本人の暇と重なる時間だけを返す。相手の暇の一覧、重ならない区間、カテゴリは返さない。
+- ブロック関係にある2人、退会手続き中の人にはヒントを出さない。
+- 通知は業務の成否から独立させ、通知の失敗で業務の状態を変えない。通知の本文に相手名・時間を含めない。
+- iOS17以降、SwiftUI/TCA、Swift Testing、既存の Clean Architecture の依存方向を維持する。
 
 ## Boundary Strategy
 
-- `backend-user-account-management`: 認証・プロフィール・削除受付の既存正本。
-- `backend-availability` / `ios-availability`: 本人の正確な暇と入力。自動参加を所有しない。
-- `backend-friendship` / `ios-friendship`: 承認済み関係と友達操作。自動提案許可を友達承認へ混ぜない。
-- `automatic-friend-scheduling`: 相互許可、内部照合、提案、回答、自動確定、取消、頻度、通知・安全との整合を縦に所有する。
-- `ios-app-integration`: 新機能のCompositionと、ホーム・予定タブ・お知らせ（Inbox）への投影、3タブ（ホーム・予定・友達）と設定シート、提案してよい友達の選択画面の遷移を接続する。自動提案の提案と確定予定はお知らせに置き、ホームと予定タブには出さない。
-- `ios-safety-settings`: 通報・ブロック・退会の入口と最新の影響表示。
-- `backend-hosting` / `ios-hosting`: 既存の手動招待・部分回答の互換性。自動提案の代わりとして使わない。
+- `notification`: 通知の記録、端末登録、APNs への配送、再送、無効な端末の停止、iOS の通知許可・端末登録・通知を開いたときの処理。通知を作る規則は各機能が持つ。
+- `backend-safety`: ブロックの作成・解除・一覧、通報の受付、ブロックが友達関係・申請・お誘い・ヒントへ与える影響。iOS の入口は `ios-safety-settings`。
+- `invitation-hints`: ヒントの計算と投影、誘うカードへの表示、ヒントからのお誘い作成、自動提案の削除と移行。
+- `backend-hosting` / `ios-hosting`: お誘いの作成・返事・取消の正本。第一段階の主導線に戻す。
+- `backend-availability` / `ios-availability`: 本人の暇の正本。ヒントの照合はこれを読み取りだけで参照する。
+- `backend-friendship` / `ios-friendship`: 承認済み関係。ヒントの対象は承認済み友達全員。
+- `ios-first-match-flow`: ホームの構成と誘うカード。ヒントの置き場所を受け持つ。
 
 ## Specs (dependency order)
 
-- [x] automatic-friend-scheduling -- ホストなしの2人提案・合意・確定・取消・頻度・通知・安全。Dependencies: backend-user-account-management, backend-friendship, backend-availability
-- [x] ios-first-match-flow -- 初回の参加OKまでの案内と、旧ベースのホーム構成（やること＝友達申請と返事、誘うカードまたは友達をつなげる案内、お誘い中）、予定タブ（お誘い中・返事したお誘い・あなたの暇）、ホーム・予定・友達の3タブと設定シート、自動提案の置き場所（提案と確定予定はお知らせ、全体設定は設定シート）と提案してよい友達の選択画面、手動のお誘いの作成・返事の簡略化、アカウント境界、DEBUGデモ、返事変更の409修正。2026-12-05 に旧ベースのホームを採用した改訂の要件・設計・タスクは同日承認済みで、その実装（タスク11）は Swift Testing 263件・Debug/Release ビルド・iPhone 17 Simulator（最大の Dynamic Type を含む）で検証済み。マージ後の main（8894069）の CI と、友達なし・友達ありのデモの Simulator での一巡も確認済み。VoiceOver の実読み上げと実機・STG は未確認。iOS 0.1.10。2026-11-08 の初版は実装・Simulator検証済み、実機・STG未確認。工程承認の正本は spec.json。Dependencies: ios-app-foundation, ios-availability, ios-friendship, ios-hosting, ios-app-integration, automatic-friend-scheduling
+- [ ] notification -- 通知の記録・端末登録・配送を自動提案から独立させ、汎用にする。手動のお誘いの受信通知を通知を使う側として載せ替える。Dependencies: backend-user-account-management
+- [ ] backend-safety -- ブロックと通報を自動提案から独立させ、友達・申請・お誘い・ヒントに共通の規則にする。Dependencies: backend-user-account-management, backend-friendship, backend-hosting
+- [ ] invitation-hints -- 承認済み友達との重なる時間を誘うカードに示し、普通のお誘いとして送る。自動提案をテーブルごと削除する。Dependencies: notification, backend-safety, backend-availability, backend-friendship, backend-hosting, ios-first-match-flow
 
 このチェックは仕様生成の完了を示し、実装完了を意味しない。工程承認と実装準備状態の正本は各 `spec.json`。
 
@@ -63,38 +76,35 @@ kiro:
 
 | 仕様 | 更新対象と再検証 |
 | --- | --- |
-| ios-app-foundation | 要件1.1: 主催者前提の初回説明を、非公開暇・初期オフ・明示回答・自動確定へ置換 |
-| ios-availability | 要件1.2/1.8/1.10、3、4.6、7: 非公開固定、カレンダー画面の提案・実確定予定投影、暇変更と提案の再検証。OR・15分入力は再利用 |
-| backend-availability | 要件2/3.4/8.6: 本人API・RLSを維持し、内部照合・提案中の暇変更と旧shareOnHosting互換性を区別 |
-| ios-friendship / backend-friendship | 友達追加・解除を再利用。友達別許可は新機能へ委譲し、解除・再追加で許可を復活させない |
-| ios-safety-settings | 要件1/2/3/5/6: 提案・予定を通報対象へ追加、実ブロック・退会の関連状態無効化、提案・確定・取消通知 |
-| ios-app-integration | 要件1/2/3: 実提案・予定の投影、実Adapter、セッション切替、2アカウント検証。DEBUG確定fixtureを実績としない |
-| ios-siri-actions | 暇の登録・削除は再利用。手動募集の音声入口は既存互換性として区別し、暇登録を参加OKにしない |
-| backend-hosting / ios-hosting | 旧手動募集として全現存成果物を位置付け直し、自動提案の要件や達成証拠として使わない |
+| automatic-friend-scheduling | 全体を置換済みとして deprecated にし、置換先（invitation-hints、notification、backend-safety）を示す。削除は invitation-hints の移行で行う |
+| backend-hosting | Requirement 7（招待の受信通知）を notification の通知を使う側として書き直し、自動提案の通知基盤への依存を外す。ブロックの判定を backend-safety へ移す |
+| ios-hosting | お誘いを第一段階の主導線に戻し、自動提案の代わりに使わないという位置づけを外す |
+| backend-availability | 暇の意味づけを「重なる時間として友達に伝わってもよい時間」へ変え、ヒントの照合用の読み取り境界を invitation-hints へ委ねる。`visibility` の扱いを再検討する |
+| ios-availability | 「あなたの暇（非公開）」「参加OKするまで非公開」の表示と説明を新しい意味づけへ変える。カレンダー画面の提案・確定予定の投影を外す |
+| ios-app-foundation | 登録前の説明「暇は友達に公開されない」を新しい意味づけへ変える |
+| ios-first-match-flow | Requirement 1.2、2.6、2.8、2.9、3.4、10.5、10.6、12.1、14 を、ヒントの表示と自動提案の削除に合わせて改める |
+| ios-friendship / backend-friendship | 友達プロフィールの「提案してよい友達」の表示と入口を外す |
+| ios-safety-settings | 通報・ブロックの接続先を backend-safety へ、通知許可を notification へ変え、提案・自動確定の影響の表示を外す |
+| ios-app-integration | 自動提案の Composition とお知らせへの投影を外し、通知とヒントを接続する |
+| ios-siri-actions | 暇を参加OKにしない既存の規則を維持し、自動提案の記述を外す |
 
-認証・CI/CD・旧手動募集の既存成果を一律に未完了へ戻さない。変更した受け入れ条件を証明しない完了項目だけを再評価する。
-
-## スプリント計画
-
-| 週 | 実装する体験 | 検証仮説・受け入れ証拠 |
-| --- | --- | --- |
-| 1 | 友達と15分単位の非公開暇登録、初期オフ・友達別許可 | 登録負担、片側許可では提案されないこと |
-| 2 | アプリ非起動時も共通時間を検出し一つの提案 | システム発の誘いへの反応、週上限・ペア抑制・開示境界 |
-| 3 | 各自1回答で双方OKから自動確定 | 日程調整0回、片側OKでは未確定、同時操作・再送でも1予定 |
-| 4 | 通知・取消・安全・TestFlight準備 | Push拒否時の成立、ブロック/退会、複数実機、実際の遊びの確認 |
+認証・CI/CD・手動のお誘いの既存の完了を一律に未完了へ戻さない。変更した受け入れ条件を証明しない完了項目だけを再評価する。
 
 ## Direct Implementation Candidates
 
-仕様と承認が揃った後、既存API互換性を維持しながら新機能とiOS導線を追加する。実装コードの変更は依頼範囲に含まれる。デプロイ・アップロード・外部配布はこの変更作成の実施済み事項としない。
+なし。3仕様の要件・設計・タスクの承認後に、notification → backend-safety → invitation-hints の順に実装する。デプロイ・外部配布は含めない。
 
 ## 成功の確認
 
-提案から実際に遊べた割合を最優先にし、確定率、実際に遊べたかの未回答、各自の操作数、往復調整回数を分ける。煩わしさと意図しない暇公開の受け止めも確認する。
+ヒントからお誘いが送られた割合、ヒントからのお誘いと通常のお誘いの参加OK率、実際に遊べたかを分けて確認する。暇が重なる時間として友達に伝わることへの受け止めも確認する。
 
 ## 変更履歴
 
-- 2026-12-05: ユーザーが `ios-first-match-flow` で旧ベースのホームを採用した決定（同仕様 Requirement 2.9・13・14）に合わせ、同仕様タスク 11.1 で ios-app-foundation 3.1、ios-availability 1・2.1、ios-hosting 6.1、ios-app-integration 1.1・1.2・1.5・3.2、automatic-friend-scheduling 6.4 を同期し、この roadmap の境界と説明を改めた。同日先に行った自動提案が主軸のホームへの同期はこの決定で置き換わった。同日タスク 11.12 で ios-friendship 3.1 を選択画面に合わせて同期した。同日、ユーザーの指示で6仕様（ios-app-foundation、ios-availability、ios-hosting、ios-app-integration、automatic-friend-scheduling、ios-friendship）を照合のうえ再承認した。
-- 2026-11-08: `ios-first-match-flow` を自動提案主軸の初回体験として追加し、実装・Simulator検証済みと要件改訂の再承認待ち、実機・STG未確認を区別した。
-- 2026-10-29: ユーザーの第一段階方針に従い、ホストが手動募集し最終確定とPushを後続に送る旧ロードマップを置換した。旧仕様の実装・検証履歴は各仕様に維持する。
+- 2026-12-06: ユーザーの決定により、第一段階の仮説を「誘いの後押し」へ変え、自動提案をお誘いのヒントに置き換えた。通知とブロック・通報を独立した仕様に切り出し、自動提案はテーブルごと削除する。旧ロードマップ（自動提案・予定成立の第一段階）はこれで置き換わった。旧版の本文は git の履歴に残る。
+- 2026-12-05: ユーザーが `ios-first-match-flow` で旧ベースのホームを採用した決定に合わせ、6仕様を同期し再承認した。
+- 2026-11-08: `ios-first-match-flow` を自動提案主軸の初回体験として追加した。
+- 2026-10-29: ユーザーの第一段階方針に従い、ホストが手動募集し最終確定とPushを後続に送る旧ロードマップを置換した。
 
-[^user-stage-one]: 2026-10-29 の第一段階方針と実装コードを含める追加指示。
+[^user-invite-hints]: 2026-12-06 の決定。自動提案は独自の機能に見えて UX を複雑にしているため、手動のお誘いの前の入口として位置づけ直す。ヒントはホームだけに出し、承認済み友達全員を対象に重なる時間だけを伝え、自動提案はテーブルごと削除する。通知は自動提案から切り離して汎用にする。
+[^prototype-invite-hints]: 2台の端末で、ヒントの表示からお誘いの送信、返事までを操作できる HTML プロトタイプ。友達ごとの同意画面は決定前の案で、決定により置かない。
+[^user-stage-one]: 2026-10-29 の旧方針。

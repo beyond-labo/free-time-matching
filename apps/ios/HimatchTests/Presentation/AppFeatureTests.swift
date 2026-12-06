@@ -139,7 +139,6 @@ struct AppFeatureTests {
         await store.send(.authenticationInvalidated("サインインし直してください。")) {
             $0.availabilityRevision += 1
             $0.hostingRevision += 1
-            $0.automaticScheduling.revision += 1
             $0.authenticationSession = nil
             $0.snapshot = nil
             $0.isDemo = false
@@ -186,7 +185,6 @@ struct AppFeatureTests {
         await store.send(.deletionSubmitted(receipt)) {
             $0.availabilityRevision += 1
             $0.hostingRevision += 1
-            $0.automaticScheduling.revision += 1
             $0.accountDeletionReceipt = receipt
             $0.deletionOperationID = nil
             $0.authenticationSession = nil
@@ -241,7 +239,6 @@ struct AppFeatureTests {
         await store.receive(\.deletionSubmitted) {
             $0.availabilityRevision += 1
             $0.hostingRevision += 1
-            $0.automaticScheduling.revision += 1
             $0.accountDeletionReceipt = AccountDeletionReceipt(
                 reference: receipt.reference,
                 status: .actionRequired,

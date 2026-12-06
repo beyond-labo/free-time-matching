@@ -89,9 +89,6 @@ struct SystemActionReviewView: View {
                                     Text("未選択").tag(Optional<ActivityCategory>.none)
                                     ForEach(ActivityCategory.allCases, id: \.self) { Text($0.rawValue).tag(Optional($0)) }
                                 }
-                                Picker("公開設定", selection: metadataVisibilityBinding) {
-                                    ForEach(AvailabilityVisibility.allCases, id: \.self) { Text($0.title).tag($0) }
-                                }
                             }
                         }
                     }
@@ -157,7 +154,7 @@ struct SystemActionReviewView: View {
             case .needsMetadataSelection:
                 metadataNeeded = true
                 self.input?.availabilityMetadata = .init()
-                message = "統合後のカテゴリと公開設定を選んでください。"
+                message = "統合後のカテゴリを選んでください。"
             case .needsAuthentication:
                 message = "サインインとプロフィール設定を完了してください。"
             case .needsDisambiguation:
@@ -226,8 +223,5 @@ struct SystemActionReviewView: View {
     }
     private var metadataCategoryBinding: Binding<ActivityCategory?> {
         Binding(get: { input?.availabilityMetadata?.category }, set: { input?.availabilityMetadata?.category = $0 })
-    }
-    private var metadataVisibilityBinding: Binding<AvailabilityVisibility> {
-        Binding(get: { input?.availabilityMetadata?.visibility ?? .privateUntilAccepted }, set: { input?.availabilityMetadata?.visibility = $0 })
     }
 }

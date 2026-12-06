@@ -26,6 +26,14 @@ struct HostingDraft: Equatable, Sendable {
     var availabilityCategory: ActivityCategory? = nil
     var availabilityVisibility: AvailabilityVisibility? = nil
     var operationID: UUID = UUID()
+    /// `.hint` only when the time was a hint's candidate and was sent unchanged (invitation-hints 5.2).
+    var origin: HostingOrigin = .manual
+}
+
+/// Where a hosting came from, recorded on the host's own hosting only (backend-hosting Requirement 8).
+enum HostingOrigin: Equatable, Sendable {
+    case manual
+    case hint
 }
 
 struct HimatchClient: Sendable {
@@ -43,7 +51,6 @@ struct HimatchClient: Sendable {
     var confirmHosting: @Sendable (UUID) async throws -> AppSnapshot
     var acceptRequest: @Sendable (UUID) async -> AppSnapshot
     var removeFriend: @Sendable (UUID) async -> AppSnapshot
-    var submitReport: @Sendable (ReportReason, String) async throws -> ReportReceipt
     var block: @Sendable (UUID) async -> AppSnapshot
     var deleteAccount: @Sendable () async -> AppSnapshot
 }
@@ -93,7 +100,6 @@ extension HimatchClient {
         confirmHosting: { _ in throw PrototypeError.notFound },
         acceptRequest: { _ in .empty() },
         removeFriend: { _ in .empty() },
-        submitReport: { _, _ in throw PrototypeError.notFound },
         block: { _ in .empty() },
         deleteAccount: { .empty() }
     )

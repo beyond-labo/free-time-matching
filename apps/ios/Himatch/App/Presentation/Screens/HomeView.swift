@@ -2,7 +2,7 @@ import ComposableArchitecture
 import SwiftUI
 
 /// Home tab: what to do now and the invite card, built from the `HomeDashboard` projection (requirements 2–4, 8).
-/// Availability and the 14-day timeline live in the 予定 tab; automatic proposals live in お知らせ (2.9, 14.1).
+/// Availability and the 14-day timeline live in the 予定 tab (2.9).
 struct HomeView: View {
     @Bindable var store: StoreOf<AppFeature>
     @Environment(\.calendar) private var calendar
@@ -14,7 +14,8 @@ struct HomeView: View {
                 Group {
                     if let snapshot = store.snapshot {
                         let dashboard = HomeDashboard.make(
-                            snapshot: snapshot, scheduling: store.automaticScheduling.snapshot,
+                            snapshot: snapshot,
+                            hints: store.invitationHints.snapshot, selectedFriendIDs: store.homeInvite.friendIDs,
                             record: store.firstMatchRecord, now: now, calendar: calendar
                         )
                         content(dashboard, snapshot: snapshot, now: now)
@@ -66,7 +67,7 @@ struct HomeView: View {
                     sectionView(section, snapshot: snapshot, now: now)
                 }
 #if DEBUG
-                if store.isDemo, Self.hasDemoActions(snapshot, scheduling: store.automaticScheduling.snapshot) { demoControls(snapshot) }
+                if store.isDemo, Self.hasDemoActions(snapshot) { demoControls(snapshot) }
 #endif
             }
             .padding(HimatchSpacing.m)
@@ -83,8 +84,8 @@ struct HomeView: View {
                 SectionHeader("やること")
                 TodoSection(items: items, now: now, store: store)
             }
-        case let .invite(candidates):
-            InviteCard(friends: snapshot.friends, candidates: candidates, now: now, store: store)
+        case let .invite(matchHints, candidates):
+            InviteCard(friends: snapshot.friends, matchHints: matchHints, candidates: candidates, now: now, store: store)
         case let .connectFriends(codeShared):
             ConnectFriendsCard(codeShared: codeShared, store: store)
         case let .openInvitations(hostings):
@@ -128,21 +129,11 @@ struct HomeView: View {
     }
 
 #if DEBUG
-    static func hasDemoActions(_ snapshot: AppSnapshot, scheduling: SchedulingSnapshot?) -> Bool {
+    static func hasDemoActions(_ snapshot: AppSnapshot) -> Bool {
         (snapshot.friends.isEmpty && snapshot.requests.isEmpty)
             || snapshot.hostings.contains { $0.isHostedByMe && $0.status == .recruiting && $0.participants.count < $0.friends.count }
-            || canSimulateProposal(snapshot, scheduling: scheduling)
-            || !(scheduling?.proposals.filter { $0.status == .pending && $0.peerResponse == nil }.isEmpty ?? true)
     }
 
-    /// Mirrors the backend precondition: both sides enabled and permitted, with registered free time.
-    static func canSimulateProposal(_ snapshot: AppSnapshot, scheduling: SchedulingSnapshot?) -> Bool {
-        guard let scheduling, scheduling.enabled,
-              !scheduling.proposals.contains(where: { $0.status == .pending }) else { return false }
-        let now = Date()
-        return snapshot.availability.contains { $0.interval.end > now }
-            && snapshot.friends.contains { scheduling.permits($0.id) }
-    }
 
     @ViewBuilder
     private func demoControls(_ snapshot: AppSnapshot) -> some View {
@@ -153,17 +144,6 @@ struct HomeView: View {
             if snapshot.friends.isEmpty, snapshot.requests.isEmpty {
                 Button("りくさんがあなたのコードで申請する") { store.send(.demoFriendRequestTapped) }
                     .buttonStyle(.himatchSecondary(tint: HimatchColor.accent))
-            }
-            let scheduling = store.automaticScheduling.snapshot
-            if Self.canSimulateProposal(snapshot, scheduling: scheduling) {
-                Button("共通の暇が見つかり、提案が届く") { store.send(.demoProposalTapped) }
-                    .buttonStyle(.himatchSecondary(tint: HimatchColor.accent))
-            }
-            ForEach(scheduling?.proposals.filter { $0.status == .pending && $0.peerResponse == nil } ?? []) { proposal in
-                Button("相手が \(AvailabilityFormatting.timeSpan(proposal.interval, calendar: calendar)) の提案に参加OKする") {
-                    store.send(.demoPeerAcceptanceTapped(proposal.id))
-                }
-                .buttonStyle(.himatchSecondary(tint: HimatchColor.accent))
             }
             ForEach(open) { hosting in
                 if hosting.participants.count < hosting.friends.count {
@@ -178,7 +158,7 @@ struct HomeView: View {
     }
 #endif
 
-    static func scheduleItems(_ snapshot: AppSnapshot, scheduling: SchedulingSnapshot? = nil) -> [HomeScheduleItem] {
+    static func scheduleItems(_ snapshot: AppSnapshot) -> [HomeScheduleItem] {
         let availability = snapshot.availability.map { slot in
             HomeScheduleItem(
                 id: .availability(slot.id),
@@ -195,11 +175,6 @@ struct HomeView: View {
                 notes: hosting.participants.map { "\($0.friend.displayName)さんが参加OK" }
             )
         }
-        let automaticPlans = (scheduling?.proposals ?? []).filter { $0.status == .confirmed }.map { proposal in
-            HomeScheduleItem(id: .plan(proposal.id), interval: proposal.interval,
-                             title: "オンラインで遊ぶ予定", systemImage: "calendar.badge.checkmark", kind: .plan,
-                             notes: [proposal.peer.map { "参加者: \($0.nickname)" } ?? "参加者を確認中", "取消や実施後の任意回答は、お知らせの「自動提案と予定」から行えます。"])
-        }
 #if DEBUG
         let plans = snapshot.plans.map { plan in
             HomeScheduleItem(
@@ -214,9 +189,9 @@ struct HomeView: View {
                 ]
             )
         }
-        return availability + hostings + plans + automaticPlans
+        return availability + hostings + plans
 #else
-        return availability + hostings + automaticPlans
+        return availability + hostings
 #endif
     }
 }

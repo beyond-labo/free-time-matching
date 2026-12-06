@@ -33,6 +33,11 @@ kiro:
 
 ## Change Log
 
+- 2026-12-06: タスク5を migration `202612070003_hosting_origin.sql` で実装した。`hosting_create` の名前付き引数が PostgREST で2つの候補に分かれないよう、9引数の関数を消して `p_origin text default 'manual'` を持つ10引数の関数1つにした（自動提案の直列化のラッパーと `hosting_create_before_scheduling` の両方）。本体は現行の処理に origin の検証と保存を加えたもの。再送の比較は、移行前に保存した操作の再送が一致し続けるよう、`hint` のときだけ payload に `origin` を加える。Worker は `origin` が `hint` のときだけ `p_origin` を送り、`hint` 以外の値は400にする。
+- 2026-12-06: 改めたタスク4を、通知の migration `202612070001_notification.sql` の中で実装した（トリガー `hosting_invitation_notify` と、お誘いの削除で取り下げる `hosting_notification_withdraw`）。`hosting_invitation_notification.test.sql` を通知の表に合わせて書き直し、ローカルで13件が通った。実 APNs と STG は未実施。
+- 2026-12-06: 設計とタスクの自動提案の記述を、[invitation-hints](../invitation-hints/design.md)・[notification](../notification/design.md)・[backend-safety](../backend-safety/design.md) の設計へ同期した。冒頭の第一段階での適用を改め、本文の自動提案の前提を外した。招待の受信通知を通知の依頼（`private.notification_request`）へ載せ替え、ヒント由来の記録（`hostings.origin`、Requirement 8）を設計に加えた。旧版の通知のタスク4は、改めた Requirement 7 を証明しないため未完了に戻し、タスク5（origin）を追加した。
+- 2026-12-06: ユーザーの決定（自動提案をお誘いのヒントに置き換え、通知とブロック・通報を独立させる。[roadmap](../../steering/roadmap.md)）に合わせて要件を同期した。根拠と新しい正本は [invitation-hints](../invitation-hints/requirements.md)、[notification](../notification/requirements.md)、[backend-safety](../backend-safety/requirements.md)。この仕様の要件は今回の変更より前から未承認のため、承認は再設定していない（Requirement 7・8 を含めて承認待ち）。設計とタスクの自動提案の記述は未同期で、次の設計工程で扱う。
+
 - 2026-12-06: タスク4を実装した。通知の行と配信の行は `hosting_invitations` の AFTER INSERT トリガーで作り、作成関数の再定義を避けた。自動提案の snapshot は `proposal_id` のある通知だけを返す。検証は tasks.md のタスク4に記録した。
 - 2026-12-06: ios-hosting Requirement 6.5–6.8 の追加に合わせ、招待作成と同じトランザクションで受信者ごとの通知を保存して iOS 端末への配信を予約する Requirement 7 を追加した。端末登録と APNs 配送は自動提案の通知基盤を使う。要件の意味が変わったため要件以降は未承認のまま、設計・タスクの同期を待つ。
 - 2026-12-06: Requirement 7 をユーザーが承認した。設計に「招待の受信通知」（通知テーブルの拡張、招待挿入時のトリガー、配送 Worker の種類追加、配備順）を追記し、タスク4を追加した。設計・タスクは承認待ち。

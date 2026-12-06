@@ -9,17 +9,18 @@ sources:
     title: iOS 暇時間調査
 kiro:
   depends_on:
-    - .kiro/specs/automatic-friend-scheduling/requirements.md
+    - .kiro/specs/invitation-hints/design.md
+    - .kiro/specs/notification/design.md
+    - .kiro/specs/backend-safety/design.md
     - .kiro/specs/ios-availability/requirements.md
     - .kiro/specs/ios-app-foundation/design.md
 ---
 
-## 第一段階での適用（2026-10-30）
+## 第一段階での適用（2026-12-06 改訂）
 
-第一段階の新規/編集は非公開固定。自動提案と実確定予定はAutomaticSchedulingの読み取り投影であり、旧Hosting fixtureのDEBUG制限を新しい実予定へ適用しない。暇変更でpendingを再検証するが、確定予定は別取消とする。既存Hostingの募集中削除guardは互換性として維持する。
+新規・編集で公開設定を選ばせず、保存値は既存APIの互換性として送る。暇の伝わり方は短い一文と i ボタン（invitation-hints の `AvailabilityMeaning`）で示し、「非公開」の表示を使わない。カレンダーとリストに自動提案と確定予定を出さない。
 
-新しい受け入れ条件と実装タスクは [自動提案・予定成立](../automatic-friend-scheduling/requirements.md) と [その実装計画](../automatic-friend-scheduling/tasks.md) を正本とする。既存タスクのチェックは記載された既存契約の証拠であり、新しい提案・確定・通知・安全の達成を示さない。
-
+第一段階の方針は [ロードマップ](../../steering/roadmap.md) の「誘いの後押し」とし、自動提案（automatic-friend-scheduling）は置換済みである。新しい設計と実装計画は [お誘いのヒント](../invitation-hints/design.md)、[通知](../notification/design.md)、[Backend ブロック・通報](../backend-safety/design.md) を正本とする。既存タスクのチェックは記載された既存契約の証拠であり、ヒント・通知・安全の新しい達成を示さない。
 
 # Design Document
 
@@ -31,7 +32,7 @@ Availability を独立機能として、Domain の `AvailabilitySlot` と `Avail
 
 ### This Spec Owns
 
-- 自分の暇枠、公開ポリシー、入力検証、予定タブから開くカレンダー画面のリスト・時間軸と編集シート。Release は本人暇とお誘い中の候補を投影し、AutomaticSchedulingの提案と確定予定は実Backend投影で表示し、旧Hostingの確定fixtureはDEBUGに限定する。
+- 自分の暇枠、公開ポリシー、入力検証、予定タブから開くカレンダー画面のリスト・時間軸と編集シート。Release は本人暇とお誘い中の候補を投影し、旧Hostingの確定fixtureはDEBUGに限定する。
 
 ### Out of Boundary
 
@@ -73,8 +74,8 @@ graph LR
 
 ### 予定タブから開くカレンダー画面（HomeTimelineFeature）
 
-- ホームには時間軸と暇の一覧を置かない。今後の本人の暇は予定タブのあなたの暇（非公開）の区分に並べ、区分の見出しの「カレンダー」から予定タブの NavigationStack で `AvailabilityCalendarView` を開く。型名の `Home` は旧配置の名残で、契約は変えない。`HomeTimelineFeature.State.presentation`（`.list` / `.calendar`、初期値 `.list`）はこの二次画面内の明示的な切替で変更し、日・週表示モードと独立させ、保存中は切替を無効にする。
-- リストは表示範囲内の終了前項目を日付別・開始時刻順にまとめ、各行に種別ラベルと時刻を表示する。日付またぎは対象日ごとに投影し、タップは既存の項目詳細へ渡す。Releaseは本人暇・自動提案・実確定予定を表示し、既存の手動募集中とDEBUG fixtureを互換性として区別する。
+- ホームには時間軸と暇の一覧を置かない。今後の本人の暇は予定タブのあなたの暇の区分（見出しに i ボタン）に並べ、区分の見出しの「カレンダー」から予定タブの NavigationStack で `AvailabilityCalendarView` を開く。型名の `Home` は旧配置の名残で、契約は変えない。`HomeTimelineFeature.State.presentation`（`.list` / `.calendar`、初期値 `.list`）はこの二次画面内の明示的な切替で変更し、日・週表示モードと独立させ、保存中は切替を無効にする。
+- リストは表示範囲内の終了前項目を日付別・開始時刻順にまとめ、各行に種別ラベルと時刻を表示する。日付またぎは対象日ごとに投影し、タップは既存の項目詳細へ渡す。Releaseは本人暇とお誘い中を表示し、既存の手動募集中とDEBUG fixtureを互換性として区別する。
 - 切替は選択日、未保存範囲、操作モードをリセットしない。両表示のコンテナを ZStack 内に保持し、非表示側はタッチとアクセシビリティの対象から除外する。カレンダーのスクロール位置は同じ View セッションで保持し、表示形式の永続設定は追加しない。
 - 選択範囲の確認バーはカレンダー表示中だけ表示する。リストとカレンダーからは登録・お誘いの既存 delegate を使う。友達プロフィールからのお誘いはこの画面を経由せず、対象の友達を選択済みにした `InvitationComposerFeature` へ直接進む。Siri と外部 focus は既存の表示形式と日時引継ぎ処理を維持する。
 
@@ -83,11 +84,11 @@ graph LR
 - 日付変更・タイムゾーン変更・表示時に `refreshWindow` で起点日を再計算し、選択中の日付を維持する。
 - 日表示は1時間を44pt以上の行とする。タップは位置を含む15分だけを画面内で選択し、シートを開かない。時間軸上の透明な `UIViewRepresentable` が `UITapGestureRecognizer` と `UILongPressGestureRecognizer`（0.3秒・許容移動10pt）を1組だけ所有する。長押し成立後に上下へドラッグすると、開始位置と現在位置を含む範囲を `TimelineSelection.normalized` で15分境界へ合わせる。長押し前に動いた場合は祖先 `UIScrollView.panGestureRecognizer` が先に成立してタップと長押しを失敗させ、通常の縦スクロールを所有する。既存ブロックと選択ハンドルは透明面より上に配置する。
 - 選択中は15分補助線、半透明の範囲、開始・終了ハンドル、開始・終了時刻と長さを重ねて表示する。ハンドルのドラッグも最寄りの15分境界へ合わせ、最低15分と1日境界を越えない。選択開始と境界変更に異なる触覚フィードバックを出す。
-- 親は選択のたびに日時と範囲を検証する。過去・14日範囲外は選択を消さず理由を表示して登録を無効にする。既存暇との重複・接続はOR統合候補として示し、属性が異なる場合はカテゴリを保存前に選ばせ、第一段階の公開設定は非公開にする。
-- 有効な選択では下部確認バーに範囲、長さ、「参加OKまで非公開」を表示する。「非公開で登録」はカテゴリ nil・`privateUntilAccepted` で保存し、「詳細を調整」は同じ範囲を編集シートへ渡す。選択だけでは保存せず、成功時だけ選択を消し、失敗時は再試行用に保持する。
+- 親は選択のたびに日時と範囲を検証する。過去・14日範囲外は選択を消さず理由を表示して登録を無効にする。既存暇との重複・接続はOR統合候補として示し、属性が異なる場合はカテゴリを保存前に選ばせ、公開設定は選ばせず既定値（`privateUntilAccepted`）を互換性のために送る。
+- 有効な選択では下部確認バーに範囲と長さを表示する。「この時間を登録」はカテゴリ nil・`privateUntilAccepted`（保存値の互換。表示しない）で保存し、「詳細を調整」は同じ範囲を編集シートへ渡す。選択だけでは保存せず、成功時だけ選択を消し、失敗時は再試行用に保持する。
 - VoiceOver では行ごとの :00 を既定アクション、:15/:30/:45 をカスタムアクションとして提供し、選択範囲には開始・終了を15分ずつ調整するアクション、登録、詳細調整、取消を提供する。週表示の時刻セルは該当日の日表示へ移り15分を選択する。アクセシビリティ文字サイズでは週表示を日ごとの一覧へ切り替える。
 - 予定タブのあなたの暇の区分の追加とカレンダー画面の常設「暇を登録」は delegate `startAvailability(anchor: nil)` で親へ通知し、次の15分境界から2時間の編集状態を作る。
-- 既存の暇をタップすると詳細（範囲・公開設定・招待・削除）を表示する。削除モードは時間軸の範囲選択を共用し、重なる複数枠から選択範囲だけを差し引く。募集中の候補と重なる削除は止めて Hosting の取消へ案内する。
+- 既存の暇をタップすると詳細（範囲・暇の伝わり方の一文と i ボタン・招待・削除）を表示する。削除モードは時間軸の範囲選択を共用し、重なる複数枠から選択範囲だけを差し引く。募集中の候補と重なる削除は止めて Hosting の取消へ案内する。
 - 日付をまたぐ枠は日ごとに半開区間で切り分け、重なる暇と予定は横に並べる（`TimelineLayout`）。
 
 ### 暇の編集シート（AvailabilityEditorFeature）
@@ -97,7 +98,7 @@ graph LR
 - 長さプリセットは15分・30分・1時間・2時間・3時間・6時間。`latestEnd` を超えるものは無効にする。
 - 検証結果は日時と範囲を毎回評価して表示し、無効な間は保存しない。既存暇との重複・接続は統合後の範囲と属性を示す。開始が過ぎた場合は次の15分へ合わせる操作を出す。
 - 時計は `@Dependency(\.date)` から取得し、各操作と保存直前に再評価する。新規枠の id は `@Dependency(\.uuid)` で作る。
-- 第一段階の新規・編集の公開設定は非公開に固定し、募集時共有の選択UIは提供しない。旧shareOnHostingモデル値は既存API互換性として保持する。暇登録が参加OKや予定確定ではないことを明記する。
+- 新規・編集で公開設定の選択UIを提供せず、旧shareOnHosting・privateUntilAcceptedの値は既存API互換性として保持し、表示しない。編集シートには「暇は、重なる時間だけ友達に伝わります」の一文と i ボタン（`AvailabilityMeaning`）を置き、暇登録が参加OKではないことは i ボタンのポップオーバーで示す（Requirement 3.1〜3.3）。
 - 保存失敗時は入力を保持し、理由を表示して再試行できる。
 
 ## File Structure Plan
@@ -151,4 +152,4 @@ OR統合は重なるか端点が接する区間を連鎖的にまとめ、減算
 - Integration: 予定タブからカレンダー画面を開いてOR登録、区間削除、お誘い作成への範囲引継ぎ、保存後の該当日とお誘い中部分を表示する（AppFeature TestStore）。友達プロフィールは友達選択済みの composer へ直接進む。実ドラッグ、スクロール競合、VoiceOver は Simulator 手動確認の対象とする。
 
 ## 配置と表示名
-リストとカレンダー（`HomeTimelineView` と選択バー）は `AvailabilityCalendarView` に置き、予定タブのあなたの暇（非公開）の区分の見出しから開く。カレンダーで範囲を選んで誘うと、予定タブのまま作成シートが開く。常設の新規登録は予定タブのあなたの暇の区分の追加とカレンダー画面に置き、ホームには暇の登録の行や主操作を置かない。暇の行の「この時間で誘う」は予定タブに置き、ホームには置かない。`HomeTimelineFeature` の操作仕様と表示形式の保持は変えない。表示名「募集中」は「お誘い中」とする。区分と遷移の詳細は [ios-first-match-flow の設計](../ios-first-match-flow/design.md)「PlansDashboard」「タブと設定（AppFeature・MainTabView）」に従う。
+リストとカレンダー（`HomeTimelineView` と選択バー）は `AvailabilityCalendarView` に置き、予定タブのあなたの暇の区分の見出しから開く。カレンダーで範囲を選んで誘うと、予定タブのまま作成シートが開く。常設の新規登録は予定タブのあなたの暇の区分の追加とカレンダー画面に置き、ホームには暇の登録の行や主操作を置かない。暇の行の「この時間で誘う」は予定タブに置き、ホームには置かない。`HomeTimelineFeature` の操作仕様と表示形式の保持は変えない。表示名「募集中」は「お誘い中」とする。区分と遷移の詳細は [ios-first-match-flow の設計](../ios-first-match-flow/design.md)「PlansDashboard」「タブと設定（AppFeature・MainTabView）」に従う。

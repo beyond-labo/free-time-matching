@@ -104,6 +104,7 @@ const readCreate = async (request: Request): Promise<CreateHostingInput> => {
     throw new InvalidRequestError("invalid_hosting", "暇時間のカテゴリを確認してください。");
   }
   if (metadata.visibility !== "privateUntilAccepted" && metadata.visibility !== "shareOnHosting") throw new InvalidRequestError("invalid_hosting", "共有設定を確認してください。");
+  if (value.origin !== undefined && value.origin !== "hint") throw new InvalidRequestError("invalid_hosting", "作成元を確認してください。");
   return {
     ...interval,
     mode: value.mode,
@@ -111,6 +112,7 @@ const readCreate = async (request: Request): Promise<CreateHostingInput> => {
     category: (value.category ?? null) as CreateHostingInput["category"],
     targets,
     availabilityMetadata: { category: (metadata.category ?? null) as CreateHostingInput["category"], visibility: metadata.visibility },
+    ...(value.origin === "hint" ? { origin: "hint" as const } : {}),
     operationId: requiredUuid(value.operationId),
   };
 };

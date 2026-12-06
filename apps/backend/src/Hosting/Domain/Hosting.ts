@@ -9,6 +9,8 @@ export interface CreateHostingInput extends HostingInterval {
   readonly category: HostingCategory;
   readonly availabilityMetadata: { readonly category: HostingCategory; readonly visibility: HostingVisibility };
   readonly targets: readonly { readonly type: "friend"; readonly id: string }[];
+  /** Present only for a hosting made from an invitation hint; absent means an ordinary hosting. */
+  readonly origin?: "hint";
   readonly operationId: string;
 }
 export interface HostingMutationInput { readonly operationId: string; readonly expectedVersion: number }

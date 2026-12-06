@@ -97,6 +97,9 @@ kiro:
 
 ## Change Log
 
+- 2026-12-06: 設計とタスクの自動提案の記述を、[invitation-hints](../invitation-hints/design.md)・[notification](../notification/design.md)・[backend-safety](../backend-safety/design.md) の設計へ同期した。冒頭の第一段階での適用を改め、本文の自動提案の前提を外した。ブロックの判定は backend-safety のガードへ移る。完了済みタスクの意味は変わらない。
+- 2026-12-06: ユーザーの決定（自動提案をお誘いのヒントに置き換え、通知とブロック・通報を独立させる。[roadmap](../../steering/roadmap.md)）に合わせて要件を同期した。根拠と新しい正本は [invitation-hints](../invitation-hints/requirements.md)、[notification](../notification/requirements.md)、[backend-safety](../backend-safety/requirements.md)。ユーザーが同期の内容を承認した。設計とタスクの自動提案の記述は未同期で、次の設計工程で扱う。
+
 - 2026-09-23: ローカル Supabase CLI 2.117.0 で既存 migration からの初期適用、public schema lint、pgTAP 61 件を実行し成功。Friendship pgTAP は初回 ensure、解決、申請、承認、拒否、取消、解除、再成立、operation target binding、非当事者エラー統一を含む。
 - 2026-09-23: Backend は Worker test 28 件、health smoke 3 件、Wrangler dry-run build、iOS は署名検査 13 件と Swift Testing 33 件、repository verify を実行し成功。STG への deploy と複数実アカウント smoke は本作業では未実施。
 - 2026-09-23: 実装依頼と最新 `origin/main` のコード調査を根拠に、`Production Placeholder` を Backend Friendship へ置換し、初回は STG に接続する設計を追加。独立レビューに基づき operation target binding、pair lock、非当事者エラー統一、active tombstone と単調 version を追加。

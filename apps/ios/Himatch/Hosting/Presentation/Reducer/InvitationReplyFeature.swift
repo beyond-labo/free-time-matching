@@ -61,12 +61,15 @@ struct InvitationReplyFeature {
         case withdrawTapped
         case submissionFailed(String)
         case closeTapped
+        case reportTapped(SafetyReportReason)
         case delegate(Delegate)
 
         @CasePathable
         enum Delegate: Equatable {
             case respond(HostingInvitation.Status, [TimeIntervalRange])
             case close
+            /// Report the host from this invitation (ios-safety-settings 1.1).
+            case report(SafetyReportReason)
         }
     }
 
@@ -113,6 +116,9 @@ struct InvitationReplyFeature {
 
             case .closeTapped:
                 return .send(.delegate(.close))
+
+            case let .reportTapped(reason):
+                return .send(.delegate(.report(reason)))
 
             case .delegate:
                 return .none

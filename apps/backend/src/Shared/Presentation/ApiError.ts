@@ -8,6 +8,7 @@ import {
   FriendshipUnavailableError,
   InviteCodeUnavailableError,
 } from "../../Friendship/Domain/Model/Friendship";
+import { SafetyConflictError, SafetyInvalidError, SafetyUnavailableError } from "../../Safety/Domain/Safety";
 
 export class InvalidRequestError extends Error {
   constructor(
@@ -105,6 +106,17 @@ export const apiErrorResponse = (context: Context, error: unknown): Response => 
       },
       409,
     );
+  }
+
+  if (error instanceof SafetyInvalidError) {
+    return context.json({ error: { code: "safety_invalid", message: "入力内容を確認してください。" } }, 400);
+  }
+  if (error instanceof SafetyUnavailableError) {
+    // One answer for self, no contact, unknown person and out-of-scope reports.
+    return context.json({ error: { code: "safety_unavailable", message: "この操作はできません。" } }, 404);
+  }
+  if (error instanceof SafetyConflictError) {
+    return context.json({ error: { code: "safety_conflict", message: "同じ操作が別の内容で送られました。" } }, 409);
   }
 
   return context.json(

@@ -14,7 +14,7 @@ struct AppFeatureDemoDependencyTests {
         } withDependencies: {
             $0.himatchClient = .productionPlaceholder
             $0.demoScenarioClient = .live(scenario)
-            $0.automaticSchedulingEffects = .routingDemo(live: .unconfigured, demo: $0.demoScenarioClient.scheduling)
+            $0.invitationHintEffects = .routingDemo(live: .unconfigured, demo: $0.demoScenarioClient.hints)
             $0.firstMatchLocalStore = .inMemory()
         }
         store.exhaustivity = .off
@@ -32,11 +32,11 @@ struct AppFeatureDemoDependencyTests {
             $0.isLoading = false
             $0.route = .main
         }
-        await store.receive(\.automaticScheduling.loaded)
+        await store.receive(\.invitationHints.loaded)
         #expect(store.state.snapshot?.profileName == "デモ利用者")
         #expect(store.state.snapshot?.friends.isEmpty == false)
-        #expect(store.state.automaticScheduling.ownerID == FirstMatchLocalStore.demoAccountKey)
-        #expect(store.state.automaticScheduling.snapshot == .empty)
+        #expect(store.state.invitationHints.ownerID == FirstMatchLocalStore.demoAccountKey)
+        #expect(store.state.safety.ownerID == FirstMatchLocalStore.demoAccountKey)
     }
 
     @Test("デモ依存が注入されても本番セッションの再読込は本番clientを使う")
@@ -60,15 +60,15 @@ struct AppFeatureDemoDependencyTests {
         #expect(!store.state.isDemo)
     }
 
-    @Test("自動提案の依存は demo 所有者だけをデモへ振り分ける")
-    func schedulingRoutesOnlyDemoOwner() async throws {
-        var live = AutomaticSchedulingEffects.unconfigured
-        live.load = { _ in SchedulingSnapshot(enabled: true, permissions: [], proposals: [], notifications: []) }
-        let routed = AutomaticSchedulingEffects.routingDemo(
-            live: live, demo: DemoScenarioClient.live(HimatchPrototypeScenario(now: AvailabilityTestClock.now)).scheduling
+    @Test("安全の依存は demo 所有者だけをデモへ振り分ける")
+    func safetyRoutesOnlyDemoOwner() async throws {
+        var live = SafetyEffects.unconfigured
+        live.listBlocked = { _ in [BlockedPerson(id: UUID(1), nickname: "live", iconKey: "leaf.fill")] }
+        let routed = SafetyEffects.routingDemo(
+            live: live, demo: DemoScenarioClient.live(HimatchPrototypeScenario(now: AvailabilityTestClock.now)).safety
         )
-        #expect(try await routed.load("8E0F0E5C-0000-0000-0000-000000000001").enabled)
-        #expect(try await routed.load(FirstMatchLocalStore.demoAccountKey).enabled == false)
+        #expect(try await routed.listBlocked("8E0F0E5C-0000-0000-0000-000000000001").map(\.nickname) == ["live"])
+        #expect(try await routed.listBlocked(FirstMatchLocalStore.demoAccountKey).isEmpty)
     }
 
     @Test("プロフィールから誘うとその友達を選んだお誘い作成を開く")

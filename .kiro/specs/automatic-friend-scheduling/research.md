@@ -2,7 +2,7 @@
 type: Research
 title: "自動提案・予定成立への移行調査"
 description: "既存実装の境界と第一段階の方針変更、未決事項、検証記録"
-status: stable
+status: deprecated
 sources:
   - id: stage-one
     resource: conversation://2026-10-29/automatic-friend-scheduling
@@ -23,39 +23,26 @@ kiro:
     - apps/backend/src/Hosting/Domain/Hosting.ts
     - apps/ios/Himatch/App/Composition/AppRuntime.swift
     - supabase/migrations/202610300001_automatic_scheduling.sql
-    - supabase/tests/automatic_scheduling.test.sql
     - apps/backend/src/Shared/Infrastructure/SupabaseRestClient.ts
     - apps/backend/src/EntryPoint/index.ts
     - apps/backend/wrangler.jsonc
-    - apps/backend/test/automatic-scheduling.worker.test.ts
     - apps/backend/test/notification.worker.test.ts
     - apps/backend/test/supabase-rest-client.worker.test.ts
     - apps/ios/Himatch/App/Presentation/AppFeature.swift
     - apps/ios/Himatch/App/Presentation/AppView.swift
     - apps/ios/Himatch/Himatch.entitlements
-    - apps/ios/HimatchTests/AutomaticScheduling/AutomaticSchedulingTests.swift
-    - apps/backend/src/AutomaticScheduling/Application/Port/AutomaticSchedulingRepository.ts
-    - apps/backend/src/AutomaticScheduling/Domain/Model/AutomaticScheduling.ts
-    - apps/backend/src/AutomaticScheduling/Infrastructure/Adapter/SupabaseSchedulingTickAdapter.ts
-    - apps/backend/src/AutomaticScheduling/Infrastructure/Repository/SupabaseAutomaticSchedulingRepository.ts
-    - apps/backend/src/AutomaticScheduling/Presentation/Route/AutomaticSchedulingRoutes.ts
     - apps/backend/src/Notification/Application/Port/NotificationDeliveryPort.ts
-    - apps/backend/src/Notification/Application/UseCase/DeliverSchedulingNotifications.ts
-    - apps/backend/src/Notification/Composition/Factory/dispatchSchedulingNotifications.ts
-    - apps/backend/src/Notification/Domain/Model/NotificationDelivery.ts
+    - apps/backend/src/Notification/Application/UseCase/DeliverNotifications.ts
+    - apps/backend/src/Notification/Composition/Factory/dispatchNotifications.ts
+    - apps/backend/src/Notification/Domain/Model/Notification.ts
     - apps/backend/src/Notification/Infrastructure/Adapter/ApnsNotificationAdapter.ts
     - apps/backend/src/Notification/Infrastructure/Repository/SupabaseNotificationDeliveryRepository.ts
-    - apps/ios/Himatch/AutomaticScheduling/Application/Port/AutomaticSchedulingRepository.swift
-    - apps/ios/Himatch/AutomaticScheduling/Application/UseCase/AutomaticSchedulingUseCase.swift
-    - apps/ios/Himatch/AutomaticScheduling/Domain/Model/AutomaticSchedulingModels.swift
-    - apps/ios/Himatch/AutomaticScheduling/Infrastructure/Adapter/BackendAutomaticSchedulingAdapter.swift
-    - apps/ios/Himatch/AutomaticScheduling/Infrastructure/Adapter/SchedulingPushAdapter.swift
-    - apps/ios/Himatch/AutomaticScheduling/Presentation/Dependency/AutomaticSchedulingEffects.swift
-    - apps/ios/Himatch/AutomaticScheduling/Presentation/Reducer/AutomaticSchedulingFeature.swift
-    - apps/ios/Himatch/AutomaticScheduling/Presentation/View/AutomaticSchedulingView.swift
+    - apps/ios/Himatch/Notification/Infrastructure/Adapter/PushRegistrationAdapter.swift
 ---
 
 # 調査と決定
+
+> この仕様は 2026-12-06 のユーザーの決定で置き換えられた（deprecated）。お誘いのヒントは [invitation-hints](../invitation-hints/requirements.md)、通知は [notification](../notification/requirements.md)、ブロック・通報は [backend-safety](../backend-safety/requirements.md) を現行の正本とする。自動提案のデータと実装は invitation-hints の移行で削除する。以下は置換前の記録として残す。
 
 ## 現行要約
 
@@ -161,3 +148,7 @@ XcodeBuildMCPのRelease build_simが成功（警告/エラー0）し、生成物
 ## 再承認（2026-12-05）
 
 ユーザーの指示（2026-12-05「未解決事項も解消してください」）を受け、同日のホームの見直しへの同期内容を要件・設計・タスクの本文、main（8894069）の実装、検証結果と照合した。古い置き場所（ホームの提案行、設定タブ、友達ごとのスイッチ）の記述が残っていないことを確認し、要件・設計・タスクを承認した。未完了のタスクは未完了のまま残し、承認は実装完了や実機・STG での確認を示さない。タスク6は ios-first-match-flow タスク11の実装と、Swift Testing 263件、iPhone 17 Simulator での選択画面の保存から提案の到着・参加OK・お知らせでの確定までの確認を根拠に完了とした。iOS の表示バージョンを 0.1.10 に更新し、CI（main 8894069 の iOS CI 47514857923 ほか全件）の成功を確認した。
+
+## 削除（2026-12-06）
+
+invitation-hints タスク4.1の migration `202612070005_remove_automatic_scheduling.sql` で自動提案の DB を削除し、`supabase/tests/automatic_scheduling.test.sql` を削除した。この文書の依存からも外した。同じ日のタスク4.2で Worker の `AutomaticScheduling` モジュールとそのテストを削除し、依存から外した。

@@ -1,6 +1,6 @@
 # API 契約
 
-第一段階の主フローは [自動提案・予定成立](../../.kiro/specs/automatic-friend-scheduling/requirements.md) へ変更した。既存Hostingの手動招待・部分回答契約は互換性として維持し、自動確定へ名前だけ置換して使わない。
+第一段階の主フローは、お誘い（Hosting）と、それを後押しする [お誘いのヒント](../../.kiro/specs/invitation-hints/requirements.md) である。自動提案の API（`/v1/automatic-scheduling/*`）は 2026-12-06 に削除した。API は未公開のため、削除した経路に専用の終了応答は置かない。
 
 ## 所有者と生成方向
 
@@ -121,7 +121,7 @@ Availability の応答は `Cache-Control: private, no-store` とし、端末や�
 
 すべての endpoint は Bearer access token を要求する。招待先は `{ type: "friend", id: UUID }` の配列とし、将来のグループは別 variant を追加してサーバーで個人へ展開する。現時点では承認済み友達のみ受け、選んだ全員へ暇登録の有無に関係なく送る。
 
-- `POST /v1/hostings` ← `{ start, end, mode, area?, category?, targets, availabilityMetadata: { category, visibility }, operationId }`。本人暇のOR登録と募集・全招待を同一トランザクションで保存し、募集ID、状態、候補区間、versionを返す。回答期限は候補開始時刻 `start` と一致する。
+- `POST /v1/hostings` ← `{ start, end, mode, area?, category?, targets, availabilityMetadata: { category, visibility }, origin?, operationId }`。本人暇のOR登録と募集・全招待を同一トランザクションで保存し、募集ID、状態、候補区間、versionを返す。回答期限は候補開始時刻 `start` と一致する。`origin` はお誘いのヒントから作ったときだけ `"hint"` を送り、省略は通常のお誘いとする。それ以外の値は `400`。`origin` は評価の集計だけが読み、どの投影にも含めない。
 - `GET /v1/hostings` と `GET /v1/hostings/{id}` → 本人の役割に応じた募集・招待投影。ホストには参加OKした相手と回答区間だけを返し、未回答・辞退・既読・友達の暇登録状況を返さない。
 - `PUT /v1/hostings/{id}/response` ← `{ status: "accepted"|"declined", intervals, operationId, expectedVersion }`。参加OKには候補内の15分単位の一部区間を要求し、回答だけでは受信者の一般的な暇を増やさない。
 - `POST /v1/hostings/{id}/cancel` ← `{ operationId, expectedVersion }`。ホスト本人だけが募集中を取り消す。暇は残り、取消後は候補範囲の区間削除が可能になる。
@@ -131,6 +131,32 @@ Availability の応答は `Cache-Control: private, no-store` とし、端末や�
 募集の構造不正は `400 invalid_hosting`、DB 制約違反は `400 hosting_invalid`、本人に見せられない募集や招待先は `404 hosting_unavailable`、操作IDの異なる内容への再利用・version競合は `409 hosting_conflict` とする。区間削除が募集中に触れる場合は `409 availability_hosting_conflict` を返す。区間 API の構造不正は `400 invalid_availability`、DB 制約違反は `400 availability_unavailable`、操作IDの異なる内容への再利用は `409 availability_conflict` とする。
 
 候補開始が回答期限。各操作は actor と操作IDで冪等にし、既存状態の変更は version で競合を検出する。第三者には募集の存在を明かさず、全応答は `Cache-Control: private, no-store` とする。予定の最終確定とPush配信はこの契約に含めない。
+
+## 通知契約
+
+- `PUT /v1/notifications/device` ← `{ token, environment, enabled }` → `{ device: { enabled } }`。Bearer access token の本人の端末を登録・停止する。`token` は 64 桁の16進（大文字は小文字にして保存）、`environment` は `sandbox` または `production`。
+
+所有者は JWT の subject だけで決め、要求に所有者 ID を含めない。登録で別の所有者からトークンが移るときは、前の所有者宛ての未配信を止める。停止は本人が所有するトークンだけを止め、別の利用者へ移ったトークンには何もしない。応答に他の機能の状態を含めない。入力の誤りは `400 notification_invalid`、認証は `401`、退会手続き中は `403 account_deletion_in_progress`、DB の障害は `503`。全ての応答は `Cache-Control: private, no-store` とする。
+
+通知の依頼・配送の取り出し・結果の記録は DB 関数と service role の RPC で、クライアント向けの API を持たない。APNs のペイロードは固定の本文と、表示されない独自キー `kind`・`recipientId` だけを持つ。
+
+## ブロック・通報契約
+
+- `POST /v1/safety/blocks` ← `{ userId, operationId }` → `{ blocked: true }`
+- `DELETE /v1/safety/blocks/:userId` ← `{ operationId }` → `{ blocked: false }`
+- `GET /v1/safety/blocks` → `{ blocks: [{ userId, nickname, iconKey }] }`（新しい順、日時なし、削除済みの相手を含めない）
+- `POST /v1/safety/reports` ← `{ userId, reason, hostingId?, operationId }` → `201 { reported: true }`。`reason` は `spam`・`harassment`・`other`。`hostingId` は、そのお誘いの招待先が主催者を通報するときだけ受け付ける。
+
+本人は JWT の subject だけで決める。ブロックと通報は、友達関係（解除済みを含む）・友達申請・お誘いのいずれかで接点のある相手だけを対象にする。ブロックは友達の解除、未処理の申請の取消、募集中のお誘いの招待の見送りを、通常の操作と同じ状態で同じトランザクションに適用し、解除しても戻さない。ブロック中は申請・友達の成立・招待を拒否し、相手の招待コードは無効なコードと同じ `invite_code_unavailable` にする。
+
+同じ `operationId` の同じ内容の再送は保存済みの結果を返し、異なる内容は `409 safety_conflict`。入力の誤りは `400 safety_invalid`。自分・接点なし・存在しない相手・解除の対象なし・通報の条件外は、理由を区別しない `404 safety_unavailable`。認証は `401`、退会手続き中は `403 account_deletion_in_progress`、DB の障害は `503`。全ての応答は `Cache-Control: private, no-store` とする。
+
+## お誘いのヒント契約
+
+- `GET /v1/invitation-hints` → `{ acknowledged, hints: [{ friend: { id, nickname, iconKey }, start, end }] }`。本人と承認済みの友達の暇が重なる時間を、友達1人につき最も早い1件、開始の早い順に返す。
+- `POST /v1/invitation-hints/acknowledgement` ← `{}` → `{ acknowledged: true }`。本人が暇の新しい意味づけを確認したことを記録する。何度呼んでも成功する。
+
+ヒントは現在から14日以内の、1時間以上の重なりだけを返し、24時間を超える重なりは開始から24時間で切る。2人の間の募集中のお誘いと重なる候補は飛ばす。友達の暇の一覧、重ならない時間、カテゴリと公開設定は返さない。本人または友達が意味づけを確認していない、退会手続き中、ブロックがある場合はヒントを返さず、本人が未確認なら `acknowledged: false` と空の一覧を返す。認証は `401`、退会手続き中は `403 account_deletion_in_progress`、DB の障害は `503`。全ての応答は `Cache-Control: private, no-store` とし、区間と友達の識別子をログに出さない。
 
 ## 現在の配置
 

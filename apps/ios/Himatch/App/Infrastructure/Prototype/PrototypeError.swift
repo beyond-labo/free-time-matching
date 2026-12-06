@@ -8,7 +8,6 @@ enum PrototypeError: LocalizedError, Equatable, Sendable {
     case noCommonTime
     case noParticipantResponse
     case notFound
-    case noteTooLong
 
     var errorDescription: String? {
         switch self {
@@ -18,7 +17,6 @@ enum PrototypeError: LocalizedError, Equatable, Sendable {
         case .noCommonTime: "全員が参加できる時間がまだありません。"
         case .noParticipantResponse: "参加OKの回答がまだありません。"
         case .notFound: "最新の状態を取得できませんでした。"
-        case .noteTooLong: "補足は500文字以内で入力してください。"
         }
     }
 }

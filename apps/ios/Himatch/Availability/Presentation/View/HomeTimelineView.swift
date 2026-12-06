@@ -311,12 +311,8 @@ private struct ScheduleItemDetailView: View {
                     .himatchCard(tint: tint)
 
                     switch item.kind {
-                    case let .availability(visibility):
-                        InfoRow(icon: visibility.systemImage, title: visibility.title, detail: visibility.explanation)
-                            .himatchCard()
-                        Text("暇時間は、あなたが予定を入れたい時間として登録しています。")
-                            .font(HimatchFont.supporting)
-                            .foregroundStyle(.secondary)
+                    case .availability:
+                        AvailabilityMeaningLine()
                         inviteRangeControls
                         Button {
                             let range = inviteSelection?.range ?? QuarterRange(start: item.interval.start, end: item.interval.end)

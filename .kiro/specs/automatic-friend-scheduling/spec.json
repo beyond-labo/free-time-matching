@@ -1,27 +1,32 @@
 {
   "feature_name": "automatic-friend-scheduling",
   "created_at": "2026-10-29T14:00:00+09:00",
-  "updated_at": "2026-12-06T13:00:00+09:00",
+  "updated_at": "2026-12-06T18:00:00+09:00",
   "language": "ja",
   "phase": "tasks-approved",
   "approvals": {
     "requirements": {
       "generated": true,
-      "approved": true
+      "approved": false
     },
     "design": {
       "generated": true,
-      "approved": true
+      "approved": false
     },
     "tasks": {
       "generated": true,
-      "approved": true
+      "approved": false
     }
   },
-  "ready_for_implementation": true,
+  "ready_for_implementation": false,
   "freshness": {
-    "status": "current",
-    "pending": [],
+    "status": "needs-sync",
+    "pending": [
+      {
+        "path": ".kiro/specs/automatic-friend-scheduling/",
+        "reason": "2026-12-06 の決定で invitation-hints・notification・backend-safety に置換済み。実装とデータは invitation-hints の移行で削除する"
+      }
+    ],
     "checked_inputs": {
       ".kiro/specs/automatic-friend-scheduling/brief.md": "bbbf69c963c5a99ddd010fe3fe349af9c03506a92918cdf244b03b993addd105",
       ".kiro/specs/automatic-friend-scheduling/design.md": "d8e7a40eba16c122ca4c8e5b83de2f5c97033415f8d220eecdedc5e48526ea42",

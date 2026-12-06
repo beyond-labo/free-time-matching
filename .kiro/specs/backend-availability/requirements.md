@@ -15,7 +15,7 @@ sources:
     title: iOS Availability 要件
 kiro:
   depends_on:
-    - .kiro/specs/automatic-friend-scheduling/requirements.md
+    - .kiro/specs/invitation-hints/requirements.md
     - apps/backend/src/Auth/Infrastructure/Adapter/SupabaseJwtVerifier.ts
     - apps/backend/src/Shared/Presentation/ApiError.ts
     - apps/backend/src/Availability/Infrastructure/Repository/SupabaseAvailabilityRepository.ts
@@ -24,11 +24,11 @@ kiro:
     - docs/architecture/api-contracts.md
 ---
 
-## 第一段階での適用（2026-10-30）
+## 第一段階での適用（2026-12-06 改訂）
 
-本人限定APIとRLS、旧shareOnHostingの入力互換性を維持する。照合専用のsecurity definer境界はAutomaticSchedulingが所有する。追加migrationのRPC wrapperとstatement hookでlock順を揃え、暇変更の完了後にpendingを再検証する。union/subtractの一時分割で誤取消しない。
+本人限定APIとRLS、旧shareOnHostingの入力互換性を維持する。暇は、本人の暇と重なる時間としてだけ友達に伝わる。照合専用の読み取り境界は [invitation-hints](../invitation-hints/requirements.md) が所有し、`visibility` の値に関係なく、意味づけを確認した利用者の暇を使う（同 Requirement 3・6）。自動提案が加えていたRPC wrapperとstatement hookは自動提案の削除で外し、既存の振る舞いを維持する。
 
-新しい受け入れ条件と実装タスクは [自動提案・予定成立](../automatic-friend-scheduling/requirements.md) と [その実装計画](../automatic-friend-scheduling/tasks.md) を正本とする。既存タスクのチェックは記載された既存契約の証拠であり、新しい提案・確定・通知・安全の達成を示さない。
+第一段階の方針は [ロードマップ](../../steering/roadmap.md) の「誘いの後押し」とし、自動提案（automatic-friend-scheduling）は置換済みである。新しい受け入れ条件は [お誘いのヒント](../invitation-hints/requirements.md)、[通知](../notification/requirements.md)、[Backend ブロック・通報](../backend-safety/requirements.md) を正本とする。既存タスクのチェックは記載された既存契約の証拠であり、ヒント・通知・安全の新しい達成を示さない。
 
 
 # Backend 暇時間 API 要件
@@ -40,7 +40,7 @@ kiro:
 ## Boundary Context
 
 - **In scope**: `/v1/availability` の認証、入力検証、本人限定 CRUD、本人区間のOR統合・減算と操作IDの再送・競合、募集中削除guard、RLS、削除状態との連動、migration、エラーと観測。
-- **Out of scope**: 友達への直接公開、募集時の共有判定、参加回答、確定予定、Push、管理者検索、非同期アカウント削除。
+- **Out of scope**: 友達への直接公開（暇の一覧の返却）、ヒントの照合（invitation-hints が所有）、募集時の共有判定、参加回答、確定予定、Push、管理者検索、非同期アカウント削除。
 - **Adjacent expectations**: iOS は本 API の DTO を内部 `AvailabilitySlot` へ変換する。Backend Hosting は本人暇の統合を募集作成と同じ取引で呼び、募集中候補への減算を Availability が拒否する。Account deletion は削除受付後に通常アクセスを停止する。
 
 ## Requirements
@@ -60,7 +60,7 @@ kiro:
 #### Acceptance Criteria
 1. When 認証済み利用者が `GET /v1/availability` を呼んだ, the Backend shall `200` と `{ "slots": [...] }` を返し、各 slot に `id`、UTC の `start`、`end`、`category`、`visibility` だけを含める
 2. The Backend shall 一覧結果を actor 自身の `owner_user_id` に限定し、別利用者の slot、内部キー、監査値、JWT、認証 header を返さない
-3. While `visibility` が `privateUntilAccepted` である, the Backend shall 友達や未承認の利用者へその slot を返す別 endpoint を提供しない
+3. The Backend shall `visibility` の値に関係なく、友達や未承認の利用者へ slot そのものを返す endpoint を提供しない。友達の暇と重なる時間のヒントは invitation-hints の境界だけが返す
 4. The Backend shall 一覧を `start` 昇順で返し、区間の意味を `[start, end)` として扱う
 
 ### Requirement 3: 登録・入力検証

@@ -15,7 +15,9 @@ sources:
     title: API 契約方針
 kiro:
   depends_on:
-    - .kiro/specs/automatic-friend-scheduling/requirements.md
+    - .kiro/specs/invitation-hints/design.md
+    - .kiro/specs/notification/design.md
+    - .kiro/specs/backend-safety/design.md
     - apps/backend/src/Availability/Domain/Model/Availability.ts
     - apps/backend/src/Availability/Application/Port/AvailabilityRepository.ts
     - apps/backend/src/Availability/Infrastructure/Repository/SupabaseAvailabilityRepository.ts
@@ -25,12 +27,11 @@ kiro:
     - supabase/tests/availability.test.sql
 ---
 
-## 第一段階での適用（2026-10-30）
+## 第一段階での適用（2026-12-06 改訂）
 
-本人限定APIとRLS、旧shareOnHostingの入力互換性を維持する。照合専用のsecurity definer境界はAutomaticSchedulingが所有する。追加migrationのRPC wrapperとstatement hookでlock順を揃え、暇変更の完了後にpendingを再検証する。union/subtractの一時分割で誤取消しない。
+本人限定APIとRLS、旧shareOnHostingの入力互換性を維持する。ヒントの照合は invitation-hints の `public.invitation_hints()` が読み取りだけで行い、暇のAPIとテーブルは変えない。自動提案が加えた union・subtract のラッパーは invitation-hints の削除 migration で外し、元の関数へ戻す。
 
-新しい受け入れ条件と実装タスクは [自動提案・予定成立](../automatic-friend-scheduling/requirements.md) と [その実装計画](../automatic-friend-scheduling/tasks.md) を正本とする。既存タスクのチェックは記載された既存契約の証拠であり、新しい提案・確定・通知・安全の達成を示さない。
-
+第一段階の方針は [ロードマップ](../../steering/roadmap.md) の「誘いの後押し」とし、自動提案（automatic-friend-scheduling）は置換済みである。新しい設計と実装計画は [お誘いのヒント](../invitation-hints/design.md)、[通知](../notification/design.md)、[Backend ブロック・通報](../backend-safety/design.md) を正本とする。既存タスクのチェックは記載された既存契約の証拠であり、ヒント・通知・安全の新しい達成を示さない。
 
 # Backend 暇時間 API 設計
 
@@ -178,7 +179,7 @@ sequenceDiagram
 | Requirement | Summary | Design elements | Evidence |
 |---|---|---|---|
 | 1 | 認証・本人境界 | JWT verifier, user JWT, RLS | auth/route tests, pgTAP |
-| 2 | 本人一覧・非公開 | list DTO, owner policy, sort | route test, RLS test |
+| 2 | 本人一覧・本人限定 | list DTO, owner policy, sort | route test, RLS test |
 | 3 | validation | route parser, DB CHECK/trigger | route test, pgTAP |
 | 4 | replay/conflict | UUID create-only, exclusion | route test, adapter/DB test |
 | 5 | delete/account state | DELETE, active policy, cascade | route test, pgTAP |

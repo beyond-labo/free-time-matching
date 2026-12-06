@@ -37,6 +37,12 @@ struct HomeInviteSelection: Equatable, Sendable {
         if friendIDs.isEmpty { time = nil }
     }
 
+    /// A hint picks that friend alone and its time; both can still be changed (invitation-hints 4.2).
+    mutating func selectHint(friendID: UUID, candidate: TimeCandidate) {
+        friendIDs = [friendID]
+        time = .candidate(candidate)
+    }
+
     /// Drops friends that were removed or blocked, and a candidate that is no longer offered.
     mutating func reconcile(friends: [FriendProfile], candidates: [TimeCandidate]) {
         let known = Set(friends.map(\.id))

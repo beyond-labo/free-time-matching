@@ -21,9 +21,8 @@ struct DemoScenarioClient: Sendable {
     var reset: @Sendable (DemoSeed) async -> AppSnapshot
     var simulateFriendRequest: @Sendable () async -> AppSnapshot
     var simulateAcceptance: @Sendable (_ hostingID: UUID) async -> AppSnapshot
-    var scheduling: AutomaticSchedulingEffects
-    var simulateProposal: @Sendable () async -> SchedulingSnapshot
-    var simulatePeerAcceptance: @Sendable (_ proposalID: UUID) async -> SchedulingSnapshot
+    var hints: InvitationHintEffects
+    var safety: SafetyEffects
 
     static func live(_ scenario: HimatchPrototypeScenario) -> Self {
         // Accepting the demo request connects only the person who sent it, so the friend count matches what the user did.
@@ -35,29 +34,39 @@ struct DemoScenarioClient: Sendable {
             },
             simulateFriendRequest: { await scenario.simulateFriendRequest() },
             simulateAcceptance: { await scenario.simulateAcceptance(hostingID: $0) },
-            scheduling: AutomaticSchedulingEffects(
-                load: { _ in await scenario.schedulingSnapshot() },
-                execute: { command, _, _ in try await scenario.executeScheduling(command) },
-                requestNotifications: { _ in false },
-                synchronizeDevice: { _ in },
-                disableDevice: { _ in }
-            ),
-            simulateProposal: { await scenario.simulateProposal() },
-            simulatePeerAcceptance: { await scenario.simulatePeerAcceptance(proposalID: $0) }
+            hints: InvitationHintEffects(load: { _ in await scenario.hintSnapshot() }, acknowledge: { _ in }),
+            safety: SafetyEffects(
+                execute: { command, _, _ in
+                    switch command {
+                    case let .block(id, _): await scenario.safetyBlock(id: id)
+                    case let .unblock(id, _): await scenario.unblock(id: id)
+                    case .report: break
+                    }
+                },
+                listBlocked: { _ in await scenario.blockedPeople() }
+            )
         )
     }
 }
 
-extension AutomaticSchedulingEffects {
+extension InvitationHintEffects {
     /// Routes the explicit demo owner to the prototype scenario and every real account to the live effects.
-    static func routingDemo(live: AutomaticSchedulingEffects, demo: AutomaticSchedulingEffects) -> Self {
+    static func routingDemo(live: InvitationHintEffects, demo: InvitationHintEffects) -> Self {
         let key = FirstMatchLocalStore.demoAccountKey
         return Self(
             load: { owner in try await (owner == key ? demo : live).load(owner) },
+            acknowledge: { owner in try await (owner == key ? demo : live).acknowledge(owner) }
+        )
+    }
+}
+
+extension SafetyEffects {
+    /// Routes the explicit demo owner to the prototype scenario and every real account to the live effects.
+    static func routingDemo(live: SafetyEffects, demo: SafetyEffects) -> Self {
+        let key = FirstMatchLocalStore.demoAccountKey
+        return Self(
             execute: { command, operationID, owner in try await (owner == key ? demo : live).execute(command, operationID, owner) },
-            requestNotifications: { owner in try await (owner == key ? demo : live).requestNotifications(owner) },
-            synchronizeDevice: { owner in try await (owner == key ? demo : live).synchronizeDevice(owner) },
-            disableDevice: { owner in try await (owner == key ? demo : live).disableDevice(owner) }
+            listBlocked: { owner in try await (owner == key ? demo : live).listBlocked(owner) }
         )
     }
 }
