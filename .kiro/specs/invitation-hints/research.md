@@ -87,10 +87,11 @@ kiro:
 - `HostingDraft.origin`（`.manual`・`.hint`）は、作成画面の時間がヒントの候補のまま（id と区間が一致）送られたときだけ `.hint` にし、`BackendHostingAdapter` は `.hint` のときだけ `origin: "hint"` を送る。
 - 検証: Swift Testing 305件が通った。投影（件数に数えない、候補の先頭）、状態（失敗、古い結果、別の持ち主）、選択と変更、ヒントの消失で時間を外す、再取得の契機、アカウント境界での破棄、作成画面の初期選択、origin の有無。
 - 未実施: Simulator での「合いそう」の区分・i ボタン・読み上げの確認（デモのヒントを作るタスク3.6の後に行う）。
+- 3.5: `AvailabilityMeaningPrompt` は `InvitationHintFeature` の状態（`promptPresented` ほか）で出す。`acknowledged == false` を受け取ったとき、その持ち主で1度だけ出し、「わかった」で確認の API を呼ぶ。成功まで閉じず（下へ引いても閉じない）、失敗は文と同じボタンで再試行する。成功後にヒントを取り直す。Reducer テストが通った（全306件）。
 
 ## 変更記録
 
-- 2026-12-06: タスク3.3（Simulator の確認を除く）と3.4を実装した。
+- 2026-12-06: タスク3.3（Simulator の確認を除く）、3.4、3.5を実装した。
 
 - 2026-12-06: タスク3.2を実装し、ios-first-match-flow タスク12.4を同じ変更で満たした。ios-availability の brief・設計・タスク4の公開設定の記述を同期した。
 

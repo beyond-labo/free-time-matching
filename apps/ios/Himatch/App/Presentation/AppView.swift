@@ -282,6 +282,9 @@ private struct MainTabView: View {
                 .tag(AppFeature.State.Tab.friends)
         }
         // Shared sheets open from any tab without switching it (ios-first-match-flow 13.1).
+        .sheet(isPresented: Binding(get: { store.invitationHints.promptPresented }, set: { _ in })) {
+            AvailabilityMeaningPrompt(store: store.scope(state: \.invitationHints, action: \.invitationHints))
+        }
         .sheet(isPresented: Binding(get: { store.addFriendPresented }, set: { store.send(.showAddFriend($0)) })) {
             AddFriendView(store: store)
         }

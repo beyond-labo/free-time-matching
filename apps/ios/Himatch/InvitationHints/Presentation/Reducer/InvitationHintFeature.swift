@@ -10,6 +10,11 @@ struct InvitationHintFeature {
         var ownerID: String?
         var revision = 0
         var snapshot: HintSnapshot?
+        /// The one-time confirmation for people who used the app before hints (6.3).
+        var promptPresented = false
+        var promptShown = false
+        var isAcknowledging = false
+        var acknowledgeFailed = false
     }
 
     enum Action: Equatable {
@@ -17,6 +22,9 @@ struct InvitationHintFeature {
         case activate(String)
         case refresh
         case loaded(HintSnapshot?, owner: String, revision: Int)
+        case acknowledgeTapped
+        case acknowledged(owner: String)
+        case acknowledgeFailed(owner: String)
     }
 
     private enum CancelID { case load }
@@ -49,6 +57,36 @@ struct InvitationHintFeature {
             case let .loaded(snapshot, owner, revision):
                 guard state.ownerID == owner, state.revision == revision else { return .none }
                 state.snapshot = snapshot
+                if snapshot?.acknowledged == false, !state.promptShown {
+                    state.promptShown = true
+                    state.promptPresented = true
+                }
+                return .none
+
+            case .acknowledgeTapped:
+                guard let owner = state.ownerID, state.promptPresented, !state.isAcknowledging else { return .none }
+                state.isAcknowledging = true
+                state.acknowledgeFailed = false
+                return .run { send in
+                    do {
+                        try await effects.acknowledge(owner)
+                        await send(.acknowledged(owner: owner))
+                    } catch {
+                        await send(.acknowledgeFailed(owner: owner))
+                    }
+                }
+
+            case let .acknowledged(owner):
+                guard state.ownerID == owner else { return .none }
+                state.isAcknowledging = false
+                state.promptPresented = false
+                return .send(.refresh)
+
+            case let .acknowledgeFailed(owner):
+                guard state.ownerID == owner else { return .none }
+                // The sheet stays until the confirmation is saved; the button retries.
+                state.isAcknowledging = false
+                state.acknowledgeFailed = true
                 return .none
             }
         }

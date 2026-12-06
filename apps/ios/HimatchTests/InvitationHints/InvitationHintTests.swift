@@ -329,3 +329,45 @@ struct HintInvitationOriginTests {
         #expect(!other.sendsHintTime)
     }
 }
+
+@MainActor
+@Suite("意味づけの確認")
+struct AvailabilityMeaningPromptTests {
+    @Test("未確認なら1度だけ出し、成功で閉じてヒントを取り直す。失敗では閉じずに再試行できる")
+    func prompt() async {
+        let unacknowledged = HintSnapshot(acknowledged: false, hints: [])
+        let acknowledgeResults = LockIsolated<[Bool]>([false, true])
+        var state = InvitationHintFeature.State()
+        state.ownerID = "user-1"
+        let store = TestStore(initialState: state) { InvitationHintFeature() } withDependencies: {
+            $0.invitationHintEffects.load = { _ in unacknowledged }
+            $0.invitationHintEffects.acknowledge = { _ in
+                if !acknowledgeResults.withValue({ $0.removeFirst() }) { throw InvitationHintFailure.unavailable }
+            }
+        }
+        await store.send(.loaded(unacknowledged, owner: "user-1", revision: 0)) {
+            $0.snapshot = unacknowledged
+            $0.promptShown = true
+            $0.promptPresented = true
+        }
+        await store.send(.acknowledgeTapped) { $0.isAcknowledging = true }
+        await store.receive(\.acknowledgeFailed) {
+            $0.isAcknowledging = false
+            $0.acknowledgeFailed = true
+        }
+        #expect(store.state.promptPresented)
+        await store.send(.acknowledgeTapped) {
+            $0.isAcknowledging = true
+            $0.acknowledgeFailed = false
+        }
+        await store.receive(\.acknowledged) {
+            $0.isAcknowledging = false
+            $0.promptPresented = false
+        }
+        await store.receive(\.refresh) { $0.revision = 1 }
+        await store.receive(\.loaded)
+        // Still unacknowledged on the server (e.g. a stale read): not shown a second time.
+        #expect(!store.state.promptPresented)
+        #expect(AvailabilityMeaningPrompt.points.count == 3)
+    }
+}

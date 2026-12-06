@@ -65,7 +65,7 @@ kiro:
   - 完了条件: Swift Testing で、ヒントのまま送ると `hint`、時間を変えると付けないこと、作成画面が友達と時間を選択済みで開くことが通る。
   - _Requirements: 5.1, 5.2, 5.3_
   - _Depends: 3.3, backend-hosting 5_
-- [ ] 3.5 既存の利用者に1度だけ意味づけを確認する
+- [x] 3.5 既存の利用者に1度だけ意味づけを確認する
   - `AvailabilityMeaningPrompt` を作り、`acknowledged == false` のときに1度だけ出して確認の API を呼ぶ。失敗は再試行できる。
   - 完了条件: Reducer テストで、未確認で1度だけ出ること、成功で閉じること、失敗で閉じずに再試行できることが通る。
   - _Requirements: 6.3_
