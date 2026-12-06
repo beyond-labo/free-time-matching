@@ -80,7 +80,7 @@ kiro:
 
 #### Acceptance Criteria
 
-1. When 新規枠を作成した, the iOS app shall 友達の暇と重なる時間だけが友達のホームに「空いていそう」として伝わり、暇の一覧とカテゴリは伝わらないことを登録画面に表示する（[invitation-hints](../invitation-hints/requirements.md) Requirement 6.1）
+1. When 新規枠を作成した, the iOS app shall 重なる時間だけが友達に伝わることを示す短い一文と i ボタンを登録画面に置き、i ボタンから、友達の暇と重なる時間だけが友達のホームに「空いていそう」として伝わり、暇の一覧とカテゴリは伝わらないことを説明する（[invitation-hints](../invitation-hints/requirements.md) Requirement 6.1）
 2. The iOS app shall 新規・編集画面で公開設定の選択を提供せず、保存済みの公開設定の値（旧 shareOnHosting・privateUntilAccepted）を既存APIの互換性として扱い、ヒントへの使用を区別しない（invitation-hints Requirement 6.6）
 3. The iOS app shall 「あなたの暇（非公開）」「参加OKするまで非公開」など、暇が友達に一切伝わらないと読める表示を使わない（invitation-hints Requirement 6.2）
 4. The iOS app shall 暇登録を参加 OK または予定確定として表示しない

@@ -45,7 +45,7 @@ iOS 初版の入口として、暇時間が友達にどう伝わるかを登録�
 
 #### Acceptance Criteria
 
-1. When アプリを未登録状態で起動した, the iOS app shall 暇は友達の暇と重なる時間だけが友達のホームに「空いていそう」として伝わり、暇の一覧とカテゴリは伝わらないこと、暇の登録はお誘いへの参加OKではないことを説明する（[invitation-hints](../invitation-hints/requirements.md) Requirement 6.1・6.4）
+1. When アプリを未登録状態で起動した, the iOS app shall 暇は友達の暇と重なる時間だけが友達のホームに「空いていそう」として伝わり、暇の一覧とカテゴリは伝わらないこと、暇の登録はお誘いへの参加OKではないことを、要点を短い文で示し、詳しい説明を i ボタンから開ける形で説明する（[invitation-hints](../invitation-hints/requirements.md) Requirement 6.1・6.4）
 2. The iOS app shall 登録前画面から利用規約、プライバシーポリシー、問い合わせ先へ到達できるようにする
 3. When 利用者が Apple 認証を開始した, the iOS app shall Apple 標準UIへSHA-256 nonceを設定し、identity tokenとraw nonceをSupabase Authへ渡す
 4. If サーバー認証が利用できない, the iOS app shall 認証済みと扱わず再試行可能なエラーを表示する
