@@ -285,3 +285,47 @@ struct HomeHintSelectionTests {
         #expect(store.state.invitationHints.ownerID == nil)
     }
 }
+
+@MainActor
+@Suite("ヒントからのお誘い")
+struct HintInvitationOriginTests {
+    private func composer(_ hint: InvitationHint) -> (InvitationComposerFeature.State, TimeCandidate) {
+        let snapshot = HintSnapshot(acknowledged: true, hints: [hint])
+        var app = AppSnapshot.empty()
+        app.friends = [profile(1), profile(2)]
+        let candidates = HomeDashboard.inviteCandidates(app, hints: snapshot, selectedFriendIDs: [friend(1)], now: monday, calendar: tokyo)
+        let chosen = candidates[0]
+        var state = InvitationComposerFeature.State(
+            start: .home(friendIDs: [friend(1)], time: .candidate(chosen)), friends: app.friends, availability: [],
+            candidates: candidates, lastMeeting: LastMeeting(mode: .online, area: nil), now: monday, operationID: UUID(9)
+        )
+        state.mode = .online
+        return (state, chosen)
+    }
+
+    @Test("作成画面は友達と時間を選んだ状態で開き、ヒントのまま送ると hint、時間を変えると付けない")
+    func origin() async {
+        let (state, chosen) = composer(hint(1, startHours: 4))
+        #expect(state.selectedFriendIDs == [friend(1)])
+        #expect(state.selectedCandidateID == chosen.id)
+        #expect(state.range?.start == chosen.range.start)
+        #expect(state.sendsHintTime)
+
+        let store = TestStore(initialState: state) { InvitationComposerFeature() }
+        store.exhaustivity = .off
+        await store.send(.submitTapped)
+        await store.receive(\.delegate.submit, HostingDraft(
+            mode: .online, area: nil, category: nil, start: chosen.range.start, duration: chosen.range.duration,
+            friends: [profile(1)], availabilityMetadata: state.availabilityMetadata,
+            availabilityCategory: state.availabilityMetadata.category, availabilityVisibility: state.availabilityMetadata.visibility,
+            operationID: UUID(9), origin: .hint
+        ))
+
+        var changed = state
+        changed.range = QuarterRange(start: chosen.range.start, end: chosen.range.end.addingTimeInterval(900))
+        #expect(!changed.sendsHintTime)
+        var other = state
+        other.selectedCandidateID = other.candidates.first { !$0.isHint }?.id
+        #expect(!other.sendsHintTime)
+    }
+}

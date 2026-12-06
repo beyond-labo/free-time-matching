@@ -1039,13 +1039,13 @@ struct AppFeature {
                 guard let snapshot = state.snapshot else { return .none }
                 if snapshot.friends.isEmpty { return .send(.showAddFriend(true)) }
                 loadFirstMatchRecord(&state)
-                let openRanges = snapshot.hostings.filter { $0.isHostedByMe && $0.status == .recruiting }.map(\.candidateRange)
                 state.composer = InvitationComposerFeature.State(
                     start: start,
                     friends: snapshot.friends,
                     availability: snapshot.availability,
-                    candidates: TimeCandidatePolicy.candidates(
-                        now: now, calendar: calendar, availability: snapshot.availability, activeHostingRanges: openRanges
+                    candidates: HomeDashboard.inviteCandidates(
+                        snapshot, hints: state.invitationHints.snapshot, selectedFriendIDs: start.homeFriendIDs,
+                        now: now, calendar: calendar
                     ),
                     lastMeeting: state.firstMatchRecord.lastMeeting,
                     now: now,

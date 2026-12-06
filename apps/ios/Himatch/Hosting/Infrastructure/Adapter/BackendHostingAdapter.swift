@@ -13,6 +13,8 @@ final class BackendHostingAdapter: @unchecked Sendable {
         let targets: [Target]
         let availabilityMetadata: AvailabilityMetadata
         let operationId: UUID
+        /// Omitted for ordinary hostings, as older clients send them.
+        var origin: String? = nil
     }
     struct AvailabilityMetadata: Encodable { let category: String?; let visibility: String }
     struct ResponseInput: Encodable {
@@ -78,7 +80,8 @@ final class BackendHostingAdapter: @unchecked Sendable {
                 category: Self.categoryValue(availabilityCategory),
                 visibility: (draft.availabilityMetadata?.visibility ?? draft.availabilityVisibility ?? .privateUntilAccepted).rawValue
             ),
-            operationId: operationID
+            operationId: operationID,
+            origin: draft.origin == .hint ? "hint" : nil
         ))
         let data = try await responseData(for: request)
         return try Self.map(decoder.decode(HostingResponse.self, from: data).hosting)

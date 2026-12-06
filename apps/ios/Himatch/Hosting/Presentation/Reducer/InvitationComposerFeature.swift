@@ -12,6 +12,12 @@ enum InvitationStart: Equatable, Sendable {
     /// Home's invite card: the chosen friends and time, shown as a summary (4.5, 5.1).
     case home(friendIDs: [UUID], time: HomeInviteTime)
 
+    /// Friends chosen on Home; their hints become the composer's first time candidates.
+    var homeFriendIDs: [UUID] {
+        if case let .home(friendIDs, _) = self { return friendIDs }
+        return []
+    }
+
     /// The parent sends `customTimeSelected` right after presenting so the pickers start open.
     var opensCustomTime: Bool {
         switch self {
@@ -127,6 +133,13 @@ struct InvitationComposerFeature {
             if mode == .offline, area == nil { return .area }
             if let availabilityConflict, availabilityConflict.chosen == nil { return .availabilityMetadata }
             return nil
+        }
+
+        /// The time is still exactly the hint candidate it was opened or picked with.
+        var sendsHintTime: Bool {
+            guard let range, let id = selectedCandidateID,
+                  let candidate = candidates.first(where: { $0.id == id }), candidate.isHint else { return false }
+            return candidate.range.start == range.start && candidate.range.end == range.end
         }
 
         var selectedFriends: [FriendProfile] { friends.filter { selectedFriendIDs.contains($0.id) } }
@@ -291,7 +304,8 @@ struct InvitationComposerFeature {
                     availabilityMetadata: state.availabilityMetadata,
                     availabilityCategory: state.availabilityMetadata.category,
                     availabilityVisibility: state.availabilityMetadata.visibility,
-                    operationID: state.operationID
+                    operationID: state.operationID,
+                    origin: state.sendsHintTime ? .hint : .manual
                 )
                 return .send(.delegate(.submit(draft)))
 

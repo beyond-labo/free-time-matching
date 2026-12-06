@@ -78,7 +78,19 @@ kiro:
 - 検証: Swift Testing 296件が通った（アプリの Swift の文字列に「非公開」が残らない検査を含む）。i ボタンは既存の `InfoButton`（44pt の枠、読み上げ名「暇の伝わり方の説明」）。Simulator（iPhone Air、デモ）で登録前画面・シート・予定タブ・登録画面・作成画面の送信前の説明を確かめた。
 - 未実施: 作成画面の競合の区分（「なし」の選択）の Simulator での表示、VoiceOver の実読み上げ。
 
+## 実装の記録（2026-12-06、タスク3.3・3.4）
+
+- ヒントの状態は、設計の `invitationHints: HintSnapshot?` を、持ち主と世代を持つ子の Reducer `InvitationHintFeature`（`AppFeature.State.invitationHints`）にした。自動提案と同じく、サインイン・フォアグラウンド・デモ開始で持ち主を有効にし、有効な間だけ取り直す。古い世代と別の持ち主の結果は捨て、取得中の要求は新しい要求で取り消す。失敗では `snapshot` を nil にし、区分を出さない。
+- 取り直す契機: ホームの表示、引き下げ、フォアグラウンド、暇の登録・削除、お誘いの作成・返事・取消、友達の変更（自動提案の再取得と同じ箇所 `refreshMatching`）。
+- ホームの投影は `HomeDashboard.Section.invite(matchHints:candidates:)`。「いつ？」の候補は `HomeDashboard.inviteCandidates` で、選んだ友達のヒントを先頭に置く。選択の照合（`reconcile`）と作成画面の候補も同じ関数で作り、ヒントの時間が照合で外れないようにした。
+- ヒントを押すと、その友達1人とヒントの時間を選ぶ（`HomeInviteSelection.selectHint`）。ヒントの候補は開始を次の15分へ切り上げた区間で、作成画面は同じ候補を選んだ状態で開く。
+- `HostingDraft.origin`（`.manual`・`.hint`）は、作成画面の時間がヒントの候補のまま（id と区間が一致）送られたときだけ `.hint` にし、`BackendHostingAdapter` は `.hint` のときだけ `origin: "hint"` を送る。
+- 検証: Swift Testing 305件が通った。投影（件数に数えない、候補の先頭）、状態（失敗、古い結果、別の持ち主）、選択と変更、ヒントの消失で時間を外す、再取得の契機、アカウント境界での破棄、作成画面の初期選択、origin の有無。
+- 未実施: Simulator での「合いそう」の区分・i ボタン・読み上げの確認（デモのヒントを作るタスク3.6の後に行う）。
+
 ## 変更記録
+
+- 2026-12-06: タスク3.3（Simulator の確認を除く）と3.4を実装した。
 
 - 2026-12-06: タスク3.2を実装し、ios-first-match-flow タスク12.4を同じ変更で満たした。ios-availability の brief・設計・タスク4の公開設定の記述を同期した。
 
