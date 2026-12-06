@@ -30,6 +30,8 @@ Apple の App Intents はアプリの操作とパラメータを Siri とショ�
 
 ## 変更記録
 
+- 2026-12-06: ユーザーの決定（自動提案をお誘いのヒントに置き換え、通知とブロック・通報を独立させる。[roadmap](../../steering/roadmap.md)）に合わせて要件を同期した。根拠と新しい正本は [invitation-hints](../invitation-hints/requirements.md)、[notification](../notification/requirements.md)、[backend-safety](../backend-safety/requirements.md)。ユーザーが同期の内容を承認した。設計とタスクの自動提案の記述は未同期で、次の設計工程で扱う。
+
 ### ios-first-match-flow 統合の照合（2026-11-08）
 
 `AppFeature.swift`、`AppView.swift`、`AppCompositionRoot.swift`、`SystemActionReviewView.swift`、`AvailabilityModels.swift`、`docs/architecture/ios-architecture.md` の変更を本仕様と照合した。初回体験を自動提案中心へ再構成し、手動 Hosting の表示用語を「お誘い」「会い方」へそろえ、DEBUG デモの自動提案だけを Prototype へ振り分けた変更である。Siri の暇登録・区間削除・友達を誘う・取消の4操作、`runtime.systemActions` を使う実依存、本人束縛、operationID・payload・expectedVersion を維持する再送、完了後の暇・お誘い再取得は不変であり、本仕様の契約変更はない。

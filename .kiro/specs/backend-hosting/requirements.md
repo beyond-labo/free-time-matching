@@ -14,7 +14,7 @@ kiro:
     - .kiro/specs/backend-friendship/requirements.md
 ---
 
-> 適用範囲（2026-10-29）: この文書は既存の手動募集・招待・部分回答の互換性契約を記録する。第一段階の中心は [自動提案・予定成立](../automatic-friend-scheduling/requirements.md) へ置換した。本文の「対象外」は手動Hosting境界の対象外を意味し、製品全体の自動確定・通知を後続へ送る判断には使わない。既存タスクの完了は自動提案の達成証拠ではない。
+> 適用範囲（2026-12-06 改訂）: 自動提案（automatic-friend-scheduling）は置換済みで、この文書の手動のお誘いが第一段階の主導線である。お誘いのヒント（[invitation-hints](../invitation-hints/requirements.md)）から作られたお誘いも、この文書の規則で作成する。
 
 
 # Requirements Document
@@ -27,7 +27,7 @@ kiro:
 
 - **In scope**: 招待作成、本人暇との原子的な整合、本人・受信者の一覧と詳細、部分回答、辞退、取消、期限、認可、招待を受けたことの iOS 端末へのプッシュ配信の登録。
 - **Out of scope**: 予定確定、招待の受信以外のプッシュ（回答・取消・期限切れ）、アプリアイコンのバッジ、Android 端末への配信、友達の暇の公開、グループ管理。
-- **Adjacent expectations (通知)**: 端末の登録、APNs への配送、再送、無効な端末の停止は [自動提案・予定成立](../automatic-friend-scheduling/requirements.md) Requirement 6 の通知基盤を使い、この仕様では複製しない。
+- **Adjacent expectations (通知・安全)**: 通知の保存、端末の登録、APNs への配送、再送、無効な端末の停止は [通知](../notification/requirements.md) が所有し、この仕様は通知を作る側として受信者ごとの通知を依頼する。ブロックの判定は [backend-safety](../backend-safety/requirements.md) を使う。
 - **Adjacent expectations**: Availability は本人の暇のOR統合と区間削除を所有し、Friendship は承認済み関係を所有する。
 
 ## Requirements
@@ -105,9 +105,19 @@ kiro:
 
 #### Acceptance Criteria
 
-1. When 招待を作成した, the Backend shall 募集と同じトランザクションで、受信者ごとに通知を1件保存し、その受信者が通知を有効にした iOS 端末への配信を予約する。ホスト本人には保存しない
-2. If 受信者が退会手続き中である、またはホストとブロック関係にある, the Backend shall その受信者の通知を保存しない
+1. When 招待を作成した, the Backend shall 募集と同じトランザクションで、受信者ごとにお誘いの受信の通知を notification へ依頼する（notification Requirement 1）。ホスト本人には依頼しない
+2. If 受信者が退会手続き中である、またはホストとブロック関係にある（backend-safety の判定）, the Backend shall その受信者の通知を依頼しない
 3. When 同じ operationID で招待の作成を再送した, the Backend shall 通知と配信を重複して作らない
 4. The Backend shall 通知の配信の失敗・無効な端末・未登録を理由に招待の作成を失敗させず、配信の成否を招待の状態や回答へ反映しない
 5. The Backend shall 配信する本文にホスト名、候補区間、開催形態、カテゴリ、エリアを含めず、通常ログにも記録しない
 6. When 受信者が退会した、または端末の通知を停止した, the Backend shall 未配信の招待の通知をその端末へ送らない
+
+### Requirement 8: お誘いのヒントからの作成
+
+**Objective:** As a 開発者, I want ヒントから作られたお誘いを区別して数えたい, so that 誘いの後押しの効果を確かめられる
+
+#### Acceptance Criteria
+
+1. When ホストがお誘いのヒントから選んだ友達と時間でお誘いを作成した, the Backend shall Requirement 1・2 と同じ規則で作成し、ヒントから作られたことを主催者のお誘いに記録する（[invitation-hints](../invitation-hints/requirements.md) Requirement 5.3）
+2. The Backend shall ヒントから作られたかを、招待された人と第三者の一覧・詳細・通知に含めない
+3. The Backend shall ヒントから作られたかの指定がない作成要求を、通常のお誘いとして扱う

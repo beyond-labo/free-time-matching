@@ -154,6 +154,7 @@ Backend の新しい契約は必要としない。参加OKの検出は既存の�
 - iOS の表示バージョンを 0.1.9 から 0.1.10 に更新し、Release ビルドの Info.plist で 0.1.10 を確認した。Swift Testing 263件と `node scripts/verify.mjs` が成功した。
 
 ## 変更記録
+- 2026-12-06: ユーザーの決定（自動提案をお誘いのヒントに置き換え、通知とブロック・通報を独立させる。[roadmap](../../steering/roadmap.md)）に合わせて要件を同期した。根拠と新しい正本は [invitation-hints](../invitation-hints/requirements.md)、[notification](../notification/requirements.md)、[backend-safety](../backend-safety/requirements.md)。ユーザーが同期の内容を承認した。設計とタスクの自動提案の記述は未同期で、次の設計工程で扱う。
 - 2026-12-05: マージ後の CI と友達なし・友達ありのデモを確認し、カレンダー画面の扱い（2.9 の参照の追記）、注記の文言、VoiceOver のラベル、0.1.10 への更新を記録した。関連6仕様をユーザーの指示で再承認した。
 - 2026-12-05: 設計の `ProposalPermissionPickerFeature` の契約を実装に合わせて詳しくした（1人分の失敗 Action、認証失効の delegate、`latestSnapshot`、全体設定の同期 `proposalsEnabled`、一部保存後に閉じたときの再取得）。Simulator で、親の snapshot を View が読む方式では「オンにする」後もオフの説明が残ったため、状態の置き場所を改めた。要件 14.3〜14.6 の振る舞いは変えていないため、設計の承認は維持する。
 - 2026-12-05: タスク 11.1〜11.12 を実装し、検証結果を「旧ベースのホームへ戻した実装と検証」に記録した。ios-friendship の Requirement 3.1 を選択画面に合わせて同期した。

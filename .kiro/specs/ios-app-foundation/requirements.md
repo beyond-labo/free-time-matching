@@ -13,23 +13,23 @@ sources:
 kiro:
   depends_on:
     - .kiro/specs/ios-first-match-flow/requirements.md
-    - .kiro/specs/automatic-friend-scheduling/requirements.md
+    - .kiro/specs/invitation-hints/requirements.md
     - .kiro/specs/ios-app-foundation/brief.md
     - docs/architecture/ios-architecture.md
 ---
 
-## 第一段階での適用（2026-10-30）
+## 第一段階での適用（2026-12-06 改訂）
 
-登録前説明は非公開暇・自動提案初期オフ・友達別相互許可・個別回答を区別する。認証と3タブは既存実装を再利用する。
+登録前の説明は、暇が重なる時間として友達に伝わること、お誘い・返事・参加OKが別の意思表示であることを区別する。認証と3タブは既存実装を再利用する。
 
-新しい受け入れ条件と実装タスクは [自動提案・予定成立](../automatic-friend-scheduling/requirements.md) と [その実装計画](../automatic-friend-scheduling/tasks.md) を正本とする。既存タスクのチェックは記載された既存契約の証拠であり、新しい提案・確定・通知・安全の達成を示さない。
+第一段階の方針は [ロードマップ](../../steering/roadmap.md) の「誘いの後押し」とし、自動提案（automatic-friend-scheduling）は置換済みである。新しい受け入れ条件は [お誘いのヒント](../invitation-hints/requirements.md)、[通知](../notification/requirements.md)、[Backend ブロック・通報](../backend-safety/requirements.md) を正本とする。既存タスクのチェックは記載された既存契約の証拠であり、ヒント・通知・安全の新しい達成を示さない。
 
 
 # Requirements Document
 
 ## Introduction
 
-iOS 初版の入口として、暇時間の非公開原則を登録前に説明し、Sign in with Apple のクライアント認証境界、初期プロフィール、ホーム・予定・友達の3タブと設定シート、共通の異常状態を実装する。
+iOS 初版の入口として、暇時間が友達にどう伝わるかを登録前に説明し、Sign in with Apple のクライアント認証境界、初期プロフィール、ホーム・予定・友達の3タブと設定シート、共通の異常状態を実装する。
 
 ## Boundary Context
 
@@ -41,11 +41,11 @@ iOS 初版の入口として、暇時間の非公開原則を登録前に説明�
 
 ### Requirement 1: 登録前説明と認証
 
-**Objective:** As a 初回利用者, I want 保存・共有の前提を理解してから Apple で認証したい, so that 暇時間が意図せず公開されないと判断できる
+**Objective:** As a 初回利用者, I want 保存・共有の前提を理解してから Apple で認証したい, so that 暇時間がどこまで伝わるかを理解して判断できる
 
 #### Acceptance Criteria
 
-1. When アプリを未登録状態で起動した, the iOS app shall 暇は本人限定で、自動提案は初期オフ、友達別に双方が許可しても個別の参加OKではないことを説明する。参加OK時の名前・回答共有は本人が選び、双方OKで予定が自動確定することを表示する
+1. When アプリを未登録状態で起動した, the iOS app shall 暇は友達の暇と重なる時間だけが友達のホームに「空いていそう」として伝わり、暇の一覧とカテゴリは伝わらないこと、暇の登録はお誘いへの参加OKではないことを説明する（[invitation-hints](../invitation-hints/requirements.md) Requirement 6.1・6.4）
 2. The iOS app shall 登録前画面から利用規約、プライバシーポリシー、問い合わせ先へ到達できるようにする
 3. When 利用者が Apple 認証を開始した, the iOS app shall Apple 標準UIへSHA-256 nonceを設定し、identity tokenとraw nonceをSupabase Authへ渡す
 4. If サーバー認証が利用できない, the iOS app shall 認証済みと扱わず再試行可能なエラーを表示する

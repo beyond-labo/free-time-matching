@@ -40,6 +40,8 @@ kiro:
 
 ## Change Log
 
+- 2026-12-06: ユーザーの決定（自動提案をお誘いのヒントに置き換え、通知とブロック・通報を独立させる。[roadmap](../../steering/roadmap.md)）に合わせて要件を同期した。根拠と新しい正本は [invitation-hints](../invitation-hints/requirements.md)、[notification](../notification/requirements.md)、[backend-safety](../backend-safety/requirements.md)。ユーザーが同期の内容を承認した。設計とタスクの自動提案の記述は未同期で、次の設計工程で扱う。
+
 - 2026-09-27: Brief の旧「Release は空の Placeholder」という着手前説明を、既存の Backend Friendship Adapter 接続と今回のプロフィール招待導線に合わせて更新した。
 - 2026-09-27: 予定の最終確定が今回対象外で実 Backend にないため、友達プロフィールの確定予定投影・離脱導線を DEBUG Prototype fixture に限定した。根拠は承認済み計画と ios-app-integration の現行契約。
 - 2026-09-26: 友達プロフィールからの「誘う」は、友達IDを渡すだけでなく、Hosting の共通時間軸でその友達を選択済みにする契約へ更新した。根拠はユーザーが承認した招待UI計画。

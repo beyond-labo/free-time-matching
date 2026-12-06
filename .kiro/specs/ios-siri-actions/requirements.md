@@ -9,18 +9,18 @@ sources:
     title: Siri 操作公開と予定調整の負荷最小化の依頼
 kiro:
   depends_on:
-    - .kiro/specs/automatic-friend-scheduling/requirements.md
+    - .kiro/specs/invitation-hints/requirements.md
     - .kiro/steering/product.md
     - .kiro/specs/ios-availability/requirements.md
     - .kiro/specs/ios-hosting/requirements.md
     - .kiro/specs/ios-friendship/requirements.md
 ---
 
-## 第一段階での適用（2026-10-30）
+## 第一段階での適用（2026-12-06 改訂）
 
-既存の暇登録・区間削除と手動Hosting音声操作の互換性契約を維持する。第一段階の主導線は自動提案へ置換し、Siriを含む暇登録だけで参加OKを生成しない。確定予定は新機能が所有し、旧Hostingの確定対象外を製品全体へ適用しない。
+既存の暇登録・区間削除と手動Hosting音声操作の契約を維持する。第一段階の主導線は手動のお誘いと、それを後押しするお誘いのヒントであり、Siriを含む暇登録だけで参加OKやお誘いを生成しない。
 
-新しい受け入れ条件と実装タスクは [自動提案・予定成立](../automatic-friend-scheduling/requirements.md) と [その実装計画](../automatic-friend-scheduling/tasks.md) を正本とする。既存タスクのチェックは記載された既存契約の証拠であり、新しい提案・確定・通知・安全の達成を示さない。
+第一段階の方針は [ロードマップ](../../steering/roadmap.md) の「誘いの後押し」とし、自動提案（automatic-friend-scheduling）は置換済みである。新しい受け入れ条件は [お誘いのヒント](../invitation-hints/requirements.md)、[通知](../notification/requirements.md)、[Backend ブロック・通報](../backend-safety/requirements.md) を正本とする。既存タスクのチェックは記載された既存契約の証拠であり、ヒント・通知・安全の新しい達成を示さない。
 
 
 # Requirements Document
@@ -45,7 +45,7 @@ kiro:
 ### Requirement 2: 暇時間の登録・区間削除
 **Objective:** 利用者が日時指定だけで本人の暇時間を設定・調整できる。
 1. When 暇登録を実行した, the iOS app shall 指定した開始・終了を既存と同じ15分単位・今後14日・未来時刻の条件で検証して本人の暇へOR登録する
-2. The iOS app shall 新規登録のカテゴリを未選択、公開設定を「参加OKするまで非公開」にし、過去の共有設定を継承しない
+2. The iOS app shall 新規登録のカテゴリを未選択にし、公開設定の選択を求めず、過去の共有設定を継承しない
 3. If 重複枠の属性統合に利用者の選択が必要である, the iOS app shall 対象の統合結果を確認してから保存する
 4. When 暇削除を実行した, the iOS app shall 指定範囲だけを本人の暇から差し引き、残区間と属性を保持する
 5. If 削除範囲が本人の募集中候補に重なる, the iOS app shall 削除を止めて募集取消へ案内し、募集や参加回答を暗黙に取り消さない
