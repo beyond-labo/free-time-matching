@@ -39,10 +39,11 @@ kiro:
   - _Boundary: HostingValidation_
   - _Depends: 1, 2_
 
-- [ ] 4. 招待の受信通知を通知の依頼へ載せ替える
+- [x] 4. 招待の受信通知を通知の依頼へ載せ替える
   - `hosting_invitations` の AFTER INSERT トリガー `hosting_invitation_notify` が `private.notification_request(invitee, 'hosting_invitation', 'hosting', hosting_id)` を呼び、`hostings` の削除で `notification_withdraw` を呼ぶ。旧トリガー `scheduling_notify_hosting_invitation` を置き換える。
   - 完了条件: pgTAP で招待ごとの通知1件・ホストへの通知なし・再送で重複なし・作成の失敗で通知なし・削除で未配信の停止を確認する。実 APNs と STG は未実施として区別する。
   - 再評価（2026-12-06）: 旧版（通知テーブルへ `hosting_id` と種類 `invitation` を追加し、自動提案の通知基盤へ直接書く）は migration `202612060001_hosting_invitation_notification.sql` と pgTAP 13件で完了していたが、要件7を通知の依頼の形へ改めたため未完了に戻した。旧版の完了の根拠は git の履歴と research.md に残る。実装は notification の移行 migration と同じ変更で行う。
+  - 検証（2026-12-06）: `202612070001_notification.sql` で実装し、ローカル DB の pgTAP（`hosting_invitation_notification.test.sql` 13件、既存の全テスト）が通った。実 APNs と STG は未実施。
   - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6_
   - _Boundary: HostingData_
   - _Depends: 1, notification（移行 migration）_

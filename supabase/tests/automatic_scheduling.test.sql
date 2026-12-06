@@ -74,14 +74,10 @@ set local request.jwt.claim.sub='71000000-0000-4000-8000-000000000001';
 select is(public.automatic_scheduling_snapshot()->'proposals'->0->'peer'->>'nickname','Two','confirmed plan reveals peer despite private acceptance');
 reset role;
 select is((select count(*)::integer from private.scheduling_notifications where kind='confirmed'),2,'confirmation notifies both exactly once');
-select is((select count(*)::integer from private.scheduling_deliveries),3,'late device registration skips past proposal and receives future confirmation');
-select set_config('test.claim',public.automatic_scheduling_delivery_claim()::text,true);
-select is(jsonb_array_length(current_setting('test.claim')::jsonb),3,'delivery claim leases a batch');
-select is(jsonb_array_length(public.automatic_scheduling_delivery_claim()),0,'live lease prevents duplicate claims');
-select public.automatic_scheduling_delivery_finish((current_setting('test.claim')::jsonb->0->>'id')::uuid,'retry');
-select is(jsonb_array_length(public.automatic_scheduling_delivery_claim()),1,'transient delivery failure can retry');
-select public.automatic_scheduling_delivery_finish((current_setting('test.claim')::jsonb->0->>'id')::uuid,'sent');
-select is((select status from private.scheduling_deliveries where id=(current_setting('test.claim')::jsonb->0->>'id')::uuid),'sent','successful delivery persists');
+select is((select count(*)::integer from private.scheduling_deliveries),0,'automatic scheduling notifications are no longer delivered after the notification migration');
+select is((select count(*)::integer from private.notification_devices where token in (repeat('a',64),repeat('b',64)) and enabled),2,'old device RPC registers devices in the notification module');
+select is(public.automatic_scheduling_delivery_claim(),'[]'::jsonb,'old claim has nothing left to deliver');
+select lives_ok($$select public.automatic_scheduling_delivery_finish(gen_random_uuid(),'sent')$$,'old finish stays callable until removal');
 
 set local role authenticated;
 set local request.jwt.claim.sub='71000000-0000-4000-8000-000000000001';

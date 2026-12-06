@@ -16,16 +16,16 @@ kiro:
 
 # Implementation Plan
 
-- [ ] 1. 通知の DB を作り、旧基盤から移す
-- [ ] 1.1 通知・端末・配送の表と、依頼・取り下げ・端末の関数を作る
+- [x] 1. 通知の DB を作り、旧基盤から移す
+- [x] 1.1 通知・端末・配送の表と、依頼・取り下げ・端末の関数を作る
   - `private.notification_kinds`・`notifications`・`notification_devices`・`notification_deliveries` と、`private.notification_request`・`notification_withdraw`、`public.notification_device` を migration `202612070001_notification.sql` に置く。権限の剥奪と RLS を設計どおりにする。
   - 完了条件: pgTAP で、有効な受信者だけに1件、重複なし、未知の種類の拒否、無効な受信者で何もしない、依頼より後の端末へ配送しない、取り下げで未配信が止まる、所有者の移転と古いセッションの停止、形式の誤りの拒否、`authenticated` から依頼を呼べないことが通る。
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 2.1, 2.2, 2.3, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 5.2_
-- [ ] 1.2 配送の取り出しと結果の記録を作る
+- [x] 1.2 配送の取り出しと結果の記録を作る
   - `public.notification_delivery_claim`・`notification_delivery_finish`（service role だけ）と、退会の受付で端末と未配信を止めるトリガーを加える。自動提案の lock を使わない。
   - 完了条件: pgTAP で、lease 中の重複なし、retry で戻る、invalid_token で端末と未配信が止まる、退会の受付・端末の停止・移転で送らない、通知と端末の組の一意性、クライアントから取り出せないことが通る。
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.6, 4.7_
-- [ ] 1.3 旧通知基盤のデータを移し、お誘いの通知と旧端末登録を載せ替える
+- [x] 1.3 旧通知基盤のデータを移し、お誘いの通知と旧端末登録を載せ替える
   - 同じ migration で `scheduling_lock` を取り、端末、招待の通知、未配信の配送を id・状態・lease を保って移し、旧表から招待の通知を消す。自動提案の種類は移さない。
   - お誘いの通知のトリガーを `notification_request` の呼び出しへ置き換え、お誘いの削除で `notification_withdraw` を呼ぶ（backend-hosting タスク4と同じ変更）。`automatic_scheduling_device` を新しい端末登録へ委ねる。
   - 完了条件: pgTAP で、移行後の端末と通知・配送の一致、自動提案の種類が移らないこと、お誘いの作成で通知が1件でき作成の失敗では残らないこと、旧 device RPC で登録した端末が新しい表に入ることが通る。既存の `hosting_invitation_notification.test.sql` を新しい表に合わせて書き直す。
