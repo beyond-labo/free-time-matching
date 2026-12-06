@@ -7,6 +7,8 @@ struct TimeCandidate: Equatable, Identifiable, Sendable {
         case tomorrowNight
         case saturdayAfternoon
         case availability(UUID)
+        /// A time when the chosen friend's free time overlaps the user's (invitation-hints 4.3).
+        case hint(friendID: UUID, nickname: String)
     }
 
     var kind: Kind
@@ -18,6 +20,7 @@ struct TimeCandidate: Equatable, Identifiable, Sendable {
         case .tomorrowNight: "tomorrowNight"
         case .saturdayAfternoon: "saturdayAfternoon"
         case let .availability(id): "availability-\(id.uuidString)"
+        case let .hint(friendID, _): "hint-\(friendID.uuidString)"
         }
     }
 
@@ -27,7 +30,13 @@ struct TimeCandidate: Equatable, Identifiable, Sendable {
         case .tomorrowNight: "明日の夜"
         case .saturdayAfternoon: "土曜の午後"
         case .availability: "あなたの暇"
+        case let .hint(_, nickname): "\(nickname)さんも空いていそう"
         }
+    }
+
+    var isHint: Bool {
+        if case .hint = kind { return true }
+        return false
     }
 }
 
@@ -40,10 +49,12 @@ enum TimeCandidatePolicy {
         now: Date,
         calendar: Calendar,
         availability: [AvailabilitySlot],
-        activeHostingRanges: [TimeIntervalRange]
+        activeHostingRanges: [TimeIntervalRange],
+        hints: [TimeCandidate] = []
     ) -> [TimeCandidate] {
         let today = calendar.startOfDay(for: now)
-        var result: [TimeCandidate] = []
+        // Hints for the chosen friends come first; the usual candidates all stay (invitation-hints 4.3).
+        var result: [TimeCandidate] = hints
 
         func fixed(_ kind: TimeCandidate.Kind, dayOffset: Int, startHour: Int, endHour: Int) {
             guard let day = calendar.date(byAdding: .day, value: dayOffset, to: today),
@@ -51,7 +62,7 @@ enum TimeCandidatePolicy {
                   let end = calendar.date(bySettingHour: endHour, minute: 0, second: 0, of: day),
                   let range = clamp(TimeIntervalRange(start: start, end: end), now: now, calendar: calendar)
             else { return }
-            guard !result.contains(where: { $0.range.start == range.start && $0.range.end == range.end }) else { return }
+            guard !result.contains(where: { !$0.isHint && $0.range.start == range.start && $0.range.end == range.end }) else { return }
             result.append(TimeCandidate(kind: kind, range: range))
         }
 

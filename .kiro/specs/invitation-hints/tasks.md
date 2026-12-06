@@ -43,7 +43,7 @@ kiro:
   - _Depends: 1.2_
 
 - [ ] 3. iOS でヒントを表示し、お誘いにつなげる
-- [ ] 3.1 ヒントの取得と方針を作る (P)
+- [x] 3.1 ヒントの取得と方針を作る (P)
   - `InvitationHints` の Domain・Policy・Port・Backend Adapter と、`TimeCandidate.Kind.hint(friendID:)`、ヒントを候補の先頭に置く `TimeCandidatePolicy` の引数を作る。
   - 完了条件: Swift Testing で、3件・2件の上限、開始の順、終わったヒントと承認済みでない相手の除外、ヒントが先頭で既存の候補が残ること、Adapter の要求と応答が通る。
   - _Requirements: 4.1, 4.3, 4.4_
