@@ -33,7 +33,7 @@ kiro:
 
 ## Change Log
 
-- 2026-12-06: ユーザーの決定（自動提案をお誘いのヒントに置き換え、通知とブロック・通報を独立させる。[roadmap](../../steering/roadmap.md)）に合わせて要件を同期した。根拠と新しい正本は [invitation-hints](../invitation-hints/requirements.md)、[notification](../notification/requirements.md)、[backend-safety](../backend-safety/requirements.md)。ユーザーが同期の内容を承認した。設計とタスクの自動提案の記述は未同期で、次の設計工程で扱う。
+- 2026-12-06: ユーザーの決定（自動提案をお誘いのヒントに置き換え、通知とブロック・通報を独立させる。[roadmap](../../steering/roadmap.md)）に合わせて要件を同期した。根拠と新しい正本は [invitation-hints](../invitation-hints/requirements.md)、[notification](../notification/requirements.md)、[backend-safety](../backend-safety/requirements.md)。この仕様の要件は今回の変更より前から未承認のため、承認は再設定していない（Requirement 7・8 を含めて承認待ち）。設計とタスクの自動提案の記述は未同期で、次の設計工程で扱う。
 
 - 2026-12-06: タスク4を実装した。通知の行と配信の行は `hosting_invitations` の AFTER INSERT トリガーで作り、作成関数の再定義を避けた。自動提案の snapshot は `proposal_id` のある通知だけを返す。検証は tasks.md のタスク4に記録した。
 - 2026-12-06: ios-hosting Requirement 6.5–6.8 の追加に合わせ、招待作成と同じトランザクションで受信者ごとの通知を保存して iOS 端末への配信を予約する Requirement 7 を追加した。端末登録と APNs 配送は自動提案の通知基盤を使う。要件の意味が変わったため要件以降は未承認のまま、設計・タスクの同期を待つ。

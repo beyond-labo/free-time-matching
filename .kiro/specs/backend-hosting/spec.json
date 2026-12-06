@@ -7,7 +7,7 @@
   "approvals": {
     "requirements": {
       "generated": true,
-      "approved": true
+      "approved": false
     },
     "design": {
       "generated": true,
@@ -46,7 +46,7 @@
       ".kiro/specs/backend-hosting/brief.md": "dd4466cc44f5638f57c041487276b68d7abb0ada9c6ee3e5d7435522bec38c62",
       ".kiro/specs/backend-hosting/design.md": "298ecdc4ff9724146ff1a4fcea77eefb569e02f9a4045e41398ba6f96f46ac7b",
       ".kiro/specs/backend-hosting/requirements.md": "4e57aa0ff62c9165a92d047571aca48ad36b4a1fbc476a0555336e2b2d8af386",
-      ".kiro/specs/backend-hosting/research.md": "c40a58344a48c774d7338c332257a3c64217bf98a5739631ceaed8aaa6d37025",
+      ".kiro/specs/backend-hosting/research.md": "3cf7d51ed2a806636711829467f59c901bb7bb75e398b7061ba3e126dd158df7",
       ".kiro/specs/backend-hosting/tasks.md": "9abac7512e451e94312edfd5be41f13b5236db624aeeea1e007b807bf18f8e76",
       ".kiro/specs/backend-safety/brief.md": "cb2dfa728314b0e3bd495a70c1de0607c18f8a5920b0221c2814a0083f938b48",
       ".kiro/specs/backend-safety/requirements.md": "6a1f40407e5f1e8ba0377630e843d91948016542300062ad448e05576fa5d9c7",
