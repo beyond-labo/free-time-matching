@@ -48,9 +48,10 @@ kiro:
   - _Boundary: HostingData_
   - _Depends: 1, notification（移行 migration）_
 
-- [ ] 5. ヒント由来の記録を加える
+- [x] 5. ヒント由来の記録を加える
   - `hostings.origin`（manual・hint）と `hosting_create` の `p_origin` 引数を加え、再送の payload に含める。`POST /v1/hostings` の任意の `origin` を検証して渡す。役割別の投影に `origin` を含めない。
   - 完了条件: pgTAP で保存・再送の比較・投影に出ないことを、Worker テストで入力検証を確認する。
+  - 検証（2026-12-06）: migration `202612070003_hosting_origin.sql` で実装し、ローカル DB の pgTAP（`hosting_origin.test.sql` 13件、`hosting.test.sql` 46件、既存の全テスト）と Worker のテスト（入力検証と、ヒントのときだけ `p_origin` を送ること）が通った。STG は未実施。
   - _Requirements: 8.1, 8.2, 8.3_
   - _Boundary: HostingData, HostingApi_
   - _Depends: 1_

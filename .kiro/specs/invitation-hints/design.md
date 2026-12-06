@@ -110,8 +110,8 @@ graph TB
 ## File Structure Plan
 
 ```
-supabase/migrations/202612070003_invitation_hints.sql             # 確認の列、invitation_hints、確認 RPC、評価の表とビュー
-supabase/migrations/202612070004_remove_automatic_scheduling.sql  # 前提の確認、ラッパーの撤去と改名の復元、自動提案の削除
+supabase/migrations/202612070004_invitation_hints.sql             # 確認の列、invitation_hints、確認 RPC、評価の表とビュー
+supabase/migrations/202612070005_remove_automatic_scheduling.sql  # 前提の確認、ラッパーの撤去と改名の復元、自動提案の削除
 supabase/tests/invitation_hints.test.sql
 supabase/tests/remove_automatic_scheduling.test.sql
 apps/backend/src/InvitationHints/
@@ -226,7 +226,7 @@ public.availability_meaning_acknowledge() returns jsonb   -- {"acknowledged": tr
 
 1. 前提の確認: `private.notification_devices` と `private.safety_blocks` が存在し、旧ガードトリガー（`scheduling_*_block_guard`）と旧通知トリガー（`scheduling_notify_hosting_invitation`）が存在しないことを確かめる。満たさなければ例外で全体を止める（7.3）。
 2. `private.scheduling_lock()` を取る。
-3. 8つのラッパーを消し、`<name>_before_scheduling` を元の名前へ戻して、`authenticated` への EXECUTE と `public`・`anon` からの剥奪を元の migration と同じにする（7.4）。`availability_union_interval` は、ホスティングのガードのラッパー（`availability_union_guard`）を経由する元の連鎖に戻る。
+3. 8つのラッパーを消し、`<name>_before_scheduling` を元の名前へ戻して（`hosting_create` は backend-hosting が加えた `p_origin` を含む10引数）、`authenticated` への EXECUTE と `public`・`anon` からの剥奪を元の migration と同じにする（7.4）。`availability_union_interval` は、ホスティングのガードのラッパー（`availability_union_guard`）を経由する元の連鎖に戻る。
 4. 自動提案のトリガー（statement lock、changed、friendship_revoked、account_deletion、user_deleting）と、`private.scheduling_*`・`public.automatic_scheduling_*` の関数を消す。
 5. `private.scheduling_*` の表を全て消す（設定・許可・提案・回答・受領・操作・評価・通知・端末・配送・書き込みガード、backend-safety が書き込みを止めた旧ブロック・通報）。`DROP` で消え、バックアップの保持期間を除いて残らない（7.2、7.6）。
 6. 友達・申請・招待のブロックの拒否は backend-safety のガードが持つため、削除の影響を受けない（7.4）。
@@ -347,5 +347,5 @@ enum InvitationHintPolicy {
 
 ## Migration Strategy
 
-- 適用順: notification（202612070001）→ backend-safety（202612070002）→ ヒント（202612070003）→ 自動提案の削除（202612070004）。Worker は notification の migration の後に新しい配送を、削除の migration の後に自動提案のない版を配備する。
+- 適用順: notification（202612070001）→ backend-safety（202612070002）→ お誘いの origin（backend-hosting、202612070003）→ ヒント（202612070004）→ 自動提案の削除（202612070005）。Worker は notification の migration の後に新しい配送を、削除の migration の後に自動提案のない版を配備する。
 - iOS は、ヒントと通知と Safety の API が使える Backend に対して、自動提案のない版を出す。旧 TestFlight の版は、削除の後は自動提案の画面で「利用できません」になる（7.5）。

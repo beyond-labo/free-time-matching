@@ -18,6 +18,8 @@ export class SupabaseHostingRepository implements HostingRepository {
       p_availability_category: input.availabilityMetadata.category,
       p_availability_visibility: input.availabilityMetadata.visibility,
       p_operation_id: input.operationId,
+      // Sent only for hints, so an ordinary hosting is the same request as before origin existed.
+      ...(input.origin === "hint" ? { p_origin: "hint" } : {}),
     }, accessToken);
     return projectHosting(value);
   }

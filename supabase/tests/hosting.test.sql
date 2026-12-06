@@ -3,7 +3,7 @@ select plan(46);
 
 select has_table('public','hostings','hosting aggregate exists');
 select has_table('public','hosting_invitations','invitation records exist separately');
-select has_function('public','hosting_create',array['timestamp with time zone','timestamp with time zone','text','text','text','jsonb','text','text','uuid'],'create RPC exists');
+select has_function('public','hosting_create',array['timestamp with time zone','timestamp with time zone','text','text','text','jsonb','text','text','uuid','text'],'create RPC exists');
 select has_function('public','hosting_snapshot',array[]::text[],'snapshot RPC exists');
 select has_function('public','hosting_get',array['uuid'],'detail RPC exists');
 select has_function('public','hosting_respond',array['uuid','text','jsonb','uuid','integer'],'response RPC exists');

@@ -63,6 +63,28 @@ describe("/v1/hostings", () => {
     expect(invalid.status).toBe(400);
   });
 
+  it("accepts only an optional hint origin", async () => {
+    const inputs: CreateHostingInput[] = [];
+    const repository: HostingRepository = {
+      create: async (_actor, _token, input) => { inputs.push(input); return hostProjection; },
+      list: async () => [], get: async () => null,
+      respond: async () => { throw new Error("unused"); }, cancel: async () => { throw new Error("unused"); },
+    };
+    const app = createApp({}, dependencies(repository));
+    const body = (origin?: unknown) => JSON.stringify({
+      start, end, mode: "online", targets: [{ type: "friend", id: friendId }],
+      availabilityMetadata: { visibility: "privateUntilAccepted" }, operationId, ...(origin === undefined ? {} : { origin }),
+    });
+    expect((await app.request("/v1/hostings", { method: "POST", headers, body: body("hint") })).status).toBe(201);
+    expect(inputs[0]!.origin).toBe("hint");
+    expect((await app.request("/v1/hostings", { method: "POST", headers, body: body() })).status).toBe(201);
+    expect(inputs[1]).not.toHaveProperty("origin");
+    for (const origin of ["manual", "suggested", null, 1]) {
+      expect((await app.request("/v1/hostings", { method: "POST", headers, body: body(origin) })).status).toBe(400);
+    }
+    expect(inputs).toHaveLength(2);
+  });
+
   it("returns only the repository's role projection and forwards partial replies", async () => {
     let answered: HostingResponseInput | undefined;
     const repository: HostingRepository = {
@@ -111,6 +133,23 @@ describe("/v1/hostings", () => {
       vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ code: "42501", message: "hosting_unavailable" }), { status: 403 })));
       const hidden = await app.request("/v1/hostings", { method: "POST", headers, body });
       expect(hidden.status).toBe(404);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it("sends p_origin only for a hint", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(init.body as string));
+      return new Response(JSON.stringify({ code: "42501", message: "hosting_unavailable" }), { status: 403 });
+    }));
+    try {
+      const repository = new SupabaseHostingRepository({ url: "https://supabase.example", apiKey: "test-key" });
+      const input: CreateHostingInput = { start, end, mode: "online", area: null, category: null,
+        targets: [{ type: "friend", id: friendId }], availabilityMetadata: { category: null, visibility: "privateUntilAccepted" }, operationId };
+      await repository.create("actor", "jwt", { ...input, origin: "hint" }).catch(() => undefined);
+      await repository.create("actor", "jwt", input).catch(() => undefined);
+      expect(bodies[0]!.p_origin).toBe("hint");
+      expect(bodies[1]).not.toHaveProperty("p_origin");
     } finally { vi.unstubAllGlobals(); }
   });
 });
