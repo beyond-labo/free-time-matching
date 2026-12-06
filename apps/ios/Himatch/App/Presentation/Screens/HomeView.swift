@@ -15,6 +15,7 @@ struct HomeView: View {
                     if let snapshot = store.snapshot {
                         let dashboard = HomeDashboard.make(
                             snapshot: snapshot, scheduling: store.automaticScheduling.snapshot,
+                            hints: store.invitationHints.snapshot, selectedFriendIDs: store.homeInvite.friendIDs,
                             record: store.firstMatchRecord, now: now, calendar: calendar
                         )
                         content(dashboard, snapshot: snapshot, now: now)
@@ -83,8 +84,8 @@ struct HomeView: View {
                 SectionHeader("やること")
                 TodoSection(items: items, now: now, store: store)
             }
-        case let .invite(candidates):
-            InviteCard(friends: snapshot.friends, candidates: candidates, now: now, store: store)
+        case let .invite(matchHints, candidates):
+            InviteCard(friends: snapshot.friends, matchHints: matchHints, candidates: candidates, now: now, store: store)
         case let .connectFriends(codeShared):
             ConnectFriendsCard(codeShared: codeShared, store: store)
         case let .openInvitations(hostings):

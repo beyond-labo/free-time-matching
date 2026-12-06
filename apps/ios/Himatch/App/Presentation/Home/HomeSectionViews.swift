@@ -77,6 +77,7 @@ struct TodoRow: View {
 /// だれと → いつ → 誘う, the only invitation entry on Home (4.1–4.7).
 struct InviteCard: View {
     let friends: [FriendProfile]
+    var matchHints: [InvitationHint] = []
     let candidates: [TimeCandidate]
     let now: Date
     let store: StoreOf<AppFeature>
@@ -87,6 +88,10 @@ struct InviteCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: HimatchSpacing.s) {
+            if !matchHints.isEmpty {
+                MatchHintSection(hints: matchHints, now: now) { store.send(.inviteHintSelected($0)) }
+                Divider()
+            }
             Text("だれと遊ぶ？").font(HimatchFont.sectionTitle).accessibilityAddTraits(.isHeader)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: HimatchSpacing.s) {

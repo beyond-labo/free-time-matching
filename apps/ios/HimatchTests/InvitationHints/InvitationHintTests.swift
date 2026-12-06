@@ -154,3 +154,134 @@ struct AvailabilityMeaningTests {
         #expect(offenders.isEmpty, "\(offenders)")
     }
 }
+
+@Suite("Home の「合いそう」")
+struct HomeMatchHintTests {
+    private func appSnapshot(_ friends: [Int]) -> AppSnapshot {
+        var value = AppSnapshot.empty()
+        value.friends = friends.map(profile)
+        return value
+    }
+
+    @Test("ヒントは誘うカードに出て、お知らせの件数に数えない。選んだ友達のヒントが「いつ？」の先頭に入る")
+    func dashboard() throws {
+        let hints = HintSnapshot(acknowledged: true, hints: [hint(1, startHours: 30), hint(2, startHours: 4)])
+        let plain = HomeDashboard.make(snapshot: appSnapshot([1, 2]), record: FirstMatchRecord(), now: monday, calendar: tokyo)
+        let home = HomeDashboard.make(snapshot: appSnapshot([1, 2]), hints: hints, selectedFriendIDs: [friend(1)],
+                                      record: FirstMatchRecord(), now: monday, calendar: tokyo)
+        #expect(home.noticeCount == plain.noticeCount)
+        guard case let .invite(matchHints, candidates) = home.sections.first(where: { $0.kind == "invite" }),
+              case let .invite(noHints, plainCandidates) = plain.sections.first(where: { $0.kind == "invite" }) else {
+            Issue.record("invite card missing"); return
+        }
+        #expect(matchHints.map(\.friendID) == [friend(2), friend(1)])
+        #expect(noHints.isEmpty)
+        #expect(candidates.first?.kind == .hint(friendID: friend(1), nickname: "F1"))
+        #expect(candidates.count == plainCandidates.count + 1)
+    }
+
+    @Test("行の読み上げは名前・日時・空いていそうを1文で読む")
+    func spokenLabel() {
+        #expect(MatchHintSection.spokenLabel(hint(1, startHours: 4), when: "今日 14:00〜16:00") == "F1さん、今日 14:00〜16:00、空いていそう")
+        #expect(MatchHintSection.infoLines.count == 2)
+    }
+}
+
+@MainActor
+@Suite("ヒントの状態")
+struct InvitationHintFeatureTests {
+    @Test("有効にすると取得し、失敗では区分を消し、古い結果と別の持ち主の結果を捨てる")
+    func loadAndFailure() async {
+        let first = HintSnapshot(acknowledged: true, hints: [hint(1, startHours: 4)])
+        let responses = LockIsolated<[Result<HintSnapshot, InvitationHintFailure>]>([
+            .success(first),
+            .failure(.unavailable),
+        ])
+        let store = TestStore(initialState: InvitationHintFeature.State()) { InvitationHintFeature() } withDependencies: {
+            $0.invitationHintEffects.load = { _ in try responses.withValue { $0.removeFirst() }.get() }
+        }
+        await store.send(.activate("user-1")) { $0.ownerID = "user-1"; $0.revision = 1 }
+        await store.receive(\.refresh) { $0.revision = 2 }
+        await store.receive(\.loaded) { $0.snapshot = first }
+        await store.send(.refresh) { $0.revision = 3 }
+        await store.receive(\.loaded) { $0.snapshot = nil }
+        await store.send(.loaded(HintSnapshot(acknowledged: true, hints: []), owner: "user-1", revision: 2))
+        await store.send(.loaded(HintSnapshot(acknowledged: true, hints: []), owner: "user-2", revision: 3))
+    }
+}
+
+@MainActor
+@Suite("誘うカードのヒントの選択と再取得")
+struct HomeHintSelectionTests {
+    private func store(hints: HintSnapshot, loads: LockIsolated<Int>) -> TestStoreOf<AppFeature> {
+        var state = AppFeature.State()
+        state.route = .main
+        state.authenticationSession = AuthenticationSession(userID: "user-1", accessToken: "access")
+        var snapshot = AppSnapshot.empty()
+        snapshot.friends = [profile(1), profile(2)]
+        state.snapshot = snapshot
+        state.invitationHints.ownerID = "user-1"
+        state.invitationHints.snapshot = hints
+        let store = TestStore(initialState: state) { AppFeature() } withDependencies: {
+            $0.himatchClient = .productionPlaceholder
+            $0.firstMatchLocalStore = .inMemory()
+            $0.date.now = monday
+            $0.calendar = tokyo
+            $0.uuid = .incrementing
+            $0.continuousClock = ImmediateClock()
+            $0.invitationHintEffects.load = { _ in loads.withValue { $0 += 1 }; return hints }
+        }
+        store.exhaustivity = .off
+        return store
+    }
+
+    @Test("ヒントを押すとその友達1人と時間が選ばれ、そのあと友達も時間も変えられる")
+    func selectHint() async throws {
+        let hints = HintSnapshot(acknowledged: true, hints: [hint(1, startHours: 4)])
+        let store = store(hints: hints, loads: LockIsolated(0))
+        await store.send(.inviteFriendToggled(friend(2)))
+        await store.send(.inviteHintSelected(hints.hints[0]))
+        #expect(store.state.homeInvite.friendIDs == [friend(1)])
+        guard case let .candidate(chosen) = store.state.homeInvite.time else { Issue.record("time not chosen"); return }
+        #expect(chosen.kind == .hint(friendID: friend(1), nickname: "F1"))
+        #expect(chosen.range.start == monday.addingTimeInterval(4 * 3600))
+        #expect(store.state.homeInvite.invitationStart != nil)
+
+        await store.send(.inviteFriendToggled(friend(2)))
+        #expect(store.state.homeInvite.friendIDs == [friend(1), friend(2)])
+        #expect(store.state.homeInvite.time == .candidate(chosen)) // still offered: friend 1 is still chosen
+        await store.send(.inviteTimeSelected(.custom))
+        #expect(store.state.homeInvite.time == .custom)
+    }
+
+    @Test("ヒントが消えるとヒントの時間を外す")
+    func hintDisappears() async {
+        let hints = HintSnapshot(acknowledged: true, hints: [hint(1, startHours: 4)])
+        let store = store(hints: hints, loads: LockIsolated(0))
+        await store.send(.inviteHintSelected(hints.hints[0]))
+        await store.send(.invitationHints(.loaded(nil, owner: "user-1", revision: store.state.invitationHints.revision)))
+        #expect(store.state.homeInvite.friendIDs == [friend(1)])
+        #expect(store.state.homeInvite.time == nil)
+    }
+
+    @Test("ホームの表示・引き下げ・お誘いの変更でヒントを取り直す")
+    func refreshTriggers() async {
+        let loads = LockIsolated(0)
+        let store = store(hints: HintSnapshot(acknowledged: true, hints: []), loads: loads)
+        await store.send(.homeAppeared)
+        await store.receive(\.invitationHints.loaded)
+        await store.send(.homeRefreshed)
+        await store.receive(\.invitationHints.loaded)
+        await store.send(.snapshotMutationCompleted(store.state.snapshot!))
+        await store.receive(\.invitationHints.loaded)
+        #expect(loads.value == 3)
+    }
+
+    @Test("アカウントの境界でヒントの状態を消す")
+    func accountBoundary() async {
+        let store = store(hints: HintSnapshot(acknowledged: true, hints: [hint(1, startHours: 4)]), loads: LockIsolated(0))
+        await store.send(.authenticationInvalidated("x"))
+        #expect(store.state.invitationHints.snapshot == nil)
+        #expect(store.state.invitationHints.ownerID == nil)
+    }
+}

@@ -306,7 +306,7 @@ struct HomeDashboardTests {
         value.availability = [AvailabilitySlot(id: UUID(5), interval: TimeIntervalRange(start: t(3, 10), end: t(3, 12)))]
         let home = make(value)
         #expect(home.sections.map(\.kind) == ["invite"])
-        if case let .invite(candidates) = home.sections[0] {
+        if case let .invite(_, candidates) = home.sections[0] {
             #expect(candidates.map(\.id).contains("tonight"))
             #expect(candidates.contains { $0.kind == .availability(UUID(5)) })
         } else { Issue.record("invite card missing") }
@@ -772,7 +772,7 @@ struct FirstMatchDemoPathTests {
         #expect(store.state.snapshot?.friends.map(\.displayName) == ["りく"])
 
         let dashboard = HomeDashboard.make(snapshot: store.state.snapshot!, record: store.state.firstMatchRecord, now: now, calendar: clock.calendar)
-        guard case let .invite(candidates) = dashboard.sections.first(where: { $0.kind == "invite" }) else {
+        guard case let .invite(_, candidates) = dashboard.sections.first(where: { $0.kind == "invite" }) else {
             Issue.record("the invite card should replace the guide"); return
         }
         let riku = store.state.snapshot!.friends[0]
