@@ -77,7 +77,7 @@ kiro:
   - _Depends: 3.4_
 
 - [ ] 4. 自動提案を削除する
-- [ ] 4.1 自動提案の DB を削除する
+- [x] 4.1 自動提案の DB を削除する
   - migration `202612070005_remove_automatic_scheduling.sql` で前提を確かめ、8つのラッパーを外して元の関数名と権限を戻し、自動提案のトリガー・関数・表を消す。
   - 完了条件: pgTAP で、前提がないと止まること、適用後に `scheduling_*` の表と関数がないこと、8つの関数の権限が元どおりであることが通る。暇・お誘い・友達・ブロックの既存の pgTAP が全て通る。`automatic_scheduling.test.sql` は削除する。
   - _Requirements: 7.2, 7.3, 7.4, 7.6_
