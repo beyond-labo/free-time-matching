@@ -66,5 +66,7 @@ const message = (kind: NotificationDelivery["kind"]): string => {
     case "proposal": return "遊びの候補があります。アプリで確認してください。";
     case "confirmed": return "予定が確定しました。アプリで確認してください。";
     case "cancelled": return "予定が取り消されました。アプリで確認してください。";
+    // Never include the host, time, mode, category or area: the lock screen may be visible to others.
+    case "invitation": return "新しいお誘いが届きました。アプリで確認してください。";
   }
 };

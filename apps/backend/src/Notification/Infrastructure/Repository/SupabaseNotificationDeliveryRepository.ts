@@ -15,7 +15,7 @@ export class SupabaseNotificationDeliveryRepository implements NotificationDeliv
       if (typeof item.id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(item.id) ||
           typeof item.token !== "string" || !/^[0-9a-f]{64}$/i.test(item.token) ||
           (item.environment !== "sandbox" && item.environment !== "production") ||
-          (item.kind !== "proposal" && item.kind !== "confirmed" && item.kind !== "cancelled")) {
+          (item.kind !== "proposal" && item.kind !== "confirmed" && item.kind !== "cancelled" && item.kind !== "invitation")) {
         throw new Error("invalid_notification_delivery");
       }
       return { id: item.id, token: item.token, environment: item.environment, kind: item.kind };
