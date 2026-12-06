@@ -1,0 +1,101 @@
+---
+type: Implementation Plan
+title: "お誘いのヒントの実装計画"
+description: "ヒントの計算と表示、意味づけの確認、評価、自動提案の削除"
+status: draft
+sources:
+  - id: design
+    resource: ./design.md
+    title: お誘いのヒントの設計
+kiro:
+  depends_on:
+    - .kiro/specs/invitation-hints/requirements.md
+    - .kiro/specs/invitation-hints/design.md
+    - .kiro/specs/notification/tasks.md
+    - .kiro/specs/backend-safety/tasks.md
+    - .kiro/specs/backend-hosting/tasks.md
+    - .kiro/specs/ios-safety-settings/tasks.md
+    - .kiro/specs/ios-first-match-flow/tasks.md
+---
+
+# Implementation Plan
+
+- [ ] 1. ヒントの DB を作る
+- [ ] 1.1 意味づけの確認を記録する
+  - migration `202612070003_invitation_hints.sql` で `user_profiles.availability_meaning_acknowledged_at` を加え（既存の行は null、その後に既定値を `now()`）、`public.availability_meaning_acknowledge()` を作る。
+  - 完了条件: pgTAP で、既存の行が未確認、新しいプロフィールが確認済み、確認の冪等性、本人以外の行を変えないことが通る。
+  - _Requirements: 6.3, 6.4_
+- [ ] 1.2 重なる時間を計算して返す
+  - `public.invitation_hints()` を作る。対象（承認済み、有効、確認済み、ブロックなし）、14日・15分・1時間・24時間・友達1人1件、募集中のお誘いと重なる候補を飛ばす規則、応答の項目を設計どおりにする。
+  - 完了条件: pgTAP で、対象外の各条件、計算の各規則、応答に暇の一覧・カテゴリ・重ならない区間がないこと、本人の未確認で空と `acknowledged: false`、暇・お誘い・友達が変わらないことが通る。`explain` で索引の要否を確かめ、結果を research.md に記録する。
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 3.1, 3.2, 3.3, 3.5, 6.5, 6.6_
+  - _Depends: 1.1, backend-safety 1.1_
+- [ ] 1.3 評価の集計を作る
+  - `private.invitation_hint_daily` と、ヒント由来・通常のお誘い数と参加OK数を母数つきで出す `private.invitation_hint_metrics` ビュー（service role だけ）を作り、ヒントの取得で日ごとに加算する。
+  - 完了条件: pgTAP で、加算、ビューの数、個人の値（利用者・区間・相手・内容）がないこと、クライアントから読めないことが通る。
+  - _Requirements: 8.1, 8.2_
+  - _Depends: 1.2, backend-hosting 5_
+
+- [ ] 2. ヒントの API を作る
+  - Worker の `InvitationHints` モジュール（`GET /v1/invitation-hints`、`POST /v1/invitation-hints/acknowledgement`）を作り、`createApp` に載せる。
+  - 完了条件: Worker テストで、応答の形、`no-store`、認証と退会中の扱い、ログに区間と友達の識別子が出ないことが通る。
+  - _Requirements: 3.1, 3.4, 6.3_
+  - _Depends: 1.2_
+
+- [ ] 3. iOS でヒントを表示し、お誘いにつなげる
+- [ ] 3.1 ヒントの取得と方針を作る (P)
+  - `InvitationHints` の Domain・Policy・Port・Backend Adapter と、`TimeCandidate.Kind.hint(friendID:)`、ヒントを候補の先頭に置く `TimeCandidatePolicy` の引数を作る。
+  - 完了条件: Swift Testing で、3件・2件の上限、開始の順、終わったヒントと承認済みでない相手の除外、ヒントが先頭で既存の候補が残ること、Adapter の要求と応答が通る。
+  - _Requirements: 4.1, 4.3, 4.4_
+  - _Boundary: InvitationHintPolicy, BackendInvitationHintAdapter, TimeCandidatePolicy_
+  - _Depends: 2_
+- [ ] 3.2 i ボタンと暇の意味づけの説明を置く (P)
+  - DesignSystem の `InfoButton`、`AvailabilityMeaningSheet` を作り、登録前の説明・暇の登録画面・予定タブのあなたの暇の見出しに短い一文と i ボタンを置く。「非公開」の表示（`あなたの暇（非公開）`、`参加OKするまで非公開`、`非公開で登録`、作成画面の説明、`AvailabilityFormatting` の説明）を外す。
+  - 完了条件: アプリの文字列に「非公開」の表示が残らないことを検査するテストが通り、i ボタンの44pt と VoiceOver のラベルを確かめる。Simulator で3か所を確かめる。
+  - _Requirements: 6.1, 6.2_
+  - _Boundary: InfoButton, AvailabilityMeaningSheet_
+- [ ] 3.3 誘うカードの「合いそう」とヒントの選択を作る
+  - `MatchHintSection`（i ボタンのシートを含む）、ヒントを押したときの選択、AppFeature のヒントの状態と再取得（ホーム表示・引き下げ・フォアグラウンド・暇・お誘い・友達の変更・お誘いの作成後）、取得失敗で区分を出さない処理を作る。ホームの配置は ios-first-match-flow タスク12.1・12.2 と同じ変更として行う。
+  - 完了条件: Reducer テストで、ヒントを押すと友達1人と時間が選ばれること、選択の変更、再取得の契機、失敗で区分が消えること、お知らせの件数に数えないことが通る。Simulator で区分、i ボタンのシート、VoiceOver の読み上げを確かめる。
+  - _Requirements: 4.1, 4.2, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 5.4_
+  - _Depends: 3.1, 3.2_
+- [ ] 3.4 ヒントから送ったお誘いに origin を付ける
+  - `HostingDraft.origin` を作り、作成画面の時間がヒントの候補のまま送られたときだけ `BackendHostingAdapter` が `origin: "hint"` を送る。
+  - 完了条件: Swift Testing で、ヒントのまま送ると `hint`、時間を変えると付けないこと、作成画面が友達と時間を選択済みで開くことが通る。
+  - _Requirements: 5.1, 5.2, 5.3_
+  - _Depends: 3.3, backend-hosting 5_
+- [ ] 3.5 既存の利用者に1度だけ意味づけを確認する
+  - `AvailabilityMeaningPrompt` を作り、`acknowledged == false` のときに1度だけ出して確認の API を呼ぶ。失敗は再試行できる。
+  - 完了条件: Reducer テストで、未確認で1度だけ出ること、成功で閉じること、失敗で閉じずに再試行できることが通る。
+  - _Requirements: 6.3_
+  - _Depends: 3.3_
+- [ ] 3.6 デモでヒントからお誘いまでを体験できるようにする
+  - `HimatchPrototypeScenario` にデモの友達の暇とヒントの応答を加え、提案の処理を消す。ホームのデモの提案の操作を外す。
+  - 完了条件: Prototype シナリオのテストで、ヒント → お誘い → デモの友達の参加OK までが完了し、Release ビルドにデモが含まれないことを確かめる。
+  - _Requirements: 9.1, 9.2_
+  - _Depends: 3.4_
+
+- [ ] 4. 自動提案を削除する
+- [ ] 4.1 自動提案の DB を削除する
+  - migration `202612070004_remove_automatic_scheduling.sql` で前提を確かめ、8つのラッパーを外して元の関数名と権限を戻し、自動提案のトリガー・関数・表を消す。
+  - 完了条件: pgTAP で、前提がないと止まること、適用後に `scheduling_*` の表と関数がないこと、8つの関数の権限が元どおりであることが通る。暇・お誘い・友達・ブロックの既存の pgTAP が全て通る。`automatic_scheduling.test.sql` は削除する。
+  - _Requirements: 7.2, 7.3, 7.4, 7.6_
+  - _Depends: notification 1.3, backend-safety 1.3_
+- [ ] 4.2 Worker から自動提案を削除し、旧 API に終了を返す
+  - `AutomaticScheduling` モジュールと tick、`*/15` の cron を消し、`/v1/automatic-scheduling/*` に 410 `automatic_scheduling_ended` を返す。
+  - 完了条件: Worker テストで、旧経路が認証の有無にかかわらず 410 を返すこと、cron が配送だけになることが通る。
+  - _Requirements: 7.2, 7.5_
+  - _Depends: 4.1, notification 2.3_
+- [ ] 4.3 iOS から自動提案を削除する
+  - `AutomaticScheduling` モジュール、設定シートの自動提案の区分と提案してよい友達の画面、お知らせの提案、友達プロフィールの許可の行、ホームとカレンダーの自動提案の予定、自動提案のテストを消す。
+  - 完了条件: ビルドとテストが通り、アプリに自動提案の型・画面・文字列が残らないことを検索で確かめる。
+  - _Requirements: 7.1_
+  - _Depends: notification 3.4, ios-safety-settings 7, 3.6_
+
+- [ ] 5. 通しで確認し、評価と文書を整える
+  - ローカル DB に全 migration を順に当てて全 pgTAP、Worker のテスト、iOS のテストを流す。Simulator のデモでヒントからお誘い・参加OKまでを確かめる。
+  - 小規模検証で、暇が重なる時間として伝わることへの受け止めを確かめる質問と、評価のビューの読み方を `docs/` に書く。`docs/architecture/api-contracts.md` を更新する。
+  - STG と実機での確認は配備の許可を得てから行い、未実施なら成功と記録しない。
+  - 完了条件: 文書が更新され、検証結果が research.md に記録されている。
+  - _Requirements: 8.1, 8.3_
+  - _Depends: 1.3, 4.2, 4.3_

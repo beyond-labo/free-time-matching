@@ -1,9 +1,9 @@
 {
   "feature_name": "backend-safety",
   "created_at": "2026-12-06T18:00:00+09:00",
-  "updated_at": "2026-12-06T22:30:00+09:00",
+  "updated_at": "2026-12-06T23:00:00+09:00",
   "language": "ja",
-  "phase": "design-approved",
+  "phase": "tasks-generated",
   "approvals": {
     "requirements": {
       "generated": true,
@@ -14,7 +14,7 @@
       "approved": true
     },
     "tasks": {
-      "generated": false,
+      "generated": true,
       "approved": false
     }
   },
@@ -36,6 +36,7 @@
       ".kiro/specs/backend-safety/design.md": "3159f7f4926873df895c9a855b81ed48ae7cb44fc06a046dc8c7d11b766353e0",
       ".kiro/specs/backend-safety/requirements.md": "6a1f40407e5f1e8ba0377630e843d91948016542300062ad448e05576fa5d9c7",
       ".kiro/specs/backend-safety/research.md": "1edc2d29adeef1299e998a33f518f6e4440123d4dd756e549f1a9c80819b3972",
+      ".kiro/specs/backend-safety/tasks.md": "716668c4315cd3e25d9f29456b53696ec44a082bf1b17d9997b8c46d84157d0d",
       ".kiro/specs/backend-user-account-management/brief.md": "4edb2a5fadf8d2789acaa552f3c879bf1c38ff74ed522f9c081ceee90fddf8ad",
       ".kiro/specs/backend-user-account-management/design.md": "858e07912520c41214c879fd90dafc1e92103435c38284d605d85457ddc5d289",
       ".kiro/specs/backend-user-account-management/requirements.md": "85b8fb22a0ccf556a409e95a999a1caa63616ba3b4c41a83684bf09e648f17fa",
