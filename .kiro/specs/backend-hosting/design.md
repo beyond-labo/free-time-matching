@@ -25,10 +25,10 @@ Hosting は募集と受信者別の回答を所有する。Worker は JWT を検
 
 ## Boundary Commitments
 
-- **Owns**: 募集、招待先、回答、取消、役割別投影、再送とversion競合。
-- **Out**: 予定確定、Push、グループの定義、友達の暇の公開。
-- **Dependencies**: Availability の本人区間操作、Friendship の承認済み関係、Auth のJWT本人境界。
-- **Revalidation**: Availability RPC、Friendship の成立条件、iOS受信箱の契約が変わった場合。
+- **Owns**: 募集、招待先、回答、取消、役割別投影、再送とversion競合、招待を受けたことの通知行と配信予約の作成（Requirement 7）。
+- **Out**: 予定確定、招待の受信以外のプッシュ、アイコンのバッジ、Android への配信、グループの定義、友達の暇の公開。端末登録、APNs 送信、再送、無効な端末の停止は自動提案の通知基盤が所有する。
+- **Dependencies**: Availability の本人区間操作、Friendship の承認済み関係、Auth のJWT本人境界、[自動提案の通知基盤](../automatic-friend-scheduling/design.md)（`private.scheduling_notifications`・`scheduling_devices`・`scheduling_deliveries` と配送 Worker）。
+- **Revalidation**: Availability RPC、Friendship の成立条件、iOS受信箱の契約、通知基盤の通知・配送テーブルや配送 RPC が変わった場合。
 
 ## API and Data Flow
 
@@ -44,8 +44,17 @@ Hosting は募集と受信者別の回答を所有する。Worker は JWT を検
 - RLSとRPCの本人判定を重ねる。ホスト投影は参加OK以外の受信者行を返さず、未回答・辞退・友達の暇を推測できる件数も返さない。
 - 募集の有効期限は候補開始とし、読取時にも期限切れとして扱う。募集中の候補に触れる Availability 減算はDBで拒否する。
 
+## 招待の受信通知
+
+- 通知基盤の `private.scheduling_notifications` に `hosting_id`（`public.hostings` 参照、削除で連鎖削除）を追加し、`proposal_id` を任意にする。種類に `invitation` を加え、`invitation` は `hosting_id` だけ、他の種類は `proposal_id` だけを持つ制約と、`(user_id, hosting_id, kind)` の一意制約を置く。
+- `public.hosting_invitations` の AFTER INSERT トリガーが、招待された人が有効なアカウントのとき通知行を1件作り、その人の有効な端末ごとに配信行を作る。招待の挿入と同じトランザクションなので、作成の失敗で通知も消え、同じ operationID の再送は招待を挿入しないため通知も重複しない。ブロック関係と退会済みの宛先は既存のガードで招待自体が拒否される（Requirement 7.2）。ホスト本人は招待先に入らない。
+- 自動提案の snapshot の `notifications` は `proposal_id` がある行だけを返し、iOS の自動提案の契約を変えない。
+- 配送 Worker は `automatic_scheduling_delivery_claim()` が返す `kind` に `invitation` を受け付け、本文は「新しいお誘いが届きました。アプリで確認してください。」の固定文だけにする。ホスト名、候補区間、開催形態、カテゴリ、エリアは配送行にも本文にも持たない。端末停止、退会、無効なトークンでの停止は通知基盤の既存処理に従う。
+- 配備は Worker を先に、migration を後にする。古い Worker は未知の種類を拒否するため、逆順では配信が lease 切れの再試行を繰り返す。
+
 ## Testing
 
 - Worker: JSON/時刻/target検証、role別投影、認証失敗、競合と依存障害。
-- DB: 原子的作成、別actor拒否、友達全員への保存、辞退秘匿、部分回答、操作ID再送、version競合、取消と削除guard。
+- DB: 原子的作成、別actor拒否、友達全員への保存、辞退秘匿、部分回答、操作ID再送、version競合、取消と削除guard。招待ごとの通知行と有効な端末への配信行、ホストへの通知なし、再送で重複しないこと、自動提案の snapshot に招待の通知が混ざらないこと。
+- Worker（通知）: `invitation` の配送を受け付け、本文に募集の内容を含めないこと。
 - Staging: 配備後に独立した2アカウントで送信・受信・回答を確認し、未実施なら成功と記録しない。

@@ -122,6 +122,7 @@ public RPC名は `automatic_scheduling_snapshot/settings/permission/respond/canc
 ### 通知
 
 アプリ内通知は提案・確定・取消のtransactionで保存し、APNs配送はoutboxで分離する。device登録以後の通知だけを端末へ配送する。
+同じ通知・配送テーブルと配送 Worker は手動のお誘いの受信通知（種類 `invitation`、`hosting_id` を持ち `proposal_id` は空）にも使う。その行の作成は [backend-hosting](../backend-hosting/design.md)「招待の受信通知」が所有し、自動提案の snapshot には `proposal_id` のある通知だけを返す。
 `automatic_scheduling_delivery_claim()` はサービス専用で最大50件を5分leaseし、`{id,token,environment,kind}`を返す。`automatic_scheduling_delivery_finish(p_id,p_outcome)`でsent/retry/invalid_tokenを処理する。配送IDは通知×端末で一意、APNs collapse IDに用いる。
 APNS_TEAM_ID/KEY_ID/PRIVATE_KEY/TOPICを使いES256でtokenを署名する。本文は汎用の更新案内のみ。無効tokenを停止し、一時失敗は再送する。資格情報なしで配信成功にはしない。
 iOSは明示操作でOS許可を求め、token/environmentを本人へ登録する。ログアウト時に無効化し、本人変更で他者へ届かないようDB側でもtoken所有者を一意にする。Pushから開いた場合はアプリで認証・最新状態を取得する。

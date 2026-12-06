@@ -44,4 +44,12 @@ kiro:
   - _Boundary: HostingValidation_
   - _Depends: 1, 2, 3_
 
+- [ ] 5. お誘いのプッシュ通知を開いたときの導線と設定の説明を整える
+  - お誘いの通知を開くと、最新状態を取り直してからお知らせを開き、返事が必要なお誘いを「要対応」に出す。取消・期限切れのお誘いには返事の操作を出さない。
+  - 設定シートの通知の説明に、自動提案とお誘いが届いたときに通知することを示す。
+  - 完了条件: Swift Testing で通知の開封から再取得とお知らせ表示までを確認し、Simulator で通知の開封からお知らせが開くことを確かめる。実 APNs・実機での受信は未実施として区別する。
+  - _Requirements: 6.5, 6.6, 6.7, 6.8_
+  - _Boundary: SchedulingAppDelegate, AppView, AppFeature, SchedulingNotificationSettingsView_
+  - _Depends: backend-hosting task 4_
+
 旧タスクの予定確定・離脱は今回の実装完了条件から外す。現行Releaseで提供しているとは報告しない。

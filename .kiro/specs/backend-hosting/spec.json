@@ -1,13 +1,13 @@
 {
   "feature_name": "backend-hosting",
   "created_at": "2026-09-26T16:10:00+09:00",
-  "updated_at": "2026-12-06T12:00:00+09:00",
+  "updated_at": "2026-12-06T13:00:00+09:00",
   "language": "ja",
   "phase": "tasks-generated",
   "approvals": {
     "requirements": {
       "generated": true,
-      "approved": false
+      "approved": true
     },
     "design": {
       "generated": true,
@@ -20,17 +20,8 @@
   },
   "ready_for_implementation": false,
   "freshness": {
-    "status": "needs-sync",
-    "pending": [
-      {
-        "path": ".kiro/specs/backend-hosting/design.md",
-        "reason": "Requirement 7（招待の受信通知）を追加した。design.md と tasks.md に通知行の保存と配信予約が未反映"
-      },
-      {
-        "path": ".kiro/specs/backend-hosting/tasks.md",
-        "reason": "Requirement 7（招待の受信通知）を追加した。design.md と tasks.md に通知行の保存と配信予約が未反映"
-      }
-    ],
+    "status": "current",
+    "pending": [],
     "checked_inputs": {
       ".kiro/specs/automatic-friend-scheduling/brief.md": "bbbf69c963c5a99ddd010fe3fe349af9c03506a92918cdf244b03b993addd105",
       ".kiro/specs/automatic-friend-scheduling/requirements.md": "a20e8af3ccb13fed5aed4d5529b134d92381bf62571e2b8c9f1c827076a6f145",
