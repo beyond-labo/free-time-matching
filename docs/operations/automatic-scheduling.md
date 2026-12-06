@@ -7,25 +7,11 @@
 既存のSupabase認証・友達・暇APIに追加migrationを適用した環境で利用します。既存利用者と新規利用者の自動提案は初期オフです。設定の全体許可と、友達プロフィールの個別許可を両者が有効にして初めて対象になります。
 本人の通常APIは利用者JWTを使います。定期処理と通知配送だけがサービス資格情報を使います。サービス用RPCをクライアントから呼ばないでください。
 
-Cloudflareのstaging/production別Cronは15分ごとです。許可と暇の変更も検出の契機です。Cronは共通時間の検出・期限と条件の再評価後、通知配送を試みます。tickが失敗した場合も、既存通知の配送処理は独立して試みます。
+Cloudflareのstaging/production別Cronは15分ごとです。許可と暇の変更も検出の契機です。通知の配送は2026-12-07の通知の migration から別の毎分の Cron に分かれ、自動提案の通知は配送しません（[通知の運用](notification.md)）。
 
 ## 通知配信の準備
 
-Backendの環境に次を4つまとめて設定します。ローカルは無視対象の `.dev.vars`、配備時はGitHub EnvironmentのSecretsとVariablesからWorkerへ渡します。
-
-| 値 | 保存先 | 用途 |
-| --- | --- | --- |
-| APNS_TEAM_ID | Secret | APNs署名のissuer |
-| APNS_KEY_ID | Secret | APNs署名キーID |
-| APNS_PRIVATE_KEY | Secret | ES256のp8鍵。ログへ出さない |
-| APNS_TOPIC | Variable | `com.beyond-labo.aimano` |
-
-4つとも未設定ならPush配送を保留し、アプリ内通知は引き続き利用できます。一部だけ設定すると設定エラーとして扱います。設定がない状態をPush配信成功とは扱いません。
-既存Workerから配信を停止する場合、GitHub側の値を空にするだけで既存WorkerのSecretが削除されるとは限りません。明示的にWorker側の設定を停止し、アプリ内通知の利用と切り分けて確認します。
-
-iOSのAPNs capability、署名profile、Bundle ID、環境が一致する必要があります。Debugはsandbox、配布構成はproductionの端末tokenを登録します。通知の明示許可で登録し、拒否しても受信箱から回答できます。通知本文に相手名・暇時間を入れません。
-
-通知は業務transactionで保存し、端末登録後の通知だけを配送キューへ入れます。leaseの期限切れで再試行し、同じ配送IDをAPNs collapse IDに使います。送信後に完了保存が失敗した場合の再送があり得るため、Pushの受信を業務状態の正本にはしません。
+APNs の設定、配送の仕組み、配備の順番は [通知の運用](notification.md) に移りました。
 
 ## ローカルと実環境の検証
 

@@ -20,7 +20,7 @@ kiro:
     - supabase/migrations/202610300001_automatic_scheduling.sql
     - supabase/migrations/202612060001_hosting_invitation_notification.sql
     - apps/backend/src/Notification/Application/UseCase/DeliverNotifications.ts
-    - apps/ios/Himatch/AutomaticScheduling/Infrastructure/Adapter/SchedulingPushAdapter.swift
+    - apps/ios/Himatch/Notification/Infrastructure/Adapter/PushRegistrationAdapter.swift
 ---
 
 # Design Document
@@ -329,11 +329,11 @@ flowchart TB
 1. migration（1トランザクション、`private.scheduling_lock()` を取って旧 Worker の取り出しと直列化する）。
    - 新しい表・関数・RPC を作り、種類 `hosting_invitation` を登録する。
    - `scheduling_devices` を全て移す（所有者・環境・有効、8.1）。
-   - `kind = 'invitation'` の通知を `hosting_invitation`・`hosting` として id を保って移し、その `pending`・`leased` の配送を id・状態・lease を保って移す。その後、旧表から招待の通知を消す（配送は cascade で消える、8.2）。
+   - `kind = 'invitation'` の通知を `hosting_invitation`・`hosting` として id を保って移し、その `pending`・`leased` の配送を id・状態・lease を保って移す。その後、旧表の端末を無効にし、旧表の未配信を全て `stopped` にする（8.2）。旧表の行は消さず、自動提案の削除の migration で表ごと消す（破壊的な変更を contract の migration に分ける運用、`docs/operations/supabase-auth.md`）。
    - 自動提案の種類（proposal・confirmed・cancelled）は移さない（8.3）。
    - トリガー `scheduling_notify_hosting_invitation` を消し、backend-hosting のトリガー `hosting_invitation_notify`（`private.notification_request(invitee, 'hosting_invitation', 'hosting', hosting_id)`）と、`hostings` の削除時の `private.notification_withdraw('hosting', id)` を置く。
    - `public.automatic_scheduling_device` を、`notification_device` と同じ処理を呼んでから自動提案の snapshot を返す形に置き換える（8.5）。
-2. Worker を配備し、`notification_delivery_claim` から取り出す。migration から配備までに作られた招待の通知は新しい表で待ち、配備後に届く。旧 Worker は旧表から取り出し続けるが、招待の行はもう旧表にないため二重に送らない。移行の直前に旧 Worker が lease を取った行は、新しい表でも同じ id の `leased` として残り、lease 切れの再送は同じ collapse id で重複表示にならない（8.4）。
+2. Worker を配備し、`notification_delivery_claim` から取り出す。migration から配備までに作られた招待の通知は新しい表で待ち、配備後に届く。旧 Worker は旧表から取り出し続けるが、旧表の未配信は全て `stopped` なので二重に送らない。移行の直前に旧 Worker が lease を取った行は、新しい表でも同じ id の `leased` として残り、lease 切れの再送は同じ collapse id で重複表示にならない（8.4）。
 3. 自動提案の通知は、この migration の後は配送されない。旧表・旧 RPC・自動提案の種類は invitation-hints の削除で消す。
 
 ロールバックは、新しい Worker を戻す前に migration を戻さない。新しい表が残っていれば、旧 Worker が動いていても招待の通知は失われず、遅れて届く。

@@ -16,8 +16,6 @@ struct AutomaticSchedulingFeature {
         var error: String?
         var message: String?
         var reportReceipt: UUID?
-        var notificationMessage: String?
-        var isRegisteringNotifications = false
         var canMutate: Bool { ownerID != nil && snapshot != nil && !isSending && pendingCommand == nil }
     }
 
@@ -31,10 +29,6 @@ struct AutomaticSchedulingFeature {
         case send(SchedulingCommand)
         case retry
         case mutationCompleted(SchedulingSnapshot, SchedulingCommand, owner: String, revision: Int)
-        case requestNotifications
-        case disableNotifications
-        case notificationsCompleted(String, owner: String)
-        case notificationsFailed(SchedulingFailure, owner: String)
         case delegate(Delegate)
         enum Delegate: Equatable { case authenticationInvalidated, safetyChanged }
     }
@@ -122,40 +116,6 @@ struct AutomaticSchedulingFeature {
                     state.message = failure.localizedDescription
                     return .send(.refresh)
                 }
-                return .none
-            case .requestNotifications, .disableNotifications:
-                guard let owner = state.ownerID, !state.isRegisteringNotifications else { return .none }
-                state.isRegisteringNotifications = true
-                let disabling = action == .disableNotifications
-                return .run { send in
-                    do {
-                        if disabling {
-                            try await effects.disableDevice(owner)
-                            await send(.notificationsCompleted("この端末の通知を停止しました。", owner: owner))
-                            return
-                        }
-                        let allowed = try await effects.requestNotifications(owner)
-                        await send(.notificationsCompleted(allowed ? "通知を有効にしました。" : "通知は許可されていません。受信箱から利用できます。", owner: owner))
-                    } catch {
-                        await send(.notificationsFailed(error as? SchedulingFailure ?? .unavailable, owner: owner))
-                    }
-                }
-            case let .notificationsFailed(failure, owner):
-                guard state.ownerID == owner else { return .none }
-                state.isRegisteringNotifications = false
-                if failure == .unauthorized {
-                    state.snapshot = nil
-                    state.pendingCommand = nil
-                    state.operationID = nil
-                    state.error = failure.localizedDescription
-                    return .send(.delegate(.authenticationInvalidated))
-                }
-                state.notificationMessage = "通知登録を確認できません。再試行できます。受信箱は引き続き利用できます。"
-                return .none
-            case let .notificationsCompleted(message, owner):
-                guard state.ownerID == owner else { return .none }
-                state.isRegisteringNotifications = false
-                state.notificationMessage = message
                 return .none
             case .delegate: return .none
             }

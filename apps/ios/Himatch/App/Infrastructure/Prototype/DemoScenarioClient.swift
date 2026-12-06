@@ -37,10 +37,7 @@ struct DemoScenarioClient: Sendable {
             simulateAcceptance: { await scenario.simulateAcceptance(hostingID: $0) },
             scheduling: AutomaticSchedulingEffects(
                 load: { _ in await scenario.schedulingSnapshot() },
-                execute: { command, _, _ in try await scenario.executeScheduling(command) },
-                requestNotifications: { _ in false },
-                synchronizeDevice: { _ in },
-                disableDevice: { _ in }
+                execute: { command, _, _ in try await scenario.executeScheduling(command) }
             ),
             simulateProposal: { await scenario.simulateProposal() },
             simulatePeerAcceptance: { await scenario.simulatePeerAcceptance(proposalID: $0) }
@@ -54,10 +51,7 @@ extension AutomaticSchedulingEffects {
         let key = FirstMatchLocalStore.demoAccountKey
         return Self(
             load: { owner in try await (owner == key ? demo : live).load(owner) },
-            execute: { command, operationID, owner in try await (owner == key ? demo : live).execute(command, operationID, owner) },
-            requestNotifications: { owner in try await (owner == key ? demo : live).requestNotifications(owner) },
-            synchronizeDevice: { owner in try await (owner == key ? demo : live).synchronizeDevice(owner) },
-            disableDevice: { owner in try await (owner == key ? demo : live).disableDevice(owner) }
+            execute: { command, operationID, owner in try await (owner == key ? demo : live).execute(command, operationID, owner) }
         )
     }
 }

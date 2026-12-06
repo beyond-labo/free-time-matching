@@ -5,6 +5,7 @@ import Foundation
 struct AppFeature {
     private enum CancelID: Hashable {
         case friendship
+        case openedNotifications
     }
 
     @ObservableState
@@ -47,6 +48,9 @@ struct AppFeature {
 
         var homeTimeline = HomeTimelineFeature.State()
         var automaticScheduling = AutomaticSchedulingFeature.State()
+        var notificationSettings = NotificationSettingsFeature.State()
+        /// An opened notification that arrived before the signed-in main screen was ready.
+        var pendingOpenedNotification: OpenedNotification?
         @Presents var availabilityEditor: AvailabilityEditorFeature.State?
         var calendarPresented = false
         var hostingLoadError = false
@@ -187,8 +191,9 @@ struct AppFeature {
         case cancelHosting(UUID)
 
         case showInbox(Bool)
-        /// A push notification (automatic proposal or received invitation) was opened (ios-hosting 6.7).
-        case notificationOpened
+        /// A push notification was opened (notification 7.1, ios-hosting 6.7).
+        case notificationOpened(OpenedNotification)
+        case notificationSettings(NotificationSettingsFeature.Action)
         case showAddFriend(Bool)
         case inviteCodeChanged(String)
         case reloadFriendships
@@ -240,6 +245,7 @@ struct AppFeature {
     @Dependency(\.continuousClock) var clock
     @Dependency(\.systemActionHandoffClient) var systemActionHandoffClient
     @Dependency(\.automaticSchedulingEffects) var schedulingEffects
+    @Dependency(\.notificationEffects) var notificationEffects
 
     var body: some ReducerOf<Self> {
         Scope(state: \.homeTimeline, action: \.homeTimeline) {
@@ -247,6 +253,9 @@ struct AppFeature {
         }
         Scope(state: \.automaticScheduling, action: \.automaticScheduling) {
             AutomaticSchedulingFeature()
+        }
+        Scope(state: \.notificationSettings, action: \.notificationSettings) {
+            NotificationSettingsFeature()
         }
         firstMatchCore
             .ifLet(\.$composer, action: \.composer) { InvitationComposerFeature() }
@@ -263,8 +272,11 @@ struct AppFeature {
         Reduce { state, action in
             let client = business(for: state)
             switch action {
-            case .automaticScheduling(.delegate(.authenticationInvalidated)):
+            case .automaticScheduling(.delegate(.authenticationInvalidated)),
+                 .notificationSettings(.delegate(.authenticationInvalidated)):
                 return .send(.authenticationInvalidated("サインインし直してください。"))
+            case .notificationSettings:
+                return .none
             case .automaticScheduling(.delegate(.safetyChanged)):
                 return .merge(.send(.reloadFriendships), .send(.reloadHostings))
             case .automaticScheduling:
@@ -313,9 +325,7 @@ struct AppFeature {
                 return .merge(
                     .send(.reloadAvailability), .send(.reloadHostings),
                     .send(.automaticScheduling(.activate(schedulingOwner))),
-                    .run { [owner = state.authenticationSession?.userID] _ in
-                        if let owner { try? await schedulingEffects.synchronizeDevice(owner) }
-                    },
+                    .run { _ in await notificationEffects.synchronize(schedulingOwner) },
                     .run { send in
                         if let id = await systemActionHandoffClient.pendingOperationID() {
                             await send(.systemActionAvailable(id))
@@ -371,7 +381,13 @@ struct AppFeature {
                         for await change in authenticationClient.stateChanges() {
                             await send(.authenticationStateChanged(change))
                         }
+                    },
+                    .run { send in
+                        for await opened in notificationEffects.openedNotifications() {
+                            await send(.notificationOpened(opened))
+                        }
                     }
+                    .cancellable(id: CancelID.openedNotifications, cancelInFlight: true)
                 )
 
             case let .pendingDeletionRestored(receipt):
@@ -462,7 +478,10 @@ struct AppFeature {
                         .cancel(id: CancelID.friendship),
                         loadProfile(session: session),
                         .run { _ in
-                            if ownerChanged, let previousOwner { await systemActionHandoffClient.invalidate(previousOwner) }
+                            if ownerChanged, let previousOwner {
+                                await systemActionHandoffClient.invalidate(previousOwner)
+                                try? await notificationEffects.disable(previousOwner)
+                            }
                         }
                     )
                 case .signedOut:
@@ -481,7 +500,10 @@ struct AppFeature {
                     state.route = .onboarding
                     state.isLoading = false
                     return .merge(.cancel(id: CancelID.friendship), .run { _ in
-                        if let previousOwner { await systemActionHandoffClient.invalidate(previousOwner) }
+                        if let previousOwner {
+                            await systemActionHandoffClient.invalidate(previousOwner)
+                            try? await notificationEffects.disable(previousOwner)
+                        }
                     })
                 }
 
@@ -501,7 +523,10 @@ struct AppFeature {
                 state.route = .onboarding
                 state.alertMessage = message
                 return .merge(.cancel(id: CancelID.friendship), .run { _ in
-                    if let previousOwner { await systemActionHandoffClient.invalidate(previousOwner) }
+                    if let previousOwner {
+                        await systemActionHandoffClient.invalidate(previousOwner)
+                        try? await notificationEffects.disable(previousOwner)
+                    }
                 })
 
             case let .operationFailed(message):
@@ -543,9 +568,14 @@ struct AppFeature {
                 state.snapshot?.profileName = profile.nickname
                 state.snapshot?.profileIcon = profile.presetIcon.rawValue
                 state.route = .main
-                guard !state.isDemo, state.authenticationSession != nil else { return .none }
+                guard !state.isDemo, let owner = state.authenticationSession?.userID else { return .none }
+                let opened = state.pendingOpenedNotification
+                state.pendingOpenedNotification = nil
                 return .merge(.send(.reloadFriendships), .send(.reloadAvailability), .send(.reloadHostings),
-                              .send(.automaticScheduling(.activate(state.authenticationSession!.userID))))
+                              .send(.automaticScheduling(.activate(owner))),
+                              .send(.notificationSettings(.appeared(owner: owner))),
+                              .run { _ in await notificationEffects.synchronize(owner) },
+                              opened.map { .send(.notificationOpened($0)) } ?? .none)
 
             case .reloadAvailability:
                 guard !state.isDemo, let session = state.authenticationSession else { return .none }
@@ -734,7 +764,7 @@ struct AppFeature {
                             if let owner { await systemActionHandoffClient.invalidate(owner) }
                             var deviceDisableFailed = false
                             if let owner {
-                                do { try await schedulingEffects.disableDevice(owner) }
+                                do { try await notificationEffects.disable(owner) }
                                 catch { deviceDisableFailed = true }
                             }
                             try await authenticationClient.signOut()
@@ -1130,13 +1160,24 @@ struct AppFeature {
                 if !isResponse, state.hostingDetailID == id { state.hostingDetailID = nil }
                 return .none
 
-            case .notificationOpened:
-                // Refresh first; お知らせ then shows only what is still actionable, so cancelled or
-                // expired invitations never offer a reply (ios-hosting 6.2, 6.7).
-                return .concatenate(
-                    .send(.systemActionsForeground),
-                    state.route == .main ? .send(.showInbox(true)) : .none
-                )
+            case let .notificationOpened(opened):
+                guard !state.isDemo else { return .none }
+                guard state.route == .main, let session = state.authenticationSession else {
+                    // Kept until sign-in finishes; a different account still never opens it.
+                    if state.route == .launching || state.authenticationSession != nil {
+                        state.pendingOpenedNotification = opened
+                    }
+                    return .none
+                }
+                // A notification addressed to another account on this device opens nothing (7.2).
+                guard opened.isAddressed(to: session.userID),
+                      let destination = NotificationRouting.destination(for: opened.kind) else { return .none }
+                switch destination {
+                case .inbox:
+                    // Refresh first; お知らせ then shows only what is still actionable, so cancelled or
+                    // expired invitations never offer a reply (ios-hosting 6.2, 6.7).
+                    return .concatenate(.send(.systemActionsForeground), .send(.showInbox(true)))
+                }
 
             case let .showInbox(presented):
                 state.inboxPresented = presented
@@ -1566,6 +1607,7 @@ struct AppFeature {
 
             case let .deletionSubmitted(receipt):
                 if let key = state.accountKey { firstMatchLocalStore.remove(key) }
+                let deletedOwner = state.authenticationSession?.userID
                 resetAccountScopedState(&state)
                 state.accountDeletionReceipt = receipt
                 let schedulingRevision = state.automaticScheduling.revision + 1
@@ -1591,7 +1633,11 @@ struct AppFeature {
                 state.deleteConfirmationPresented = false
                 state.isLoading = false
                 state.route = .deletionAccepted
-                return .cancel(id: CancelID.friendship)
+                // The backend already stopped the devices when it accepted the request; this clears
+                // the local setting and, if the session is still valid, the device row (6.4).
+                return .merge(.cancel(id: CancelID.friendship), .run { _ in
+                    if let deletedOwner { try? await notificationEffects.disable(deletedOwner) }
+                })
 
             case let .deletionSubmissionFailed(message):
                 state.deleteConfirmationPresented = false
@@ -1672,6 +1718,8 @@ struct AppFeature {
     /// Clears everything that belongs to the signed-in account (or the demo) at an account boundary,
     /// and invalidates in-flight results by advancing the revisions (requirement 11).
     private func resetAccountScopedState(_ state: inout State) {
+        state.notificationSettings = .init()
+        state.pendingOpenedNotification = nil
         state.permissionPicker = nil
         state.permissionPickerOrigin = nil
         state.composer = nil

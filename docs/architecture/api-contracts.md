@@ -132,6 +132,14 @@ Availability の応答は `Cache-Control: private, no-store` とし、端末や�
 
 候補開始が回答期限。各操作は actor と操作IDで冪等にし、既存状態の変更は version で競合を検出する。第三者には募集の存在を明かさず、全応答は `Cache-Control: private, no-store` とする。予定の最終確定とPush配信はこの契約に含めない。
 
+## 通知契約
+
+- `PUT /v1/notifications/device` ← `{ token, environment, enabled }` → `{ device: { enabled } }`。Bearer access token の本人の端末を登録・停止する。`token` は 64 桁の16進（大文字は小文字にして保存）、`environment` は `sandbox` または `production`。
+
+所有者は JWT の subject だけで決め、要求に所有者 ID を含めない。登録で別の所有者からトークンが移るときは、前の所有者宛ての未配信を止める。停止は本人が所有するトークンだけを止め、別の利用者へ移ったトークンには何もしない。応答に他の機能の状態を含めない。入力の誤りは `400 notification_invalid`、認証は `401`、退会手続き中は `403 account_deletion_in_progress`、DB の障害は `503`。全ての応答は `Cache-Control: private, no-store` とする。
+
+通知の依頼・配送の取り出し・結果の記録は DB 関数と service role の RPC で、クライアント向けの API を持たない。APNs のペイロードは固定の本文と、表示されない独自キー `kind`・`recipientId` だけを持つ。
+
 ## 現在の配置
 
 HTTP実装は存在しますが、OpenAPI生成スクリプトと生成クライアントはまだ存在しません。初版iOS Adapterはプロフィール、友達関係、削除の固定契約を局所DTOへ変換し、生成経路導入時に置き換えます。

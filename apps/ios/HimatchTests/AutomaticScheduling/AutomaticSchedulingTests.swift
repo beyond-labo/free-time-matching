@@ -22,23 +22,6 @@ struct AutomaticSchedulingFeatureTests {
         }
     }
 
-    @Test("通知登録からの認証失効でも匿名提案を破棄する")
-    func notificationsCannotRetainExpiredSessionData() async {
-        var state = AutomaticSchedulingFeature.State()
-        state.ownerID = "owner"
-        state.snapshot = .empty
-        let store = TestStore(initialState: state) { AutomaticSchedulingFeature() } withDependencies: {
-            $0.automaticSchedulingEffects.requestNotifications = { _ in throw SchedulingFailure.unauthorized }
-        }
-        await store.send(.requestNotifications) { $0.isRegisteringNotifications = true }
-        await store.receive(\.notificationsFailed) {
-            $0.isRegisteringNotifications = false
-            $0.snapshot = nil
-            $0.error = SchedulingFailure.unauthorized.localizedDescription
-        }
-        await store.receive(\.delegate)
-    }
-
     @Test("初期off、友達別許可なし、OK共有なし")
     func initialPrivacy() {
         let state = AutomaticSchedulingFeature.State()
@@ -180,21 +163,6 @@ struct AutomaticSchedulingFeatureTests {
         await store.send(.reset) { $0 = .init(); $0.revision = 1 }
     }
 
-    @Test("Push拒否でも受信箱と回答を利用できる")
-    func notificationsAreOptional() async {
-        var state = AutomaticSchedulingFeature.State()
-        state.ownerID = "owner"; state.snapshot = .empty
-        let store = TestStore(initialState: state) { AutomaticSchedulingFeature() } withDependencies: {
-            $0.automaticSchedulingEffects.requestNotifications = { _ in false }
-        }
-        await store.send(.requestNotifications) { $0.isRegisteringNotifications = true }
-        await store.receive(\.notificationsCompleted) {
-            $0.isRegisteringNotifications = false
-            $0.notificationMessage = "通知は許可されていません。受信箱から利用できます。"
-        }
-        #expect(store.state.canMutate)
-    }
-
     @Test("認証失効では提案を破棄して親へログインを要求する")
     func unauthorizedClearsProposal() async {
         var state = AutomaticSchedulingFeature.State()
@@ -218,7 +186,7 @@ struct AutomaticSchedulingFeatureTests {
         state.snapshot = .empty()
         let store = TestStore(initialState: state) { AppFeature() } withDependencies: {
             $0.authenticationClient.signOut = { signedOut.setValue(true) }
-            $0.automaticSchedulingEffects.disableDevice = { _ in throw SchedulingFailure.unavailable }
+            $0.notificationEffects.disable = { _ in throw NotificationFailure.unavailable }
         }
         await store.send(.logoutTapped) { $0.isLoading = true }
         await store.receive(\.logoutCompleted) {
@@ -243,12 +211,6 @@ struct AutomaticSchedulingFeatureTests {
         #expect(items.first?.kind == .plan)
     }
 
-    @Test("開発とTestFlightのAPNs環境はビルド構成から変換する")
-    func pushEnvironment() throws {
-        #expect(try SchedulingPushEnvironment.apiValue("development") == "sandbox")
-        #expect(try SchedulingPushEnvironment.apiValue("production") == "production")
-        #expect(throws: SchedulingFailure.rejected) { try SchedulingPushEnvironment.apiValue(nil) }
-    }
 }
 
 @Suite("Automatic scheduling HTTP", .serialized)

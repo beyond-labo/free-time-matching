@@ -21,7 +21,8 @@
 | [iOS CI/CD](operations/ios-ci-cd.md) | 署名とTestFlight配布の運用手順 |
 | [Android CI/CD](operations/android-ci-cd.md) | 署名とGoogle Play internal track配布の運用手順 |
 | [iOS初版の実装・リリース判定](operations/ios-first-release-readiness.md) | プロトタイプで検証済みの範囲とリリース前の残件 |
-| [自動提案・予定成立の運用](operations/automatic-scheduling.md) | 相互許可、定期検出、通知設定、DB/実機検証と評価 |
+| [自動提案・予定成立の運用](operations/automatic-scheduling.md) | 相互許可、定期検出、DB/実機検証と評価 |
+| [通知の運用](operations/notification.md) | APNs の設定、配送、配備の順番とロールバック、STG の確認 |
 
 ## 文書の扱い
 

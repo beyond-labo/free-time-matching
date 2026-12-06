@@ -31,30 +31,6 @@ struct SchedulingStatusView: View {
     }
 }
 
-/// Notification settings for automatic proposals. The on/off switch and the friend selection
-/// live in the app's settings sheet (ios-first-match-flow 14.2).
-struct SchedulingNotificationSettingsView: View {
-    /// One device-level setting covers automatic proposals and received invitations (ios-hosting 6.8).
-    static let footer = "自動提案と、友達からのお誘いが届いたときに通知します。通知を許可しなくてもお知らせから利用できます。通知本文に相手名や日時は表示しません。"
-    let store: StoreOf<AutomaticSchedulingFeature>
-    @Environment(\.openURL) private var openURL
-    var body: some View {
-        Section {
-            Button("通知を有効にする") { store.send(.requestNotifications) }
-                .disabled(store.isRegisteringNotifications || store.ownerID == nil)
-            Button("この端末の通知を停止する") { store.send(.disableNotifications) }
-                .disabled(store.isRegisteringNotifications || store.ownerID == nil)
-            Button("OSの通知設定を開く") {
-                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-            }
-            if store.isRegisteringNotifications { ProgressView() }
-            if let message = store.notificationMessage { Text(message).font(.footnote) }
-        } header: { Text("通知") } footer: {
-            Text(SchedulingNotificationSettingsView.footer)
-        }
-    }
-}
-
 struct SchedulingProposalCard: View {
     let store: StoreOf<AutomaticSchedulingFeature>
     let proposal: SchedulingProposal

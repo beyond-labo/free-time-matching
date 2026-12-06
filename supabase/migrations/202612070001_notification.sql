@@ -206,7 +206,8 @@ select q.id,q.notification_id,q.token,q.environment,q.recipient_id,q.status,q.le
 from private.scheduling_deliveries q join private.scheduling_notifications n on n.id=q.notification_id
 where n.kind='invitation' and q.status in ('pending','leased');
 
-delete from private.scheduling_notifications where kind='invitation';
+-- The old outbox keeps its rows until the automatic scheduling removal; stopping every
+-- undelivered row is what keeps the old Worker from sending an invitation twice.
 update private.scheduling_devices set enabled=false;
 update private.scheduling_deliveries set status='stopped',lease_until=null where status in ('pending','leased');
 

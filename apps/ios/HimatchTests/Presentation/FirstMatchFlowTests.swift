@@ -1038,7 +1038,7 @@ struct InvitationNotificationOpenTests {
         client.loadHostings = { ([], [received]) }
         let store = store(snapshot, client: client)
 
-        await store.send(.notificationOpened)
+        await store.send(.notificationOpened(.init(kind: "hosting_invitation", recipientID: "user-1")))
         await store.receive(\.systemActionsForeground)
         await store.receive(\.showInbox)
         await store.receive(\.hostingLoadCompleted)
@@ -1058,27 +1058,29 @@ struct InvitationNotificationOpenTests {
         let store = store(snapshot, client: client)
         #expect(toAnswer(store) == [UUID(121)])
 
-        await store.send(.notificationOpened)
+        await store.send(.notificationOpened(.init(kind: "hosting_invitation", recipientID: "user-1")))
         await store.receive(\.showInbox)
         await store.receive(\.hostingLoadCompleted)
         #expect(store.state.inboxPresented)
         #expect(toAnswer(store).isEmpty)
     }
 
-    @Test("ログイン前に通知を開いてもお知らせは開かない")
+    @Test("ログイン前に通知を開いてもお知らせは開かず、本人の画面が整うまで待つ")
     func openingBeforeMainDoesNotPresentInbox() async {
-        let store = store(AppSnapshot.empty(), client: .productionPlaceholder, route: .onboarding)
-        await store.send(.notificationOpened)
-        await store.receive(\.systemActionsForeground)
+        let store = store(AppSnapshot.empty(), client: .productionPlaceholder, route: .profile)
+        let opened = OpenedNotification(kind: "hosting_invitation", recipientID: "user-1")
+        await store.send(.notificationOpened(opened))
         #expect(!store.state.inboxPresented)
+        #expect(store.state.pendingOpenedNotification == opened)
     }
 
-    @Test("通知設定の説明は自動提案とお誘いの両方を示し、相手名や日時を出さないことを伝える")
-    func settingsFooterNamesBothSources() {
-        let footer = SchedulingNotificationSettingsView.footer
-        #expect(footer.contains("自動提案"))
-        #expect(footer.contains("お誘い"))
-        #expect(footer.contains("相手名や日時は表示しません"))
+    @Test("通知の説明はお誘いの通知だけを示し、相手名や日時を出さないことを伝える")
+    func settingsInfoNamesInvitationsOnly() {
+        let lines = NotificationSettingsSection.infoLines.joined()
+        #expect(lines.contains("お誘い"))
+        #expect(!lines.contains("自動提案"))
+        #expect(lines.contains("相手の名前や日時は通知に出ません"))
+        #expect(NotificationSettingsSection.infoLines.count <= 3)
     }
 }
 

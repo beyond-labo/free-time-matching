@@ -49,7 +49,7 @@ kiro:
     - apps/ios/Himatch/AutomaticScheduling/Application/UseCase/AutomaticSchedulingUseCase.swift
     - apps/ios/Himatch/AutomaticScheduling/Domain/Model/AutomaticSchedulingModels.swift
     - apps/ios/Himatch/AutomaticScheduling/Infrastructure/Adapter/BackendAutomaticSchedulingAdapter.swift
-    - apps/ios/Himatch/AutomaticScheduling/Infrastructure/Adapter/SchedulingPushAdapter.swift
+    - apps/ios/Himatch/Notification/Infrastructure/Adapter/PushRegistrationAdapter.swift
     - apps/ios/Himatch/AutomaticScheduling/Presentation/Dependency/AutomaticSchedulingEffects.swift
     - apps/ios/Himatch/AutomaticScheduling/Presentation/Reducer/AutomaticSchedulingFeature.swift
     - apps/ios/Himatch/AutomaticScheduling/Presentation/View/AutomaticSchedulingView.swift

@@ -40,9 +40,6 @@ struct AppView: View {
         .onReceive(NotificationCenter.default.publisher(for: .systemActionRequested)) { _ in
             store.send(.systemActionsForeground)
         }
-        .onReceive(NotificationCenter.default.publisher(for: .schedulingNotificationOpened)) { _ in
-            store.send(.notificationOpened)
-        }
         .sheet(isPresented: Binding(
             get: { store.route == .main && store.systemActionOperationID != nil },
             set: { if !$0 { store.send(.systemActionDismissed) } }
@@ -445,7 +442,10 @@ private struct SettingsView: View {
                 }
 
                 ProposalSettingsSection(store: store)
-                SchedulingNotificationSettingsView(store: store.scope(state: \.automaticScheduling, action: \.automaticScheduling))
+                if !store.isDemo {
+                    // The demo has no account to register a device for.
+                    NotificationSettingsSection(store: store.scope(state: \.notificationSettings, action: \.notificationSettings))
+                }
 
                 Section("安全") {
                     Label("友達や提案の詳細から通報・ブロックできます", systemImage: "hand.raised.slash")

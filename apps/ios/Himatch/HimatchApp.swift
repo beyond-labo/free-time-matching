@@ -3,7 +3,7 @@ import SwiftUI
 
 @main
 struct HimatchApp: App {
-    @UIApplicationDelegateAdaptor(SchedulingAppDelegate.self) private var appDelegate
+    @UIApplicationDelegateAdaptor(NotificationAppDelegate.self) private var appDelegate
     static let displayName = "アイマノ"
 
     private let store: StoreOf<AppFeature>

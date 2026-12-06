@@ -15,9 +15,6 @@ final class BackendAutomaticSchedulingAdapter: @unchecked Sendable {
             execute: { [self] command, operationID, token in
                 let mutation = Self.mutation(command, operationID: operationID)
                 return try await request(path: mutation.path, method: mutation.method, body: mutation.body, token: token)
-            },
-            registerDevice: { [self] deviceToken, environment, enabled, token in
-                try await request(path: "/device", method: "PUT", body: ["token": deviceToken, "environment": environment, "enabled": enabled], token: token)
             }
         )
     }

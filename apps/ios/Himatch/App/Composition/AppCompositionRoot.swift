@@ -18,6 +18,7 @@ enum AppCompositionRoot {
             $0.deletionStatusTokenStore = runtime.deletionStore
             $0.himatchClient = runtime.business
             $0.automaticSchedulingEffects = runtime.schedulingEffects
+            $0.notificationEffects = runtime.notificationEffects
 #if DEBUG
             // The explicit demo owner is served by the prototype scenario; real accounts use the live effects.
             $0.automaticSchedulingEffects = .routingDemo(live: runtime.schedulingEffects, demo: $0.demoScenarioClient.scheduling)
