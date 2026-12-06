@@ -12,7 +12,9 @@ sources:
     title: Apple API と既存実装の調査
 kiro:
   depends_on:
-    - .kiro/specs/automatic-friend-scheduling/requirements.md
+    - .kiro/specs/invitation-hints/design.md
+    - .kiro/specs/notification/design.md
+    - .kiro/specs/backend-safety/design.md
     - .kiro/specs/ios-siri-actions/requirements.md
     - .kiro/steering/product.md
     - .kiro/specs/ios-app-integration/design.md
@@ -33,12 +35,11 @@ kiro:
     - apps/ios/Himatch/Hosting/Infrastructure/Adapter/BackendHostingAdapter.swift
 ---
 
-## 第一段階での適用（2026-10-30）
+## 第一段階での適用（2026-12-06 改訂）
 
-既存の暇登録・区間削除と手動Hosting音声操作の互換性契約を維持する。第一段階の主導線は自動提案へ置換し、Siriを含む暇登録だけで参加OKを生成しない。確定予定は新機能が所有し、旧Hostingの確定対象外を製品全体へ適用しない。
+既存の暇登録・区間削除と手動のお誘いの音声操作の互換性契約を維持する。Siriを含む暇登録だけで参加OKを生成しない。自動提案の操作は公開しない。
 
-新しい受け入れ条件と実装タスクは [自動提案・予定成立](../automatic-friend-scheduling/requirements.md) と [その実装計画](../automatic-friend-scheduling/tasks.md) を正本とする。既存タスクのチェックは記載された既存契約の証拠であり、新しい提案・確定・通知・安全の達成を示さない。
-
+第一段階の方針は [ロードマップ](../../steering/roadmap.md) の「誘いの後押し」とし、自動提案（automatic-friend-scheduling）は置換済みである。新しい設計と実装計画は [お誘いのヒント](../invitation-hints/design.md)、[通知](../notification/design.md)、[Backend ブロック・通報](../backend-safety/design.md) を正本とする。既存タスクのチェックは記載された既存契約の証拠であり、ヒント・通知・安全の新しい達成を示さない。
 
 # Design Document
 
@@ -166,8 +167,8 @@ actor SystemActionService {
 `ActionPreparation` は `ready(PreparedSystemAction)`、`needsMetadataSelection`、`needsAuthentication`、`needsDisambiguation`、`invalidInput` の排他的な結果。`PreparedSystemAction` は本人 userID、operationID、日時・タイムゾーン、対象 UUID、属性、必要なら expectedVersion と確認内容の fingerprint を持つ。準備は書込をしない。
 
 - 本人識別と実行可否のAccessGateを分離する。`restoredOwnerID` は復元したSupabase sessionのuserIDだけを返し、プロフィール通信の成功を本人識別の条件にしない。AccessGate は端末の保護データ可用性、削除受付済み状態・未解決の削除試行、復元した Supabase session、本人プロフィールを順に確認する。退会受付・不明な削除結果は既存 Root と同じくアクセス停止する。
-- `AvailabilityPolicy.validate` の既存日時検証を使う。OR登録なので重複そのものを invalid にしない。登録区間と接する枠を連鎖的に含む統合対象を調べる。要求範囲に既存枠で覆われない部分があれば、新規部分の未選択カテゴリ・非公開の既定属性も候補へ加える。既存の共有枠が一つだけ接する場合も共有を新規部分へ暗黙継承せず、属性が異なる場合に統合後属性の選択へ引き継ぐ。
-- 募集開始の本人暇属性も同じ統合検証を通し、新規部分は非公開・未選択とする。既存属性を無条件で非公開や共有へ上書きしない。
+- `AvailabilityPolicy.validate` の既存日時検証を使う。OR登録なので重複そのものを invalid にしない。登録区間と接する枠を連鎖的に含む統合対象を調べる。要求範囲に既存枠で覆われない部分があれば、新規部分の未選択カテゴリ・既定の公開設定値（privateUntilAccepted、互換のための保存値）も候補へ加える。既存の共有枠が一つだけ接する場合も共有を新規部分へ暗黙継承せず、属性が異なる場合に統合後属性の選択へ引き継ぐ。
+- 募集開始の本人暇属性も同じ統合検証を通し、新規部分は既定の公開設定値・未選択とする。既存属性を無条件で上書きしない。
 - `HostingDraft` に `availabilityMetadata: HostingAvailabilityMetadata?` を追加する。metadata の category は optional、visibility は必須とする。metadata が存在して category が nil の場合は「明示的な未選択」を意味し、Adapter は draft.category へフォールバックしない。既存の availabilityCategory / availabilityVisibility は移行中の互換入力として維持できるが、Siri と画面の新規作成は必ず明示 metadata を渡す。metadata 自体が未指定の旧呼出しだけで従来の fallback を使い、回帰テストで区別する。Root の属性選択結果も同じ metadata へ変換する。
 - システムが渡した Date は解決済みの絶対時刻として扱い、アプリからシステムの解決前の曖昧さを推測しない。解決時の TimeZone.current を記録し、登録完了の応答に年月日・時刻を含める。Date の絶対時刻を入力時に確定し、Calendar に記録した timezone を設定して15分境界・日付またぎ・期間を検証する。指定値を floor や翌日繰上げで黙って補正しない。確認には年月日とタイムゾーンを含める。
 - 送信は AppRuntime が注入する `businessClientForOwner` factory の本人束縛 Client を使う。各クロージャは session を復元し、その `userID == expectedUserID` を確認してから同じ session の token を Adapter へ渡す。別アカウントへ切り替わっていたら送信せず accountChanged を返す。AccessGate の判定だけで通常の再復元Clientをそのまま呼ばない。Query の認証からHTTP送信まで本人情報を暗黙のグローバルsessionで差し替えない。

@@ -56,7 +56,7 @@ kiro:
 **Objective:** As a 初回利用者, I want アプリで何ができるかを先に知りたい, so that 登録する理由と最初にやることが分かる
 #### Acceptance Criteria
 1. When 未登録状態でアプリを起動した, the iOS app shall 「時間を選ぶ」「友達を誘う」「参加OKで集まる」の3段階を、各段階で利用者がすることの短い説明とともに認証ボタンより前に表示する
-2. The iOS app shall 暇は友達の暇と重なる時間だけが友達のホームに「空いていそう」として伝わり、暇の一覧とカテゴリは伝わらないこと、お誘いでは内容と参加OKした時間が伝わることを登録前画面に表示する（[invitation-hints](../invitation-hints/requirements.md) Requirement 6.1）
+2. The iOS app shall 登録前画面に、暇は重なる時間だけ友達に伝わることを示す短い一文と i ボタンを置き、i ボタンから、暇は友達の暇と重なる時間だけが友達のホームに「空いていそう」として伝わり、暇の一覧とカテゴリは伝わらないこと、お誘いでは内容と参加OKした時間が伝わることを説明する（[invitation-hints](../invitation-hints/requirements.md) Requirement 6.1）
 3. The iOS app shall 登録前画面の既存の認証、規約・プライバシー・問い合わせへの到達、DEBUG デモ開始の導線を維持する
 
 ### Requirement 2: ホームの構成と次の行動
@@ -104,7 +104,7 @@ kiro:
 5. The iOS app shall 初回の会い方を未選択にし、2回目以降は本人が前回送ったお誘いの会い方とエリアを初期値にする
 6. The iOS app shall カテゴリを任意とし、未選択のまま送れるようにする
 7. The iOS app shall 本人の暇へ追加される範囲のカテゴリと公開設定の入力を常時表示せず、新しく追加される範囲を未選択カテゴリとする
-8. If 候補範囲が属性の異なる既存の暇と重なるまたは接する, the iOS app shall 統合後の暇のカテゴリと公開設定を送信前に選ばせ、選ぶまで送信を無効にする
+8. If 候補範囲がカテゴリの異なる既存の暇と重なるまたは接する, the iOS app shall 統合後の暇のカテゴリを送信前に選ばせ、選ぶまで送信を無効にする。公開設定は選ばせない（[ios-availability](../ios-availability/requirements.md) Requirement 3.2）
 9. While 必須項目が不足している, the iOS app shall 送信ボタンを無効にし、不足している項目を文で表示する
 10. The iOS app shall 送信ボタンを画面下部に固定し、送信先の友達の名前を送信前に表示する
 11. The iOS app shall 送信前に、選んだ友達全員へ相手の暇登録の有無に関係なく届くことと、候補時間が本人の暇にも入ることを表示する

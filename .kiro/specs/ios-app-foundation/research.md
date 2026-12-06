@@ -85,6 +85,7 @@ kiro:
 
 ## Change Log
 
+- 2026-12-06: 設計とタスクの自動提案の記述を、[invitation-hints](../invitation-hints/design.md)・[notification](../notification/design.md)・[backend-safety](../backend-safety/design.md) の設計へ同期した。冒頭の第一段階での適用を改め、本文の自動提案の前提を外した。ユーザーの指示（UI が文字だらけにならないよう i ボタンを使う）で、要件 1.1 の説明の置き方を短い文と i ボタンへ改めた。何を説明するかは変えていないため、要件の承認は維持した。
 - 2026-12-06: ユーザーの決定（自動提案をお誘いのヒントに置き換え、通知とブロック・通報を独立させる。[roadmap](../../steering/roadmap.md)）に合わせて要件を同期した。根拠と新しい正本は [invitation-hints](../invitation-hints/requirements.md)、[notification](../notification/requirements.md)、[backend-safety](../backend-safety/requirements.md)。ユーザーが同期の内容を承認した。設計とタスクの自動提案の記述は未同期で、次の設計工程で扱う。
 
 ### 2026-12-05

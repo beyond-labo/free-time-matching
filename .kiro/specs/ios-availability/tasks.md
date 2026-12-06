@@ -9,17 +9,18 @@ sources:
     title: iOS 暇時間設計
 kiro:
   depends_on:
-    - .kiro/specs/automatic-friend-scheduling/requirements.md
+    - .kiro/specs/invitation-hints/design.md
+    - .kiro/specs/notification/design.md
+    - .kiro/specs/backend-safety/design.md
     - .kiro/specs/ios-availability/requirements.md
     - .kiro/specs/ios-availability/design.md
 ---
 
-## 第一段階での適用（2026-10-30）
+## 第一段階での適用（2026-12-06 改訂）
 
-第一段階の新規/編集は非公開固定。自動提案と実確定予定はAutomaticSchedulingの読み取り投影であり、旧Hosting fixtureのDEBUG制限を新しい実予定へ適用しない。暇変更でpendingを再検証するが、確定予定は別取消とする。既存Hostingの募集中削除guardは互換性として維持する。
+新規・編集で公開設定を選ばせず、保存値は既存APIの互換性として送る。暇の伝わり方は短い一文と i ボタン（invitation-hints の `AvailabilityMeaningSheet`）で示し、「非公開」の表示を使わない。カレンダーとリストに自動提案と確定予定を出さない。
 
-新しい受け入れ条件と実装タスクは [自動提案・予定成立](../automatic-friend-scheduling/requirements.md) と [その実装計画](../automatic-friend-scheduling/tasks.md) を正本とする。既存タスクのチェックは記載された既存契約の証拠であり、新しい提案・確定・通知・安全の達成を示さない。
-
+第一段階の方針は [ロードマップ](../../steering/roadmap.md) の「誘いの後押し」とし、自動提案（automatic-friend-scheduling）は置換済みである。新しい設計と実装計画は [お誘いのヒント](../invitation-hints/design.md)、[通知](../notification/design.md)、[Backend ブロック・通報](../backend-safety/design.md) を正本とする。既存タスクのチェックは記載された既存契約の証拠であり、ヒント・通知・安全の新しい達成を示さない。
 
 # Implementation Plan
 

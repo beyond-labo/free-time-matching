@@ -30,6 +30,7 @@ Apple の App Intents はアプリの操作とパラメータを Siri とショ�
 
 ## 変更記録
 
+- 2026-12-06: 設計とタスクの自動提案の記述を、[invitation-hints](../invitation-hints/design.md)・[notification](../notification/design.md)・[backend-safety](../backend-safety/design.md) の設計へ同期した。冒頭の第一段階での適用を改め、本文の自動提案の前提を外した。暇の公開設定の既定値を「非公開」と呼ばず、互換のための保存値として扱う記述にした。音声操作の契約は変えていない。
 - 2026-12-06: ユーザーの決定（自動提案をお誘いのヒントに置き換え、通知とブロック・通報を独立させる。[roadmap](../../steering/roadmap.md)）に合わせて要件を同期した。根拠と新しい正本は [invitation-hints](../invitation-hints/requirements.md)、[notification](../notification/requirements.md)、[backend-safety](../backend-safety/requirements.md)。ユーザーが同期の内容を承認した。設計とタスクの自動提案の記述は未同期で、次の設計工程で扱う。
 
 ### ios-first-match-flow 統合の照合（2026-11-08）

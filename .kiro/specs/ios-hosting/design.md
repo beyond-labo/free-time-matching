@@ -12,9 +12,12 @@ kiro:
     - .kiro/specs/ios-hosting/requirements.md
     - .kiro/specs/ios-availability/design.md
     - .kiro/specs/ios-friendship/design.md
+    - .kiro/specs/invitation-hints/design.md
+    - .kiro/specs/notification/design.md
+    - .kiro/specs/backend-safety/design.md
 ---
 
-> 適用範囲（2026-10-29）: この文書は既存の手動募集・招待・部分回答の互換性契約を記録する。第一段階の中心は [自動提案・予定成立](../automatic-friend-scheduling/requirements.md) へ置換した。本文の「対象外」は手動Hosting境界の対象外を意味し、製品全体の自動確定・通知を後続へ送る判断には使わない。既存タスクの完了は自動提案の達成証拠ではない。
+> 適用範囲（2026-12-06 改訂）: お誘いは第一段階の主導線である。ヒントから開いた作成画面は友達と時間を選択済みにし、`HostingDraft.origin` を送る（[invitation-hints](../invitation-hints/design.md)）。通知の許可・端末登録・開封は [notification](../notification/design.md) が持つ。既存タスクのチェックは記載された既存契約の証拠であり、通知・ヒントの新しい達成を示さない。
 
 
 # Design Document
@@ -31,7 +34,7 @@ Hosting Domain が手動のお誘いと受信者別の返事を所有し、Root 
 
 ### Out of Boundary
 
-- 最終予定確定、お誘いの受信以外のプッシュ、アイコンのバッジ、Android、レート制限、運営処理、自由投稿。招待の認可と通知行の作成は backend-hosting、端末登録と APNs 送信は自動提案の通知基盤が所有する。
+- 最終予定確定、お誘いの受信以外のプッシュ、アイコンのバッジ、Android、レート制限、運営処理、自由投稿。招待の認可と通知の依頼は backend-hosting、通知の許可・端末登録・APNs 送信・開封の処理は notification が所有する。
 
 ### Allowed Dependencies
 
@@ -120,8 +123,8 @@ Privacy response rules:
 | 5.1-5.5 | transition policy, detail | state transition tests |
 | 6.1-6.4 | HomeDashboard, PlansDashboard, HostingDetailView, Inbox, AppFeature | projection tests, push-independent smoke |
 | 6.5-6.6 | backend-hosting Requirement 7、通知基盤の配送 Worker | DB / Worker tests |
-| 6.7 | SchedulingAppDelegate, AppView, AppFeature | 通知を開いたときの再取得とお知らせ表示の reducer test、Simulator での通知の開封 |
-| 6.8 | SchedulingNotificationSettingsView | 説明文の表示 |
+| 6.7 | NotificationAppDelegate（notification）, AppFeature | 通知を開いたときの再取得とお知らせ表示の reducer test、Simulator での通知の開封 |
+| 6.8 | NotificationSettingsSection（notification） | i ボタンのシートの説明 |
 | 7.1-7.4 | HimatchClient commands, AppFeature | idempotency / ambiguity / owner tests |
 
 ## Error and Testing Strategy
@@ -143,7 +146,7 @@ UIで隠すだけでは Q-01/Q-02 を満たさない。API 実装時は認可済
 - 参加者の名前と参加できる時間、候補時間の帯、全員そろう時間、いつもの連絡手段の案内、取消（確認付き）は `HostingDetailView`（`showHostingDetail`）に置き、ホームと予定タブの両方から開く。取消が成功したら詳細を閉じる。
 - 予定タブ（`PlansDashboard`）は、お誘い中と、返事した届いたお誘い（参加OKまたは見送りで終了前のもの）を出し、募集中で期限前なら返事画面から変更・撤回できる。
 - お知らせは Push に依存しない一覧として、要対応・進行中・終了の区分を維持する。
-- お誘いのプッシュ通知は自動提案の通知と同じ端末登録で届く。通知を開くと `SchedulingAppDelegate` が開封を知らせ、`AppView` が `AppFeature.notificationOpened` を送る。Reducer は `systemActionsForeground`（暇・お誘い・自動提案の再取得）を送ってから、main のときだけお知らせを開く（お知らせを開く処理もお誘いを取り直す）。通知の種類で画面を分けず、お誘いへの返事はお知らせの「要対応」から行う。取消・期限切れのお誘いは再取得の結果で「要対応」から外れる。
-- 通知設定（設定シートの「通知」の区分）の説明に、自動提案とお誘いが届いたときに通知することを示す。お誘い専用の許可は置かない。
+- お誘いのプッシュ通知は notification の端末登録で届く。通知を開くと notification の開封の処理が受信者と現在の本人を照合し、ios-app-integration の対応表（`hosting_invitation` → お知らせ）に従って、暇・お誘いを再取得してからお知らせを開く（Requirement 6.7）。
+- 設定シートの「通知」の区分はトグルと i ボタンだけを置き、i ボタンのシートで、お誘いが届いたときに通知することと、通知に内容が出ないことを示す（Requirement 6.8）。お誘い専用の許可は置かない。
 
 区分、遷移、表示の詳細は [ios-first-match-flow の設計](../ios-first-match-flow/design.md)「HomeDashboard」「PlansDashboard」「HostingDetailView」に従う。

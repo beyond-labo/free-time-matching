@@ -11,9 +11,12 @@ kiro:
   depends_on:
     - .kiro/specs/backend-hosting/requirements.md
     - .kiro/specs/backend-hosting/design.md
+    - .kiro/specs/invitation-hints/design.md
+    - .kiro/specs/notification/design.md
+    - .kiro/specs/backend-safety/design.md
 ---
 
-> 適用範囲（2026-10-29）: この文書は既存の手動募集・招待・部分回答の互換性契約を記録する。第一段階の中心は [自動提案・予定成立](../automatic-friend-scheduling/requirements.md) へ置換した。本文の「対象外」は手動Hosting境界の対象外を意味し、製品全体の自動確定・通知を後続へ送る判断には使わない。既存タスクの完了は自動提案の達成証拠ではない。
+> 適用範囲（2026-12-06 改訂）: お誘いは第一段階の主導線である。招待の受信通知は [notification](../notification/design.md) の `private.notification_request` を使い、ブロックの拒否は [backend-safety](../backend-safety/design.md) のガードに従う。ヒントから作られたお誘いは `origin` で記録する（Requirement 8、[invitation-hints](../invitation-hints/design.md)）。既存タスクのチェックは記載された既存契約の証拠であり、通知・安全・ヒントの新しい達成を示さない。
 
 
 # Implementation Plan
@@ -36,11 +39,17 @@ kiro:
   - _Boundary: HostingValidation_
   - _Depends: 1, 2_
 
-- [x] 4. 招待の受信通知を通知基盤へつなぐ
-  - 通知テーブルへ `hosting_id` と種類 `invitation` を追加し、招待の挿入と同じトランザクションで受信者ごとの通知行と有効な端末への配信行を作る。自動提案の snapshot には招待の通知を返さない。
-  - 配送 Worker が `invitation` を受け付け、募集の内容を含まない固定文で APNs へ送る。
-  - 完了条件: pgTAP で通知行・配信行・ホストへの通知なし・再送で重複なし・snapshot の分離を、Worker テストで `invitation` の受付と本文を確認する。実 APNs と STG は未実施として区別する。
-  - 完了の根拠（2026-12-06）: migration `202612060001_hosting_invitation_notification.sql` と pgTAP `hosting_invitation_notification.test.sql`（13件）。ローカル DB へ migration を同じトランザクションで当てて全6ファイルの pgTAP が通過した（ロールバック済み、`supabase test db` での適用は CI に委ねる）。Worker は typecheck と vitest 58件が通過した。ブロック関係・退会済みの宛先は既存ガードで招待自体が拒否されることを既存の pgTAP が示す。実 APNs と STG は未実施。
+- [ ] 4. 招待の受信通知を通知の依頼へ載せ替える
+  - `hosting_invitations` の AFTER INSERT トリガー `hosting_invitation_notify` が `private.notification_request(invitee, 'hosting_invitation', 'hosting', hosting_id)` を呼び、`hostings` の削除で `notification_withdraw` を呼ぶ。旧トリガー `scheduling_notify_hosting_invitation` を置き換える。
+  - 完了条件: pgTAP で招待ごとの通知1件・ホストへの通知なし・再送で重複なし・作成の失敗で通知なし・削除で未配信の停止を確認する。実 APNs と STG は未実施として区別する。
+  - 再評価（2026-12-06）: 旧版（通知テーブルへ `hosting_id` と種類 `invitation` を追加し、自動提案の通知基盤へ直接書く）は migration `202612060001_hosting_invitation_notification.sql` と pgTAP 13件で完了していたが、要件7を通知の依頼の形へ改めたため未完了に戻した。旧版の完了の根拠は git の履歴と research.md に残る。実装は notification の移行 migration と同じ変更で行う。
   - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6_
-  - _Boundary: HostingData, NotificationDelivery_
-  - _Depends: 1, automatic-friend-scheduling task 4_
+  - _Boundary: HostingData_
+  - _Depends: 1, notification（移行 migration）_
+
+- [ ] 5. ヒント由来の記録を加える
+  - `hostings.origin`（manual・hint）と `hosting_create` の `p_origin` 引数を加え、再送の payload に含める。`POST /v1/hostings` の任意の `origin` を検証して渡す。役割別の投影に `origin` を含めない。
+  - 完了条件: pgTAP で保存・再送の比較・投影に出ないことを、Worker テストで入力検証を確認する。
+  - _Requirements: 8.1, 8.2, 8.3_
+  - _Boundary: HostingData, HostingApi_
+  - _Depends: 1_

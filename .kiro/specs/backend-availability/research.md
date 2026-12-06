@@ -129,6 +129,7 @@ kiro:
 
 ## Change Log
 
+- 2026-12-06: 設計とタスクの自動提案の記述を、[invitation-hints](../invitation-hints/design.md)・[notification](../notification/design.md)・[backend-safety](../backend-safety/design.md) の設計へ同期した。冒頭の第一段階での適用を改め、本文の自動提案の前提を外した。暇の API とテーブルは変えず、ヒントの照合は invitation-hints が読み取りだけで行う。完了済みタスクの意味は変わらない。
 - 2026-12-06: ユーザーの決定（自動提案をお誘いのヒントに置き換え、通知とブロック・通報を独立させる。[roadmap](../../steering/roadmap.md)）に合わせて要件を同期した。根拠と新しい正本は [invitation-hints](../invitation-hints/requirements.md)、[notification](../notification/requirements.md)、[backend-safety](../backend-safety/requirements.md)。ユーザーが同期の内容を承認した。設計とタスクの自動提案の記述は未同期で、次の設計工程で扱う。
 
 - 2026-09-26: ユーザーが暇を2値の時間集合としてOR統合し、選択した時間を複数枠から差し引く操作を確定した。旧ID指定PUTの重複拒否は互換用に残し、新しい本人区間APIで原子的な統合・減算を行う。募集中候補との削除競合はDBで拒否する。根拠は会話の計画承認と Requirement 8。

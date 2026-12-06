@@ -46,6 +46,7 @@ kiro:
 
 ## Change Log
 
+- 2026-12-06: 設計とタスクの自動提案の記述を、[invitation-hints](../invitation-hints/design.md)・[notification](../notification/design.md)・[backend-safety](../backend-safety/design.md) の設計へ同期した。冒頭の第一段階での適用を改め、本文の自動提案の前提を外した。通知の開封と設定の区分を notification のモジュールへ移した。タスク5は旧構成の説明文（自動提案を含む）での完了だったため、Requirement 6.8 を証明しないとして未完了に戻した。6.5〜6.7 の確認済みの記録は残す。
 - 2026-12-06: ユーザーの決定（自動提案をお誘いのヒントに置き換え、通知とブロック・通報を独立させる。[roadmap](../../steering/roadmap.md)）に合わせて要件を同期した。根拠と新しい正本は [invitation-hints](../invitation-hints/requirements.md)、[notification](../notification/requirements.md)、[backend-safety](../backend-safety/requirements.md)。ユーザーが同期の内容を承認した。設計とタスクの自動提案の記述は未同期で、次の設計工程で扱う。
 
 - 2026-12-06: Simulator（iPhone 17、デモの友達がいる状態、通知許可は検証用の一時変更で取得）で `simctl push` のお誘いの通知を開いたところ、アプリが異常終了した。原因は `SchedulingAppDelegate` の async 版 `userNotificationCenter(_:didReceive:)` で、UIKit の完了処理がメインスレッド外で再開され assertion で落ちていた（自動提案の通知の開封も同じ経路）。completion handler 版に替え、メインスレッドで開封を知らせてから完了を返すよう直した。修正後、バックグラウンドからの開封でお知らせが開き「要対応」にお誘いが出ること、終了状態からの開封で異常終了しないことを確認し、タスク5を完了にした。ログイン済みの実アカウントで終了状態から開いたときの表示、実 APNs・実機・STG での受信は未実施。

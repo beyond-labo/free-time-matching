@@ -11,9 +11,12 @@ kiro:
   depends_on:
     - .kiro/specs/ios-hosting/requirements.md
     - .kiro/specs/ios-hosting/design.md
+    - .kiro/specs/invitation-hints/design.md
+    - .kiro/specs/notification/design.md
+    - .kiro/specs/backend-safety/design.md
 ---
 
-> 適用範囲（2026-10-29）: この文書は既存の手動募集・招待・部分回答の互換性契約を記録する。第一段階の中心は [自動提案・予定成立](../automatic-friend-scheduling/requirements.md) へ置換した。本文の「対象外」は手動Hosting境界の対象外を意味し、製品全体の自動確定・通知を後続へ送る判断には使わない。既存タスクの完了は自動提案の達成証拠ではない。
+> 適用範囲（2026-12-06 改訂）: お誘いは第一段階の主導線である。ヒントから開いた作成画面は友達と時間を選択済みにし、`HostingDraft.origin` を送る（[invitation-hints](../invitation-hints/design.md)）。通知の許可・端末登録・開封は [notification](../notification/design.md) が持つ。既存タスクのチェックは記載された既存契約の証拠であり、通知・ヒントの新しい達成を示さない。
 
 
 # Implementation Plan
@@ -44,13 +47,15 @@ kiro:
   - _Boundary: HostingValidation_
   - _Depends: 1, 2, 3_
 
-- [x] 5. お誘いのプッシュ通知を開いたときの導線と設定の説明を整える
+- [ ] 5. お誘いのプッシュ通知を開いたときの導線と設定の説明を整える
   - お誘いの通知を開くと、最新状態を取り直してからお知らせを開き、返事が必要なお誘いを「要対応」に出す。取消・期限切れのお誘いには返事の操作を出さない。
-  - 設定シートの通知の説明に、自動提案とお誘いが届いたときに通知することを示す。
+  - 設定シートの通知の区分（notification の `NotificationSettingsSection`）の i ボタンのシートで、お誘いが届いたときに通知することと、通知に内容が出ないことを示す。
   - 完了条件: Swift Testing で通知の開封から再取得とお知らせ表示までを確認し、Simulator で通知の開封からお知らせが開くことを確かめる。実 APNs・実機での受信は未実施として区別する。
   - 完了（2026-12-06）: `AppFeature.notificationOpened` と通知設定の説明を実装し、Swift Testing（新規4件を含む）が通過した。Simulator（iPhone 17、デモ）で、ホームの「やること」、鈴の件数、お知らせの「要対応」にお誘いが出ること、設定シートの新しい説明文を確認した。通知の開封で異常終了する不具合（`SchedulingAppDelegate` の async 版 `didReceive`）を completion handler 版へ直し、`simctl push` の通知をバックグラウンドから開くとお知らせが開いて「要対応」にお誘いが出ること、終了状態から開いても異常終了しないことを確認した。デモは通知の許可を求めないため、許可は検証用の一時変更で取得した（コミットしていない）。ログイン済みの実アカウントで終了状態から開いたときの表示、実 APNs・実機での受信は未実施。
   - _Requirements: 6.5, 6.6, 6.7, 6.8_
-  - _Boundary: SchedulingAppDelegate, AppView, AppFeature, SchedulingNotificationSettingsView_
+  - 再評価（2026-12-06）: 上の完了の記録は旧構成（`SchedulingAppDelegate`・`SchedulingNotificationSettingsView`、自動提案を含む説明文）での証拠である。6.5〜6.7 の振る舞いは確認済みだが、Requirement 6.8 の説明文を改め、通知の処理を notification のモジュールへ移すため、未完了に戻した。notification の実装後に、開封からお知らせまでと i ボタンのシートを再確認する。
+  - _Boundary: AppFeature, NotificationAppDelegate・NotificationSettingsSection（notification）_
+  - _Depends: notification（iOS）_
   - _Depends: backend-hosting task 4_
 
 旧タスクの予定確定・離脱は今回の実装完了条件から外す。現行Releaseで提供しているとは報告しない。
