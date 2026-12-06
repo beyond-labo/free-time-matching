@@ -23,7 +23,6 @@ kiro:
     - apps/backend/src/Hosting/Domain/Hosting.ts
     - apps/ios/Himatch/App/Composition/AppRuntime.swift
     - supabase/migrations/202610300001_automatic_scheduling.sql
-    - supabase/tests/automatic_scheduling.test.sql
     - apps/backend/src/Shared/Infrastructure/SupabaseRestClient.ts
     - apps/backend/src/EntryPoint/index.ts
     - apps/backend/wrangler.jsonc
@@ -163,3 +162,7 @@ XcodeBuildMCPのRelease build_simが成功（警告/エラー0）し、生成物
 ## 再承認（2026-12-05）
 
 ユーザーの指示（2026-12-05「未解決事項も解消してください」）を受け、同日のホームの見直しへの同期内容を要件・設計・タスクの本文、main（8894069）の実装、検証結果と照合した。古い置き場所（ホームの提案行、設定タブ、友達ごとのスイッチ）の記述が残っていないことを確認し、要件・設計・タスクを承認した。未完了のタスクは未完了のまま残し、承認は実装完了や実機・STG での確認を示さない。タスク6は ios-first-match-flow タスク11の実装と、Swift Testing 263件、iPhone 17 Simulator での選択画面の保存から提案の到着・参加OK・お知らせでの確定までの確認を根拠に完了とした。iOS の表示バージョンを 0.1.10 に更新し、CI（main 8894069 の iOS CI 47514857923 ほか全件）の成功を確認した。
+
+## 削除（2026-12-06）
+
+invitation-hints タスク4.1の migration `202612070005_remove_automatic_scheduling.sql` で自動提案の DB を削除し、`supabase/tests/automatic_scheduling.test.sql` を削除した。この文書の依存からも外した。

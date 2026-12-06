@@ -26,7 +26,7 @@
       ".kiro/specs/automatic-friend-scheduling/brief.md": "8356271bbd92181057beb7ff531245e9bc4e4e2ff7e8d9ddc21ff3e07d4fbe28",
       ".kiro/specs/automatic-friend-scheduling/design.md": "605fe83452b8108fde178341ddc75505de070dccdcc076455802b6eb49b5b6ad",
       ".kiro/specs/automatic-friend-scheduling/requirements.md": "5b21c4943e9261bd948571984f4aefcfcaaec97eeb11354589db8960587284e2",
-      ".kiro/specs/automatic-friend-scheduling/research.md": "a4c3fc21caa7dc958ad577a409f76b76338545e5b0a71b7ea856304d41f1b4f1",
+      ".kiro/specs/automatic-friend-scheduling/research.md": "748d15331ba97d8374aad851391e1f91766f3a1f623101b8e6116195e6cb9cb7",
       ".kiro/specs/backend-availability/brief.md": "5771ff33c6a8b8eb1ea5c4c10a7509c4cb02ded404b3893346c78d410ac02286",
       ".kiro/specs/backend-availability/design.md": "ed2036c026c2d20eaca4fb4bc7a43ea8e4c97d1207526c73fbaf9caab5c2fced",
       ".kiro/specs/backend-availability/requirements.md": "9e4bc70ab72173a3ef175e1e172494753adb3496f8324989bbf68be018cde1cc",
@@ -39,7 +39,7 @@
       ".kiro/specs/backend-safety/brief.md": "cb2dfa728314b0e3bd495a70c1de0607c18f8a5920b0221c2814a0083f938b48",
       ".kiro/specs/backend-safety/design.md": "b6811172780125e6ac97f2078c1a8d1fde150e62b6d7168e2708af70166c994a",
       ".kiro/specs/backend-safety/requirements.md": "6a1f40407e5f1e8ba0377630e843d91948016542300062ad448e05576fa5d9c7",
-      ".kiro/specs/backend-safety/research.md": "8a8bb3ceb45897f0f23baa5171df7b596601946516e480ec577c9acf24c8478e",
+      ".kiro/specs/backend-safety/research.md": "1e69042fa2ca59ba371ceaef7e759b004f81a80608256fa672c7e6e003c0b54d",
       ".kiro/specs/backend-user-account-management/brief.md": "4edb2a5fadf8d2789acaa552f3c879bf1c38ff74ed522f9c081ceee90fddf8ad",
       ".kiro/specs/backend-user-account-management/design.md": "858e07912520c41214c879fd90dafc1e92103435c38284d605d85457ddc5d289",
       ".kiro/specs/backend-user-account-management/requirements.md": "85b8fb22a0ccf556a409e95a999a1caa63616ba3b4c41a83684bf09e648f17fa",
@@ -47,7 +47,7 @@
       ".kiro/specs/invitation-hints/brief.md": "acf566609d5a1ba2b001bdea6bed5a330159a0a05f0db309901084bbc292e7a1",
       ".kiro/specs/invitation-hints/design.md": "d3245ab500ac6d1e26ab5562c8de9bf3ea93a6cb129531a3f0e5698c5e002a80",
       ".kiro/specs/invitation-hints/requirements.md": "334246a5ef77d444dd54a6f200c0c2613f3adeca724310bd932c786fe4f583e2",
-      ".kiro/specs/invitation-hints/research.md": "244d326e54d9820a07ed64e118b57a72682e8148a285e46b9dfdd4764ad96c6a",
+      ".kiro/specs/invitation-hints/research.md": "3eae03e731c2f8b4d43435e00a306e90caa9d0b14d17f11e1721c9032e0076ad",
       ".kiro/specs/ios-app-foundation/brief.md": "7a63ac0866b721dcbc73bb2e7b04d16db42e1b234996fb0a743560e1c9c6e500",
       ".kiro/specs/ios-app-foundation/design.md": "7dc09b1e5ba157ef93218881cff0520ff83d86fce5abb1b493bccbac6dbe9a21",
       ".kiro/specs/ios-app-foundation/requirements.md": "2d4c257e53828a69b06d57d55335aa18e199bcaa8d1f600974392a4c82450b11",
@@ -75,7 +75,7 @@
       ".kiro/specs/notification/brief.md": "9d50b92f27f8c0e8ceab94f195536cdb009067f96ca56f819b29b931535d4391",
       ".kiro/specs/notification/design.md": "1fd649c57d11362e1755f893722c31c50dab749cb8cef10cc160e7e10ea78ba7",
       ".kiro/specs/notification/requirements.md": "0df468b556f8d1e8cb3bafa74b378f80cee18203fe71d317950db0ea0b46f335",
-      ".kiro/specs/notification/research.md": "fd0799d1d58e12ce17ded4d0326afe779c92ba7201b6bc4299b0f03eeef65d5b",
+      ".kiro/specs/notification/research.md": "c699626dfb4f3d25cce532df6184f7653b7ed3c371db20100970ee2e32ce5f05",
       ".kiro/steering/product.md": "f03e49af255b39b26a36c37693fceb2ec814e88aa430be780ac7c4346eb35bbf",
       ".kiro/steering/roadmap.md": "27d34d8b80c33923c44fc1ee8ce003971ad7ac18c7905cc935ef038905f807a8",
       "apps/backend/src/Auth/Infrastructure/Adapter/SupabaseJwtVerifier.ts": "4215e99da006c965016feb918c9f0ef03b5670067b6916c703cb302b84424b5c",
@@ -137,7 +137,6 @@
       "supabase/migrations/202609260002_hosting.sql": "cf4d4ac064424c33236d3894995c58bfa64aea611d529bb431768aa185494922",
       "supabase/migrations/202610300001_automatic_scheduling.sql": "36c8493f7b29867e040139985753ac16239eeda87c1c9f9252cdcacd899ac62b",
       "supabase/migrations/202612060001_hosting_invitation_notification.sql": "9ade1979a13f7556272f76332a6a76a2496698f6ddd498dc7e206ec397be1416",
-      "supabase/tests/automatic_scheduling.test.sql": "de6fc9ac5d6cddc07b7bb6b726a915b392fcaf58c265f3f0d6930c73bbd40c4a",
       "supabase/tests/availability.test.sql": "6911fc6179de16b2d2b5fc9538ae7866ae4fc3a5b62c835137a4f19e8271bf59"
     }
   }
