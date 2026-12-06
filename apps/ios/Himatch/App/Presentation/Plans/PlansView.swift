@@ -95,9 +95,12 @@ struct PlansView: View {
                 }
                 .frame(minHeight: 52)
             } else if slots.isEmpty {
-                Text("空いている時間を登録すると、自動提案と誘う候補に使われます。暇の時間は相手に見えません。")
-                    .font(HimatchFont.supporting).foregroundStyle(.secondary)
-                    .padding(.vertical, HimatchSpacing.xs)
+                VStack(alignment: .leading, spacing: HimatchSpacing.xxs) {
+                    Text("空いている時間を登録すると、誘う候補に使われます。")
+                        .font(HimatchFont.supporting).foregroundStyle(.secondary)
+                    AvailabilityMeaningLine()
+                }
+                .padding(.vertical, HimatchSpacing.xs)
             }
             ForEach(Array(slots.enumerated()), id: \.element.id) { index, slot in
                 if index > 0 { Divider() }

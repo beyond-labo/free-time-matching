@@ -35,7 +35,6 @@ import { createSafetyRoutes } from "../Safety/Presentation/SafetyRoutes";
 import type { InvitationHintRepository } from "../InvitationHints/Application/Port/InvitationHintRepository";
 import { SupabaseInvitationHintRepository } from "../InvitationHints/Infrastructure/Repository/SupabaseInvitationHintRepository";
 import { createInvitationHintRoutes } from "../InvitationHints/Presentation/InvitationHintRoutes";
-import { createAutomaticSchedulingEndedRoutes } from "../InvitationHints/Presentation/AutomaticSchedulingEndedRoutes";
 
 export interface BackendBindings extends NotificationBindings {
   readonly SUPABASE_URL?: string;
@@ -177,7 +176,6 @@ export const createApp = (
   app.route("/v1", createNotificationRoutes({ tokenVerifier: lazyTokenVerifier, devices: lazyNotificationDevices }));
   app.route("/v1", createSafetyRoutes({ tokenVerifier: lazyTokenVerifier, safety: lazySafety }));
   app.route("/v1", createInvitationHintRoutes({ tokenVerifier: lazyTokenVerifier, hints: lazyInvitationHints }));
-  app.route("/v1", createAutomaticSchedulingEndedRoutes());
   app.route(
     "/v1",
     createAccountDeletionRoutes({

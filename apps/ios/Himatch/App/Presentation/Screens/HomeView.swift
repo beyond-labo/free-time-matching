@@ -2,7 +2,7 @@ import ComposableArchitecture
 import SwiftUI
 
 /// Home tab: what to do now and the invite card, built from the `HomeDashboard` projection (requirements 2–4, 8).
-/// Availability and the 14-day timeline live in the 予定 tab; automatic proposals live in お知らせ (2.9, 14.1).
+/// Availability and the 14-day timeline live in the 予定 tab (2.9).
 struct HomeView: View {
     @Bindable var store: StoreOf<AppFeature>
     @Environment(\.calendar) private var calendar
@@ -14,7 +14,7 @@ struct HomeView: View {
                 Group {
                     if let snapshot = store.snapshot {
                         let dashboard = HomeDashboard.make(
-                            snapshot: snapshot, scheduling: store.automaticScheduling.snapshot,
+                            snapshot: snapshot,
                             hints: store.invitationHints.snapshot, selectedFriendIDs: store.homeInvite.friendIDs,
                             record: store.firstMatchRecord, now: now, calendar: calendar
                         )
@@ -67,7 +67,7 @@ struct HomeView: View {
                     sectionView(section, snapshot: snapshot, now: now)
                 }
 #if DEBUG
-                if store.isDemo, Self.hasDemoActions(snapshot, scheduling: store.automaticScheduling.snapshot) { demoControls(snapshot) }
+                if store.isDemo, Self.hasDemoActions(snapshot) { demoControls(snapshot) }
 #endif
             }
             .padding(HimatchSpacing.m)
@@ -129,7 +129,7 @@ struct HomeView: View {
     }
 
 #if DEBUG
-    static func hasDemoActions(_ snapshot: AppSnapshot, scheduling: SchedulingSnapshot?) -> Bool {
+    static func hasDemoActions(_ snapshot: AppSnapshot) -> Bool {
         (snapshot.friends.isEmpty && snapshot.requests.isEmpty)
             || snapshot.hostings.contains { $0.isHostedByMe && $0.status == .recruiting && $0.participants.count < $0.friends.count }
     }
@@ -158,7 +158,7 @@ struct HomeView: View {
     }
 #endif
 
-    static func scheduleItems(_ snapshot: AppSnapshot, scheduling: SchedulingSnapshot? = nil) -> [HomeScheduleItem] {
+    static func scheduleItems(_ snapshot: AppSnapshot) -> [HomeScheduleItem] {
         let availability = snapshot.availability.map { slot in
             HomeScheduleItem(
                 id: .availability(slot.id),
@@ -175,11 +175,6 @@ struct HomeView: View {
                 notes: hosting.participants.map { "\($0.friend.displayName)さんが参加OK" }
             )
         }
-        let automaticPlans = (scheduling?.proposals ?? []).filter { $0.status == .confirmed }.map { proposal in
-            HomeScheduleItem(id: .plan(proposal.id), interval: proposal.interval,
-                             title: "オンラインで遊ぶ予定", systemImage: "calendar.badge.checkmark", kind: .plan,
-                             notes: [proposal.peer.map { "参加者: \($0.nickname)" } ?? "参加者を確認中", "取消や実施後の任意回答は、お知らせの「自動提案と予定」から行えます。"])
-        }
 #if DEBUG
         let plans = snapshot.plans.map { plan in
             HomeScheduleItem(
@@ -194,9 +189,9 @@ struct HomeView: View {
                 ]
             )
         }
-        return availability + hostings + plans + automaticPlans
+        return availability + hostings + plans
 #else
-        return availability + hostings + automaticPlans
+        return availability + hostings
 #endif
     }
 }

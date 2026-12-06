@@ -345,26 +345,6 @@ struct HomeDashboardTests {
         #expect(make(value, record: record).noticeCount == 0)
     }
 
-    @Test("自動提案はホームに区分も行も作らず、自分が未回答で開始前の提案だけを件数に数える")
-    func proposalsOnlyCount() {
-        func proposal(_ id: Int, start: Date, _ status: SchedulingProposal.Status, my: SchedulingProposal.Response) -> SchedulingProposal {
-            SchedulingProposal(id: UUID(id), start: start, end: start.addingTimeInterval(7200), status: status, myResponse: my, version: 1,
-                               shareAcceptance: false, peer: nil, peerResponse: nil, feedback: nil)
-        }
-        let scheduling = SchedulingSnapshot(enabled: true, permissions: [], proposals: [
-            proposal(1, start: t(2, 19), .pending, my: .pending),
-            proposal(2, start: t(2, 19), .pending, my: .accepted),
-            proposal(3, start: t(1, 15), .pending, my: .pending),
-            proposal(4, start: t(3, 19), .confirmed, my: .accepted),
-        ], notifications: [])
-        let value = snapshot(friends: 1)
-        let home = HomeDashboard.make(snapshot: value, scheduling: scheduling, record: FirstMatchRecord(), now: now, calendar: clock.calendar)
-        #expect(home.sections.map(\.kind) == ["invite"])
-        #expect(home.noticeCount == 1)
-        let plans = PlansDashboard.make(snapshot: value, now: now)
-        #expect(plans.sections == [.openInvitations([]), .answeredInvitations([]), .availability([], busyIDs: [])])
-    }
-
     @Test("回答済みのお誘いはホームに出さず、件数にも数えない")
     func answeredStaysOffHome() {
         var value = snapshot(friends: 1)
@@ -829,71 +809,6 @@ struct FirstMatchDemoPathTests {
         #expect(!home.sections.map(\.kind).contains("todo"))
         let plans = PlansDashboard.make(snapshot: store.state.snapshot!, now: now)
         #expect(plans.sections.contains { if case let .answeredInvitations(items) = $0 { items.map(\.id) == [invitation.id] } else { false } })
-    }
-}
-
-@MainActor
-@Suite("自動提案のデモ")
-struct FirstMatchAutomaticDemoTests {
-    let now = t(1, 16)
-
-    @Test("友達ありで自動提案をオンにし選択画面で友達を選ぶと、お知らせの提案に参加OKして予定が決まる")
-    func proposalConfirmsPlan() async throws {
-        let scenario = HimatchPrototypeScenario(now: now, seed: .withFriends)
-        let store = TestStore(initialState: AppFeature.State()) { AppFeature() } withDependencies: {
-            $0.demoScenarioClient = .live(scenario)
-            $0.automaticSchedulingEffects = .routingDemo(live: .unconfigured, demo: $0.demoScenarioClient.scheduling)
-            $0.firstMatchLocalStore = .inMemory()
-            $0.date.now = now
-            $0.calendar = clock.calendar
-            $0.uuid = .incrementing
-            $0.continuousClock = ImmediateClock()
-        }
-        store.exhaustivity = .off
-        await store.send(.startDemo(.withFriends))
-        await store.receive(\.demoSnapshotLoaded)
-        await store.send(.saveProfileTapped)
-        await store.receive(\.profileSaved)
-        await store.receive(\.automaticScheduling.loaded)
-        #expect(!(store.state.snapshot?.availability.isEmpty ?? true))
-
-        let friendID = try #require(store.state.snapshot?.friends.first?.id)
-        await store.send(.automaticScheduling(.send(.settings(true))))
-        await store.receive(\.automaticScheduling.mutationCompleted)
-        // Friends are chosen in 「提案してよい友達」 from the settings sheet (14.2, 14.3).
-        await store.send(.showSettings(true))
-        await store.send(.showPermissionPicker(.settings))
-        #expect(store.state.permissionPicker?.selected.isEmpty == true)
-        await store.send(.permissionPicker(.presented(.toggled(friendID))))
-        await store.send(.permissionPicker(.presented(.saveTapped)))
-        await store.receive(\.permissionPicker.presented.saveFinished)
-        await store.receive(\.permissionPicker.presented.delegate.saved)
-        await store.receive(\.automaticScheduling.loaded)
-        #expect(store.state.permissionPicker == nil)
-        #expect(store.state.automaticScheduling.snapshot?.permits(friendID) == true)
-        await store.send(.showSettings(false))
-
-        await store.send(.demoProposalTapped)
-        await store.receive(\.automaticScheduling.loaded)
-        let proposal = try #require(store.state.automaticScheduling.snapshot?.proposals.first)
-        #expect(proposal.status == .pending)
-        // The proposal is answered in お知らせ: Home only counts it (2.6, 2.9).
-        let home = HomeDashboard.make(snapshot: store.state.snapshot!, scheduling: store.state.automaticScheduling.snapshot,
-                                      record: store.state.firstMatchRecord, now: now, calendar: clock.calendar)
-        let without = HomeDashboard.make(snapshot: store.state.snapshot!, scheduling: nil,
-                                         record: store.state.firstMatchRecord, now: now, calendar: clock.calendar)
-        #expect(home.noticeCount == without.noticeCount + 1)
-        #expect(home.sections.map(\.kind) == without.sections.map(\.kind))
-
-        await store.send(.automaticScheduling(.send(.response(proposal.id, .accepted, shareAcceptance: false, version: proposal.version))))
-        await store.receive(\.automaticScheduling.mutationCompleted)
-        await store.send(.demoPeerAcceptanceTapped(proposal.id))
-        await store.receive(\.automaticScheduling.loaded)
-        #expect(store.state.automaticScheduling.snapshot?.proposals.first?.status == .confirmed)
-        #expect(store.state.automaticScheduling.snapshot?.proposals.first?.peer != nil)
-        let afterPlan = HomeDashboard.make(snapshot: store.state.snapshot!, scheduling: store.state.automaticScheduling.snapshot,
-                                           record: store.state.firstMatchRecord, now: now, calendar: clock.calendar)
-        #expect(afterPlan.noticeCount == without.noticeCount)
     }
 }
 

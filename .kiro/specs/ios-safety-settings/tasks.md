@@ -53,11 +53,11 @@ kiro:
   - _Boundary: AccountDeletionFeature_
   - _Depends: 2, 4_
 
-- [ ] 7. Backend Safety Adapter へ通報とブロックを接続する
-  - `SafetyClient` と `BackendSafetyAdapter` を作り、backend-safety の `/v1/safety/blocks`（作成・解除・一覧）と `/v1/safety/reports`（友達・お誘いからの通報）を operationID 付きで呼ぶ。友達プロフィールの通報・ブロックを自動提案の Feature（`SchedulingCommand.blockFriend`・`reportFriend`）から差し替え、完了後に友達・お誘い・ヒントを再取得する。
+- [x] 7. Backend Safety Adapter へ通報とブロックを接続する
+  - `SafetyEffects`（`SafetyRepository` を owner 付きで呼ぶ依存）と `BackendSafetyAdapter` を作り、backend-safety の `/v1/safety/blocks`（作成・解除・一覧）と `/v1/safety/reports`（友達・お誘いからの通報）を operationID 付きで呼ぶ。友達プロフィールの通報・ブロックを自動提案の Feature（`SchedulingCommand.blockFriend`・`reportFriend`）から差し替え、完了後に友達・お誘い・ヒントを再取得する。
   - 完了条件: Adapter の URLProtocol テストで要求と応答・エラーの対応を、Reducer テストで再送と再取得を確認する。自動提案の Feature に安全の操作が残らないこと。
   - _Requirements: 1.1, 1.4, 1.5, 2.1, 2.2, 2.4, 2.5, 2.6_
-  - _Boundary: SafetyClient, BackendSafetyAdapter, AppFeature_
+  - _Boundary: SafetyEffects, SafetyFeature, BackendSafetyAdapter, AppFeature_
   - _Depends: backend-safety（API）_
 
 - [ ] 6. 安全・設定の統合検証と審査引継ぎを完了する

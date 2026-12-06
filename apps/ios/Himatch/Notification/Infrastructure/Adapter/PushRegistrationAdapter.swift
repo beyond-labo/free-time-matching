@@ -7,33 +7,17 @@ import UserNotifications
 struct PushPreferenceStore: @unchecked Sendable {
     static let tokenKey = "notification.apnsToken"
     static let enabledKey = "notification.enabled"
-    /// Keys written by the automatic scheduling module before notifications became their own module.
-    static let legacyTokenKey = "automaticScheduling.apnsToken"
-    static let legacyEnabledKey = "automaticScheduling.notificationsEnabled"
 
     let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        migrateLegacyKeys()
     }
 
     var token: String? { defaults.string(forKey: Self.tokenKey) }
     var enabled: Bool { defaults.bool(forKey: Self.enabledKey) }
     func setToken(_ token: String) { defaults.set(token, forKey: Self.tokenKey) }
     func setEnabled(_ enabled: Bool) { defaults.set(enabled, forKey: Self.enabledKey) }
-
-    /// Moves the old values once. A value already under the new key wins.
-    private func migrateLegacyKeys() {
-        if defaults.object(forKey: Self.tokenKey) == nil, let token = defaults.string(forKey: Self.legacyTokenKey) {
-            defaults.set(token, forKey: Self.tokenKey)
-        }
-        if defaults.object(forKey: Self.enabledKey) == nil, defaults.object(forKey: Self.legacyEnabledKey) != nil {
-            defaults.set(defaults.bool(forKey: Self.legacyEnabledKey), forKey: Self.enabledKey)
-        }
-        defaults.removeObject(forKey: Self.legacyTokenKey)
-        defaults.removeObject(forKey: Self.legacyEnabledKey)
-    }
 
     /// APNs tokens are 32 bytes; anything else is not registered.
     static func hexToken(_ data: Data) -> String? {

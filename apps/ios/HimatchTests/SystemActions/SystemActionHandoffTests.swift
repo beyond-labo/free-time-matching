@@ -20,7 +20,6 @@ struct SystemActionHandoffTests {
             $0.availabilityRevision += 1
             $0.hostingRevision += 1
             $0.systemActionOperationID = nil
-            $0.automaticScheduling.revision += 1
             $0.authenticationSession = nil
             $0.route = .onboarding
             $0.alertMessage = "再認証してください。"

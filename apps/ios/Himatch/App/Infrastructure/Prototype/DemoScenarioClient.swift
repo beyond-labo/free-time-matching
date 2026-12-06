@@ -21,11 +21,8 @@ struct DemoScenarioClient: Sendable {
     var reset: @Sendable (DemoSeed) async -> AppSnapshot
     var simulateFriendRequest: @Sendable () async -> AppSnapshot
     var simulateAcceptance: @Sendable (_ hostingID: UUID) async -> AppSnapshot
-    var scheduling: AutomaticSchedulingEffects
     var hints: InvitationHintEffects
     var safety: SafetyEffects
-    var simulateProposal: @Sendable () async -> SchedulingSnapshot
-    var simulatePeerAcceptance: @Sendable (_ proposalID: UUID) async -> SchedulingSnapshot
 
     static func live(_ scenario: HimatchPrototypeScenario) -> Self {
         // Accepting the demo request connects only the person who sent it, so the friend count matches what the user did.
@@ -37,10 +34,6 @@ struct DemoScenarioClient: Sendable {
             },
             simulateFriendRequest: { await scenario.simulateFriendRequest() },
             simulateAcceptance: { await scenario.simulateAcceptance(hostingID: $0) },
-            scheduling: AutomaticSchedulingEffects(
-                load: { _ in await scenario.schedulingSnapshot() },
-                execute: { command, _, _ in try await scenario.executeScheduling(command) }
-            ),
             hints: InvitationHintEffects(load: { _ in await scenario.hintSnapshot() }, acknowledge: { _ in }),
             safety: SafetyEffects(
                 execute: { command, _, _ in
@@ -51,20 +44,7 @@ struct DemoScenarioClient: Sendable {
                     }
                 },
                 listBlocked: { _ in await scenario.blockedPeople() }
-            ),
-            simulateProposal: { await scenario.simulateProposal() },
-            simulatePeerAcceptance: { await scenario.simulatePeerAcceptance(proposalID: $0) }
-        )
-    }
-}
-
-extension AutomaticSchedulingEffects {
-    /// Routes the explicit demo owner to the prototype scenario and every real account to the live effects.
-    static func routingDemo(live: AutomaticSchedulingEffects, demo: AutomaticSchedulingEffects) -> Self {
-        let key = FirstMatchLocalStore.demoAccountKey
-        return Self(
-            load: { owner in try await (owner == key ? demo : live).load(owner) },
-            execute: { command, operationID, owner in try await (owner == key ? demo : live).execute(command, operationID, owner) }
+            )
         )
     }
 }

@@ -47,7 +47,6 @@ struct AppFeature {
         var profileValidationMessage: String?
 
         var homeTimeline = HomeTimelineFeature.State()
-        var automaticScheduling = AutomaticSchedulingFeature.State()
         var invitationHints = InvitationHintFeature.State()
         var safety = SafetyFeature.State()
         var notificationSettings = NotificationSettingsFeature.State()
@@ -59,9 +58,6 @@ struct AppFeature {
 
         @Presents var composer: InvitationComposerFeature.State?
         @Presents var reply: InvitationReplyFeature.State?
-        /// 「提案してよい友達」 (14.3). Pushed onto the stack named by `permissionPickerOrigin`.
-        @Presents var permissionPicker: ProposalPermissionPickerFeature.State?
-        var permissionPickerOrigin: ProposalPermissionPickerFeature.Origin?
         var sentInvitation: Hosting?
         var firstMatchRecord = FirstMatchRecord()
         var participationBanner: ParticipationBanner?
@@ -137,8 +133,6 @@ struct AppFeature {
         case demoSnapshotLoaded(AppSnapshot)
         case demoFriendRequestTapped
         case demoAcceptanceTapped(UUID)
-        case demoProposalTapped
-        case demoPeerAcceptanceTapped(UUID)
 #endif
         case profileNameChanged(String)
         case profileIconChanged(String)
@@ -150,7 +144,6 @@ struct AppFeature {
         case logoutCompleted
 
         case homeTimeline(HomeTimelineFeature.Action)
-        case automaticScheduling(AutomaticSchedulingFeature.Action)
         case invitationHints(InvitationHintFeature.Action)
         case safety(SafetyFeature.Action)
         case availabilityEditor(PresentationAction<AvailabilityEditorFeature.Action>)
@@ -183,8 +176,6 @@ struct AppFeature {
         case inboxReplyTapped(UUID)
         case openReply(UUID)
         case reply(PresentationAction<InvitationReplyFeature.Action>)
-        case showPermissionPicker(ProposalPermissionPickerFeature.Origin)
-        case permissionPicker(PresentationAction<ProposalPermissionPickerFeature.Action>)
         case responseFailed(String, owner: String?)
         case respondToInvitation(UUID, HostingInvitation.Status, [TimeIntervalRange])
         case hostingMutationCompleted(UUID, Bool, AppSnapshot, owner: String?)
@@ -237,15 +228,11 @@ struct AppFeature {
     @Dependency(\.uuid) var uuid
     @Dependency(\.continuousClock) var clock
     @Dependency(\.systemActionHandoffClient) var systemActionHandoffClient
-    @Dependency(\.automaticSchedulingEffects) var schedulingEffects
     @Dependency(\.notificationEffects) var notificationEffects
 
     var body: some ReducerOf<Self> {
         Scope(state: \.homeTimeline, action: \.homeTimeline) {
             HomeTimelineFeature()
-        }
-        Scope(state: \.automaticScheduling, action: \.automaticScheduling) {
-            AutomaticSchedulingFeature()
         }
         Scope(state: \.invitationHints, action: \.invitationHints) {
             InvitationHintFeature()
@@ -259,7 +246,6 @@ struct AppFeature {
         firstMatchCore
             .ifLet(\.$composer, action: \.composer) { InvitationComposerFeature() }
             .ifLet(\.$reply, action: \.reply) { InvitationReplyFeature() }
-            .ifLet(\.$permissionPicker, action: \.permissionPicker) { ProposalPermissionPickerFeature() }
         Reduce<State, Action> { state, _ in
             guard state.route == .main else { return .none }
             evaluateFirstMatch(&state)
@@ -271,8 +257,7 @@ struct AppFeature {
         Reduce { state, action in
             let client = business(for: state)
             switch action {
-            case .automaticScheduling(.delegate(.authenticationInvalidated)),
-                 .notificationSettings(.delegate(.authenticationInvalidated)):
+            case .notificationSettings(.delegate(.authenticationInvalidated)):
                 return .send(.authenticationInvalidated("サインインし直してください。"))
             case .safety(.delegate(.authenticationInvalidated)):
                 return .send(.authenticationInvalidated("サインインし直してください。"))
@@ -284,57 +269,13 @@ struct AppFeature {
                 return .merge(.send(.reloadFriendships), .send(.reloadHostings), refreshMatching(state))
             case .notificationSettings, .invitationHints, .safety:
                 return .none
-            case .automaticScheduling(.delegate(.safetyChanged)):
-                return .merge(.send(.reloadFriendships), .send(.reloadHostings))
-            case .automaticScheduling:
-                let enabled = state.automaticScheduling.snapshot?.enabled ?? false
-                state.permissionPicker?.proposalsEnabled = enabled
-                return .none
-
-            case let .showPermissionPicker(origin):
-                guard let owner = state.automaticScheduling.ownerID,
-                      let scheduling = state.automaticScheduling.snapshot else { return .none }
-                let friends = (state.snapshot?.friends ?? []).sorted { $0.displayName < $1.displayName }
-                state.permissionPicker = ProposalPermissionPickerFeature.State(owner: owner, friends: friends, scheduling: scheduling)
-                state.permissionPickerOrigin = origin
-                return .none
-
-            case let .permissionPicker(.presented(.delegate(delegate))):
-                switch delegate {
-                case .saved:
-                    state.permissionPicker = nil
-                    state.permissionPickerOrigin = nil
-                    return .send(.automaticScheduling(.refresh))
-                case .enableProposals:
-                    return .send(.automaticScheduling(.send(.settings(true))))
-                case .authenticationInvalidated:
-                    state.permissionPicker = nil
-                    state.permissionPickerOrigin = nil
-                    return .send(.authenticationInvalidated("サインインし直してください。"))
-                case .close:
-                    // Changes saved before a partial failure are already on the server.
-                    let savedSome = state.permissionPicker?.latestSnapshot != nil
-                    state.permissionPicker = nil
-                    state.permissionPickerOrigin = nil
-                    return savedSome ? .send(.automaticScheduling(.refresh)) : .none
-                }
-
-            case .permissionPicker(.dismiss):
-                // Runs before `ifLet` clears the picker; unsaved selections are discarded (14.4).
-                let savedSome = state.permissionPicker?.latestSnapshot != nil
-                state.permissionPickerOrigin = nil
-                return savedSome ? .send(.automaticScheduling(.refresh)) : .none
-
-            case .permissionPicker:
-                return .none
             case .systemActionsForeground:
-                guard state.route == .main, !state.isDemo, let schedulingOwner = state.authenticationSession?.userID else { return .none }
+                guard state.route == .main, !state.isDemo, let owner = state.authenticationSession?.userID else { return .none }
                 return .merge(
                     .send(.reloadAvailability), .send(.reloadHostings),
-                    .send(.automaticScheduling(.activate(schedulingOwner))),
-                    .send(.invitationHints(.activate(schedulingOwner))),
-                    .send(.safety(.activate(schedulingOwner))),
-                    .run { _ in await notificationEffects.synchronize(schedulingOwner) },
+                    .send(.invitationHints(.activate(owner))),
+                    .send(.safety(.activate(owner))),
+                    .run { _ in await notificationEffects.synchronize(owner) },
                     .run { send in
                         if let id = await systemActionHandoffClient.pendingOperationID() {
                             await send(.systemActionAvailable(id))
@@ -476,10 +417,6 @@ struct AppFeature {
                     if ownerChanged {
                         resetAccountScopedState(&state)
                         state.systemActionOperationID = nil
-                        let revision = state.automaticScheduling.revision + 1
-                        state.automaticScheduling = .init()
-                        state.invitationHints = .init()
-                        state.automaticScheduling.revision = revision
                         state.snapshot = nil
                     }
                     state.authenticationSession = session
@@ -500,10 +437,6 @@ struct AppFeature {
                     resetAccountScopedState(&state)
                     state.systemActionOperationID = nil
                     state.authenticationSession = nil
-                    let revision = state.automaticScheduling.revision + 1
-                    state.automaticScheduling = .init()
-                    state.invitationHints = .init()
-                    state.automaticScheduling.revision = revision
                     state.isAvailabilityLoading = false
                     state.isFriendshipLoading = false
                     guard state.route != .deletionAccepted else { return .none }
@@ -523,10 +456,6 @@ struct AppFeature {
                 resetAccountScopedState(&state)
                 state.systemActionOperationID = nil
                 state.authenticationSession = nil
-                let revision = state.automaticScheduling.revision + 1
-                state.automaticScheduling = .init()
-                state.invitationHints = .init()
-                state.automaticScheduling.revision = revision
                 state.isAvailabilityLoading = false
                 state.isFriendshipLoading = false
                 state.snapshot = nil
@@ -584,7 +513,6 @@ struct AppFeature {
                 let opened = state.pendingOpenedNotification
                 state.pendingOpenedNotification = nil
                 return .merge(.send(.reloadFriendships), .send(.reloadAvailability), .send(.reloadHostings),
-                              .send(.automaticScheduling(.activate(owner))),
                               .send(.invitationHints(.activate(owner))),
                               .send(.safety(.activate(owner))),
                               .send(.notificationSettings(.appeared(owner: owner))),
@@ -672,19 +600,6 @@ struct AppFeature {
                     await send(.snapshotMutationCompleted(await demoScenarioClient.simulateAcceptance(hostingID)))
                 }
 
-            case .demoProposalTapped:
-                guard state.isDemo else { return .none }
-                return .run { [demoScenarioClient] send in
-                    _ = await demoScenarioClient.simulateProposal()
-                    await send(.automaticScheduling(.refresh))
-                }
-
-            case let .demoPeerAcceptanceTapped(proposalID):
-                guard state.isDemo else { return .none }
-                return .run { [demoScenarioClient] send in
-                    _ = await demoScenarioClient.simulatePeerAcceptance(proposalID)
-                    await send(.automaticScheduling(.refresh))
-                }
 #endif
 
             case let .profileNameChanged(value):
@@ -747,9 +662,8 @@ struct AppFeature {
                 state.isLoading = false
                 state.route = .main
                 if state.isDemo {
-                    // The demo owner is routed to the prototype's automatic proposals by composition.
+                    // The demo owner is routed to the prototype scenario by composition.
                     return .merge(
-                        .send(.automaticScheduling(.activate(FirstMatchLocalStore.demoAccountKey))),
                         .send(.invitationHints(.activate(FirstMatchLocalStore.demoAccountKey))),
                         .send(.safety(.activate(FirstMatchLocalStore.demoAccountKey)))
                     )
@@ -795,9 +709,7 @@ struct AppFeature {
                 )
 
             case .logoutCompleted:
-                let schedulingRevision = state.automaticScheduling.revision + 1
                 state = State()
-                state.automaticScheduling.revision = schedulingRevision
                 state.route = .onboarding
                 state.isLoading = false
                 return .cancel(id: CancelID.friendship)
@@ -980,10 +892,6 @@ struct AppFeature {
 
             case let .showSettings(presented):
                 state.settingsPresented = presented
-                if !presented, state.permissionPickerOrigin == .settings {
-                    state.permissionPicker = nil
-                    state.permissionPickerOrigin = nil
-                }
                 return .none
 
             case let .showHostingDetail(id):
@@ -1607,10 +1515,6 @@ struct AppFeature {
                 let deletedOwner = state.authenticationSession?.userID
                 resetAccountScopedState(&state)
                 state.accountDeletionReceipt = receipt
-                let schedulingRevision = state.automaticScheduling.revision + 1
-                state.automaticScheduling = .init()
-                state.invitationHints = .init()
-                state.automaticScheduling.revision = schedulingRevision
                 state.deletionOperationID = nil
                 state.deletionRecoveryMessage = nil
                 state.authenticationSession = nil
@@ -1719,8 +1623,6 @@ struct AppFeature {
         state.notificationSettings = .init()
         state.invitationHints = .init()
         state.pendingOpenedNotification = nil
-        state.permissionPicker = nil
-        state.permissionPickerOrigin = nil
         state.composer = nil
         state.reply = nil
         state.availabilityEditor = nil
@@ -1771,11 +1673,10 @@ struct AppFeature {
         }
     }
 
-    /// Reloads what depends on free time, invitations and friends: automatic proposals and hints (invitation-hints 4.8).
+    /// Reloads what depends on free time, invitations and friends: the hints (invitation-hints 4.8).
     private func refreshMatching(_ state: State) -> Effect<Action> {
         guard let owner = state.accountKey else { return .none }
         var effects: [Effect<Action>] = []
-        if state.automaticScheduling.ownerID == owner { effects.append(.send(.automaticScheduling(.refresh))) }
         if state.invitationHints.ownerID == owner { effects.append(.send(.invitationHints(.refresh))) }
         return .merge(effects)
     }

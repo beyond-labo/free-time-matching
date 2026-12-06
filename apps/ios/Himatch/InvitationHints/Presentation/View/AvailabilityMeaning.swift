@@ -14,7 +14,7 @@ enum AvailabilityMeaning {
     ]
 }
 
-/// The i button that opens `AvailabilityMeaningSheet`.
+/// The i button that opens the meaning in a small popover.
 struct AvailabilityMeaningInfoButton: View {
     var body: some View {
         InfoButton(title: AvailabilityMeaning.title, lines: AvailabilityMeaning.lines, accessibilityLabel: "暇の伝わり方の説明")

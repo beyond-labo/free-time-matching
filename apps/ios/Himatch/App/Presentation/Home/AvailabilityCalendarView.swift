@@ -1,7 +1,7 @@
 import ComposableArchitecture
 import SwiftUI
 
-/// The existing 14-day timeline, opened from the 予定 tab (2.3). Confirmed automatic plans appear here per ios-availability 1.2; pending proposals do not.
+/// The existing 14-day timeline, opened from the 予定 tab (2.3).
 struct AvailabilityCalendarView: View {
     @Bindable var store: StoreOf<AppFeature>
 
@@ -10,7 +10,7 @@ struct AvailabilityCalendarView: View {
             if let snapshot = store.snapshot {
                 HomeTimelineView(
                     store: store.scope(state: \.homeTimeline, action: \.homeTimeline),
-                    items: HomeView.scheduleItems(snapshot, scheduling: store.automaticScheduling.snapshot)
+                    items: HomeView.scheduleItems(snapshot)
                 )
             } else {
                 ProgressView("読み込み中…").frame(maxWidth: .infinity, maxHeight: .infinity)

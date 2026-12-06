@@ -83,7 +83,7 @@ kiro:
 
 ### Out of Boundary
 - 募集の作成・回答・取消の API 呼び出し、operationID と expectedVersion、競合時の再取得は既存の `AppFeature` のハンドラと `HimatchClient` のまま（ios-hosting 7.x）。子機能は `HostingDraft` と回答内容を delegate で返すだけにする。
-- ヒントの取得・状態・再取得の契機、`InvitationHintPolicy`、`MatchHintSection` の表示と i ボタンの説明、`HostingDraft.origin` の判定、`AvailabilityMeaningSheet` と1度だけの確認、自動提案の画面と状態の削除（invitation-hints）。この仕様は部品を置く場所と、選択・作成画面への受け渡しだけを持つ。
+- ヒントの取得・状態・再取得の契機、`InvitationHintPolicy`、`MatchHintSection` の表示と i ボタンの説明、`HostingDraft.origin` の判定、`AvailabilityMeaning` と1度だけの確認、自動提案の画面と状態の削除（invitation-hints）。この仕様は部品を置く場所と、選択・作成画面への受け渡しだけを持つ。
 - 設定シートの通知の区分 `NotificationSettingsSection` の中身と、通知を開いたときの処理（notification、対応表は ios-app-integration）。
 - 友達プロフィールの通報・ブロックの接続先（ios-safety-settings、backend-safety）。
 - 決まった予定の表示内容、「予定を決める」の行と画面（plan-confirmation）。この仕様は区分の置き場所と、投影に区分を足せる形だけを用意する。plan-confirmation の実装前は該当区分と行を作らない。
@@ -211,7 +211,7 @@ apps/ios/Himatch/
             ├── InvitationSentView.swift        # 送信結果の文言（6.1）
             └── InvitationReplyView.swift       # 返事画面（変更なし）
 ```
-- 誘うカードと設定シートに置く部品のファイルは、`InvitationHints/`（`MatchHintSection`、`InvitationHintPolicy`、`AvailabilityMeaningSheet`）と `App/Presentation/DesignSystem/InfoButton.swift` を invitation-hints、`Notification/Presentation/View/NotificationSettingsSection.swift` を notification が作る。
+- 誘うカードと設定シートに置く部品のファイルは、`InvitationHints/`（`MatchHintSection`、`InvitationHintPolicy`、`AvailabilityMeaning`）と `App/Presentation/DesignSystem/InfoButton.swift` を invitation-hints、`Notification/Presentation/View/NotificationSettingsSection.swift` を notification が作る。
 
 ### Modified Files
 - `App/Presentation/AppFeature.swift`
@@ -301,7 +301,7 @@ stateDiagram-v2
 ## Requirements Traceability
 | Requirement | Summary | Components | Interfaces | Flows |
 |-------------|---------|------------|------------|-------|
-| 1.1–1.3 | 登録前の3段階と、暇とお誘いで伝わることの説明 | OnboardingView（AppView）、InfoButton・AvailabilityMeaningSheet（invitation-hints） | — | — |
+| 1.1–1.3 | 登録前の3段階と、暇とお誘いで伝わることの説明 | OnboardingView（AppView）、InfoButton・AvailabilityMeaning（invitation-hints） | — | — |
 | 2.1, 2.2, 2.7 | ホームの区分順とやることの行 | HomeDashboard、HomeSectionViews | `HomeDashboard.make`、`TodoItem` | — |
 | 2.3 | 時間軸と暇の一覧を予定タブへ | PlansView、AvailabilityCalendarView | `showCalendar`、既存 HomeTimelineFeature | — |
 | 2.4 | 誘う入口をホームで1か所に | HomeDashboard、HomeView | — | — |
@@ -592,7 +592,7 @@ struct PlansDashboard: Equatable {
 - 区分順は、（plan-confirmation が加える決まった予定）、`openInvitations`、`answeredInvitations`、`availability`（13.2）。お誘いのヒントは入れない（2.9、15.2）。この仕様の区分は空でも常に含め、View が「ありません」と文で示す。
 - `answeredInvitations` は他人主催で、自分の返事が `accepted` か `declined`、候補の終了が `now` より後のもの。募集中で期限前のものは返事画面で変更・取消でき（7.8）、それ以外は状態だけを示す（7.9）。
 - `availability` は終了が `now` より後の暇を開始順に並べ、募集中のお誘いと重なる暇を `busyIDs` に入れる（従来の `MyAvailabilitySection` の判定を移す）。
-- View：区分見出し「あなたの暇」の横に、invitation-hints の i ボタン（`AvailabilityMeaningSheet` を開く）、「カレンダー」（`showCalendar(true)`）と追加を置く（9.2、invitation-hints 6.1）。各暇の行に「この時間で誘う」（`startInvitation(.range)`）を置く（13.3）。お誘いの行は `showHostingDetail`、返事したお誘いの行は `openReply` を送る（13.4）。予定タブにもホームと同じ引き下げ更新 `homeRefreshed` を付ける（2.8）。
+- View：区分見出し「あなたの暇」の横に、invitation-hints の i ボタン（`AvailabilityMeaning` の説明を開く）、「カレンダー」（`showCalendar(true)`）と追加を置く（9.2、invitation-hints 6.1）。各暇の行に「この時間で誘う」（`startInvitation(.range)`）を置く（13.3）。お誘いの行は `showHostingDetail`、返事したお誘いの行は `openReply` を送る（13.4）。予定タブにもホームと同じ引き下げ更新 `homeRefreshed` を付ける（2.8）。
 
 #### タブと設定（AppFeature・MainTabView）
 

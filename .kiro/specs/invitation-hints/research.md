@@ -52,7 +52,7 @@ kiro:
 - 照合は `security definer` の `public.invitation_hints()` だけで行い、友達の暇をクライアントの権限では読ませない。計算は自動提案の `scheduling_generate` と同じく `range_agg` と multirange の積で行う。友達5〜20人・14日なら1回の関数呼び出しで足りる。索引は実装時に `explain` で確かめる。
 - 意味づけの確認は `user_profiles.availability_meaning_acknowledged_at` に持つ。列を既定値なしで加えて既存の行を null にし、その後に既定値を `now()` にする。新規の人はプロフィール作成時に確認済みになり、プロフィール作成の API を変えずに済む。
 - 自動提案の削除では、8つのラッパーを消して `<name>_before_scheduling` を元の名前へ戻し、権限を元の migration と同じにする。`hosting_respond` の現行の処理は改名後の名前の上にあるため、改名で戻せば失われない。削除の migration は、notification と backend-safety の移行の痕跡を確かめてから進む。
-- 旧クライアントへの応答は、`/v1/automatic-scheduling/*` の全てに 410 `automatic_scheduling_ended` を返す。旧 iOS の Adapter は 400〜404 以外を「利用できません」として扱う。
+- 旧クライアントへの応答は、旧経路を消して未定義の経路と同じ 404 にする。API は未公開で、後方互換の専用応答はノイズになる（2026-12-06 のユーザーの指示[^user-no-backcompat]）。旧 iOS の Adapter は 404 を「利用できません」として扱う。
 - ヒント由来の記録は `hostings.origin`（manual・hint）。作成要求の任意の `origin` で受け取る（backend-hosting Requirement 8）。
 - 評価は、利用者を持たない日ごとの集計表と、お誘いの origin による集計のビューにする。表示の回数は「ヒントを1件以上返した取得の回数」で近似する。
 - 画面の説明は、短い一文と汎用の `InfoButton` のシートにする（2026-12-06 のユーザーの指示、product.md「画面の簡潔さ」）。要件 4.6 と 6.1 もこの形に改めた。
@@ -71,7 +71,7 @@ kiro:
 
 ## 実装の記録（2026-12-06、タスク3.2）
 
-- `InvitationHints/Presentation/View/AvailabilityMeaningSheet.swift` に、一文・5行の説明（`AvailabilityMeaning`）と、それを開く `AvailabilityMeaningInfoButton`、一文と i ボタンの `AvailabilityMeaningLine` を置いた。シートの描画は既存の `InfoButton` の `InfoSheet` を使い、専用の View は作らなかった（同じ見た目の重複を避けるため）。
+- `InvitationHints/Presentation/View/AvailabilityMeaning.swift` に、一文・5行の説明（`AvailabilityMeaning`）と、それを開く `AvailabilityMeaningInfoButton`、一文と i ボタンの `AvailabilityMeaningLine` を置いた。説明の描画は `InfoButton` のポップオーバー（`InfoPopover`）を使い、専用の View は作らなかった（同じ見た目の重複を避けるため）。
 - 置き場所: 登録前画面、暇の登録画面（「暇時間は非公開」と参加OKでない旨の2行を置き換え）、予定タブの「あなたの暇」の見出し（i ボタンだけ）、時間軸の暇の詳細（公開設定の行の代わり）。
 - 「非公開」と公開設定の表示を外した: `AvailabilityVisibility.title`・`explanation`・`systemImage`、時間軸の鍵のアイコンと読み上げ、編集画面の未使用の公開設定の区分、`非公開で登録` の操作名（「暇を登録」）、Siri の確認画面の公開設定の選択、お誘い作成画面の競合時の公開設定の選択。保存値の `visibility` は送り続ける。作成画面の競合では、つながる既存の暇の値を送り、カテゴリを選ばない人のために「なし」の選択を加えた。
 - 登録画面の統合確認の文を「重なる暇と設定が異なります」に改めた。保存値の違いだけでも確認は出るが、選べるのはカテゴリだけになる。判定は変えていない。
@@ -108,11 +108,20 @@ kiro:
 ## 実装の記録（2026-12-06、タスク4.2）
 
 - Worker の `AutomaticScheduling` モジュール、tick、`*/15` の cron（`wrangler.jsonc` の staging・production と `scripts/verify.mjs` の期待値）を消した。定期処理は通知の配送（毎分）だけで、ほかの cron は「Unknown scheduled task.」で失敗させる。
-- 旧経路 `/v1/automatic-scheduling` とその配下は、全メソッドで認証の前に 410 `{error: {code: "automatic_scheduling_ended"}}`（`private, no-store`）を返す（`InvitationHints/Presentation/AutomaticSchedulingEndedRoutes.ts`）。
+- 旧経路 `/v1/automatic-scheduling` とその配下は消し、未定義の経路として 404 になる（当初置いた 410 の終了応答は、後の決定で削除した。下記4.3）。
 - `apps/backend/README.md`、`docs/operations/notification.md` の cron の記述、`docs/operations/automatic-scheduling.md`（履歴の注記）、`docs/README.md` の一覧を改めた。`docs/architecture/api-contracts.md` ほかの文書の全体の同期はタスク5で行う。
 - 検証: `tsc --noEmit`、Worker のテスト 61件、health smoke 3件、`node scripts/verify.mjs` が通った。STG への配備は未実施（削除の migration の後に配備する）。
 
+## 実装の記録（2026-12-06、タスク4.3）
+
+- iOS の `AutomaticScheduling` モジュールとテスト、設定シートの自動提案の区分、提案してよい友達の画面（`ProposalPermissionPicker*`、`ProposalSettingsSection`）、お知らせの「自動提案と予定」「終了した提案」、友達プロフィールの許可の行と予定、ホーム・カレンダー・予定タブの自動提案の予定、DEBUG デモ、端末に残る旧通知設定キーの移行処理を削除した。友達の解除と退会の文言から自動提案を外した。
+- ユーザーの指示[^user-no-backcompat]で、Backend の 410 終了応答（`AutomaticSchedulingEndedRoutes.ts`）も削除し、要件7.5を「未定義の経路と同じ 404、5xx にしない」へ改めた。旧クライアントが異常終了しない点は変わらないため、要件の承認は維持した。
+- i ボタンの説明は、ユーザーの指示[^user-info-popover]で下からのシートをやめ、ボタンの近くの小さなポップオーバー（`presentationCompactAdaptation(.popover)`、幅300pt、内容の高さ）にした。説明の内容は変えていない。`AvailabilityMeaningSheet.swift` を `AvailabilityMeaning.swift` に改名した。
+- 検証（XcodeBuildMCP が使えないため xcodebuild CLI と iOS Simulator ツール、iPhone Air）: ビルドと iOS テスト 289件が通った。検索で自動提案の型・画面・文字列が残らないことを確かめた（「自動提案」が出ないことの検査だけが残る）。Simulator で、登録前の説明と「合いそう」の i ボタンがポップオーバーで全行見えること、友達プロフィールに提案の行がないこと、設定がアカウント・安全・サポート・アプリ情報だけになることを確かめた。Worker のテスト 61件、`tsc --noEmit` が通った。
+
 ## 変更記録
+
+- 2026-12-06: タスク4.3を実装した。Backend の旧経路の 410 を削除し、要件7.5・設計・タスク4.2を同期した。i ボタンをポップオーバーにした。
 
 - 2026-12-06: タスク4.2を実装した。
 - 2026-12-06: タスク4.1を実装し、ローカルの pgTAP で確かめた。旧経路を確かめていた pgTAP を改めた。
@@ -127,3 +136,5 @@ kiro:
 - 2026-12-06: 新設。automatic-friend-scheduling を置き換える。
 
 [^user-invite-hints]: 2026-12-06 の会話での検討と決定。
+[^user-no-backcompat]: 2026-12-06 の指示。API は未公開のため後方互換性は不要で、古い処理はノイズになるので削除してよい。
+[^user-info-popover]: 2026-12-06 の指示。i ボタンは下から出さず、デッドスペースの少ないウィンドウで出す。

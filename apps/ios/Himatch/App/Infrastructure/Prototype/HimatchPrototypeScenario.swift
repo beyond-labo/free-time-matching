@@ -3,7 +3,6 @@ import Foundation
 #if DEBUG
 actor HimatchPrototypeScenario {
     private var state: AppSnapshot
-    private var scheduling = SchedulingSnapshot.empty
     /// Demo friends' own free time. Only its overlap with the user's free time is ever returned (invitation-hints 9.1).
     private var friendAvailability: [UUID: [TimeIntervalRange]] = [:]
     private let clock: @Sendable () -> Date
@@ -47,8 +46,6 @@ actor HimatchPrototypeScenario {
 
     func reset(now: Date? = nil, seed: Seed = .showcase) {
         let now = now ?? clock()
-        scheduling = .empty
-        demoProposalPeers = [:]
         state = Self.seed(now: now, kind: seed)
         friendAvailability = Self.friendAvailability(now: now)
     }
@@ -317,84 +314,6 @@ actor HimatchPrototypeScenario {
         )
         state.hostings[index].version += 1
         return state
-    }
-
-    // MARK: DEBUG demo of automatic proposals (mirrors the backend contract, not its matching logic)
-
-    func schedulingSnapshot() -> SchedulingSnapshot { scheduling }
-
-    func executeScheduling(_ command: SchedulingCommand) throws -> SchedulingSnapshot {
-        switch command {
-        case let .settings(enabled):
-            scheduling.enabled = enabled
-            if !enabled { endPendingProposals(as: .cancelled) }
-        case let .permission(friendID, enabled):
-            scheduling.permissions.removeAll { $0.friendId == friendID }
-            scheduling.permissions.append(SchedulingPermission(friendId: friendID, enabled: enabled))
-        case let .response(id, response, share, version):
-            guard let proposal = scheduling.proposals.first(where: { $0.id == id }), proposal.version == version,
-                  proposal.status == .pending else { throw SchedulingFailure.conflict }
-            let confirmed = response == .accepted && proposal.peerResponse == .accepted
-            replaceProposal(proposal, status: response == .declined ? .declined : (confirmed ? .confirmed : .pending),
-                            myResponse: response, shareAcceptance: share,
-                            peer: confirmed ? demoPeer(for: proposal) : proposal.peer, peerResponse: proposal.peerResponse)
-        case let .cancel(id, version):
-            guard let proposal = scheduling.proposals.first(where: { $0.id == id }), proposal.version == version else { throw SchedulingFailure.conflict }
-            replaceProposal(proposal, status: .cancelled, myResponse: proposal.myResponse, shareAcceptance: proposal.shareAcceptance,
-                            peer: proposal.peer, peerResponse: proposal.peerResponse)
-        case .feedback, .blockFriend, .blockProposal, .report, .reportFriend:
-            break
-        }
-        return scheduling
-    }
-
-    /// DEBUG demo: the system found common free time with a permitted friend.
-    func simulateProposal(now: Date = Date()) -> SchedulingSnapshot {
-        guard scheduling.enabled,
-              let friend = state.friends.first(where: { scheduling.permits($0.id) }),
-              !scheduling.proposals.contains(where: { $0.status == .pending })
-        else { return scheduling }
-        let base = AvailabilityPolicy.nextQuarterHour(after: now).addingTimeInterval(26 * 60 * 60)
-        scheduling.proposals.insert(SchedulingProposal(
-            id: UUID(), start: base, end: base.addingTimeInterval(2 * 60 * 60), status: .pending, myResponse: .pending,
-            version: 1, shareAcceptance: false, peer: nil, peerResponse: nil, feedback: nil
-        ), at: 0)
-        demoProposalPeers[scheduling.proposals[0].id] = friend
-        return scheduling
-    }
-
-    /// DEBUG demo: the other person answers OK. With both OKs the plan is confirmed.
-    func simulatePeerAcceptance(proposalID: UUID) -> SchedulingSnapshot {
-        guard let proposal = scheduling.proposals.first(where: { $0.id == proposalID && $0.status == .pending }) else { return scheduling }
-        let confirmed = proposal.myResponse == .accepted
-        replaceProposal(proposal, status: confirmed ? .confirmed : .pending, myResponse: proposal.myResponse,
-                        shareAcceptance: proposal.shareAcceptance, peer: confirmed ? demoPeer(for: proposal) : nil, peerResponse: .accepted)
-        return scheduling
-    }
-
-    private var demoProposalPeers: [UUID: FriendProfile] = [:]
-
-    private func demoPeer(for proposal: SchedulingProposal) -> SchedulingPeer? {
-        demoProposalPeers[proposal.id].map { SchedulingPeer(userId: $0.id, nickname: $0.displayName, presetIconKey: $0.icon) }
-    }
-
-    private func endPendingProposals(as status: SchedulingProposal.Status) {
-        for proposal in scheduling.proposals where proposal.status == .pending {
-            replaceProposal(proposal, status: status, myResponse: proposal.myResponse, shareAcceptance: proposal.shareAcceptance,
-                            peer: proposal.peer, peerResponse: proposal.peerResponse)
-        }
-    }
-
-    private func replaceProposal(
-        _ proposal: SchedulingProposal, status: SchedulingProposal.Status, myResponse: SchedulingProposal.Response,
-        shareAcceptance: Bool, peer: SchedulingPeer?, peerResponse: SchedulingProposal.Response?
-    ) {
-        guard let index = scheduling.proposals.firstIndex(where: { $0.id == proposal.id }) else { return }
-        scheduling.proposals[index] = SchedulingProposal(
-            id: proposal.id, start: proposal.start, end: proposal.end, status: status, myResponse: myResponse,
-            version: proposal.version + 1, shareAcceptance: shareAcceptance, peer: peer, peerResponse: peerResponse,
-            feedback: proposal.feedback
-        )
     }
 
     static let demoFriends = [

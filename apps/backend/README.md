@@ -37,7 +37,7 @@ Pull Requestでは一時Postgresへmigrationを初期適用し、staging／produ
 
 `SUPABASE_SECRET_KEY` は通常のプロフィールRepositoryやJWT検証へ注入しません。
 
-お誘いのヒントは `/v1/invitation-hints`、ブロック・通報は `/v1/safety`、端末登録は `/v1/notifications/device` の本人JWT APIです。削除した自動提案の `/v1/automatic-scheduling/*` は 410 `automatic_scheduling_ended` を返します。定期処理は通知の配送だけで、staging/production別の毎分Cronから呼びます。Pushを送る場合は `APNS_TEAM_ID`、`APNS_KEY_ID`、`APNS_PRIVATE_KEY`、`APNS_TOPIC` をまとめて設定します。詳細は [通知の運用](../../docs/operations/notification.md) を参照してください。外部資格情報の設定、STGへの配備、実APNs配信はローカルテストと区別します。
+お誘いのヒントは `/v1/invitation-hints`、ブロック・通報は `/v1/safety`、端末登録は `/v1/notifications/device` の本人JWT APIです。定期処理は通知の配送だけで、staging/production別の毎分Cronから呼びます。Pushを送る場合は `APNS_TEAM_ID`、`APNS_KEY_ID`、`APNS_PRIVATE_KEY`、`APNS_TOPIC` をまとめて設定します。詳細は [通知の運用](../../docs/operations/notification.md) を参照してください。外部資格情報の設定、STGへの配備、実APNs配信はローカルテストと区別します。
 JWT issuerとJWKS URLは`SUPABASE_URL`の同一origin・固定pathから導出し、任意の鍵サーバーへ差し替えられないようにします。
 Apple credentialとのsubject一致を確認した後だけ、削除adapterがApple tokenをrevokeし、Supabase Auth userをhard deleteします。
 削除状態はAuth userへの外部キーを持たない最小tombstoneとして残り、公開status関数は生のstatus token hashを返しません。

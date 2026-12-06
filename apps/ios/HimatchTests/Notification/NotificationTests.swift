@@ -5,23 +5,19 @@ import Testing
 
 @Suite("Notification registration")
 struct NotificationRegistrationTests {
-    @Test("旧キーの値を1度だけ新しいキーへ移し、旧キーを消す")
-    func migratesLegacyKeys() throws {
+    @Test("トークンと通知の設定を端末に保存する")
+    func storesPreferences() throws {
         let suite = "notification-tests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        defaults.set(String(repeating: "a", count: 64), forKey: PushPreferenceStore.legacyTokenKey)
-        defaults.set(true, forKey: PushPreferenceStore.legacyEnabledKey)
-
         let store = PushPreferenceStore(defaults: defaults)
-        #expect(store.token == String(repeating: "a", count: 64))
-        #expect(store.enabled)
-        #expect(defaults.object(forKey: PushPreferenceStore.legacyTokenKey) == nil)
-        #expect(defaults.object(forKey: PushPreferenceStore.legacyEnabledKey) == nil)
-
-        store.setEnabled(false)
-        defaults.set(true, forKey: PushPreferenceStore.legacyEnabledKey)
-        #expect(!PushPreferenceStore(defaults: defaults).enabled, "a value already under the new key wins")
+        #expect(store.token == nil)
+        #expect(!store.enabled)
+        store.setToken(String(repeating: "a", count: 64))
+        store.setEnabled(true)
+        let reloaded = PushPreferenceStore(defaults: defaults)
+        #expect(reloaded.token == String(repeating: "a", count: 64))
+        #expect(reloaded.enabled)
     }
 
     @Test("32バイトのトークンだけを16進にする")

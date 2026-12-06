@@ -1,6 +1,6 @@
 # API 契約
 
-第一段階の主フローは [自動提案・予定成立](../../.kiro/specs/automatic-friend-scheduling/requirements.md) へ変更した。既存Hostingの手動招待・部分回答契約は互換性として維持し、自動確定へ名前だけ置換して使わない。
+第一段階の主フローは、お誘い（Hosting）と、それを後押しする [お誘いのヒント](../../.kiro/specs/invitation-hints/requirements.md) である。自動提案の API（`/v1/automatic-scheduling/*`）は 2026-12-06 に削除した。API は未公開のため、削除した経路に専用の終了応答は置かない。
 
 ## 所有者と生成方向
 
@@ -150,8 +150,6 @@ Availability の応答は `Cache-Control: private, no-store` とし、端末や�
 本人は JWT の subject だけで決める。ブロックと通報は、友達関係（解除済みを含む）・友達申請・お誘いのいずれかで接点のある相手だけを対象にする。ブロックは友達の解除、未処理の申請の取消、募集中のお誘いの招待の見送りを、通常の操作と同じ状態で同じトランザクションに適用し、解除しても戻さない。ブロック中は申請・友達の成立・招待を拒否し、相手の招待コードは無効なコードと同じ `invite_code_unavailable` にする。
 
 同じ `operationId` の同じ内容の再送は保存済みの結果を返し、異なる内容は `409 safety_conflict`。入力の誤りは `400 safety_invalid`。自分・接点なし・存在しない相手・解除の対象なし・通報の条件外は、理由を区別しない `404 safety_unavailable`。認証は `401`、退会手続き中は `403 account_deletion_in_progress`、DB の障害は `503`。全ての応答は `Cache-Control: private, no-store` とする。
-
-自動提案の旧ブロック・通報の RPC は、自動提案を削除するまでこの契約の処理へ委ねる。
 
 ## お誘いのヒント契約
 

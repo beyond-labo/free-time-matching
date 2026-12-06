@@ -14,7 +14,6 @@ final class AppRuntime {
     let friendship: FriendshipClient
     let availability: BackendAvailabilityAdapter
     let hosting: BackendHostingAdapter
-    let scheduling: AutomaticSchedulingUseCase
     let notificationDevices: NotificationDeviceRepository
     let invitationHints: InvitationHintRepository
     let safety: SafetyRepository
@@ -39,7 +38,6 @@ final class AppRuntime {
             friendship = BackendFriendshipAdapter(baseURL: configuration.apiBaseURL).client()
             availability = BackendAvailabilityAdapter(baseURL: configuration.apiBaseURL)
             hosting = BackendHostingAdapter(baseURL: configuration.apiBaseURL)
-            scheduling = AutomaticSchedulingUseCase(repository: BackendAutomaticSchedulingAdapter(baseURL: configuration.apiBaseURL).repository())
             notificationDevices = BackendNotificationDeviceAdapter(baseURL: configuration.apiBaseURL).repository()
             invitationHints = BackendInvitationHintAdapter(baseURL: configuration.apiBaseURL).repository()
             safety = BackendSafetyAdapter(baseURL: configuration.apiBaseURL).repository()
@@ -51,7 +49,6 @@ final class AppRuntime {
             friendship = .unconfigured(message)
             availability = BackendAvailabilityAdapter(baseURL: URL(string: "https://invalid.local/")!)
             hosting = BackendHostingAdapter(baseURL: URL(string: "https://invalid.local/")!)
-            scheduling = AutomaticSchedulingUseCase(repository: BackendAutomaticSchedulingAdapter(baseURL: URL(string: "https://invalid.local/")!).repository())
             notificationDevices = BackendNotificationDeviceAdapter(baseURL: URL(string: "https://invalid.local/")!).repository()
             invitationHints = BackendInvitationHintAdapter(baseURL: URL(string: "https://invalid.local/")!).repository()
             safety = BackendSafetyAdapter(baseURL: URL(string: "https://invalid.local/")!).repository()
@@ -102,17 +99,6 @@ final class AppRuntime {
 
     var business: HimatchClient {
         Self.productionBusiness(authentication: authentication, availability: availability, hosting: hosting)
-    }
-
-    var schedulingEffects: AutomaticSchedulingEffects {
-        let scheduling = scheduling
-        let token = ownerAccessToken(failure: SchedulingFailure.unauthorized)
-        return .init(
-            load: { owner in try await scheduling.load(token: token(owner)) },
-            execute: { command, operationID, owner in
-                try await scheduling.execute(command, operationID: operationID, token: token(owner))
-            }
-        )
     }
 
     var invitationHintEffects: InvitationHintEffects {

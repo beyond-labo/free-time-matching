@@ -93,7 +93,7 @@ apps/ios/HimatchTests/{Safety,AccountDeletion,Settings}/
 - `BlockResult`: 旧Prototypeの影響IDモデル。実契約は backend-safety の `{blocked}` だけを返し、完了後にFriendship/Hosting投影とヒントを再取得する。
 - `AccountDeletionStatus`: idle、confirmingImpact、reauthenticating、submitting、accepted(reference, estimate)、processing、completed、actionRequired(reference, message)。fresh Apple再認証からauthorization codeを取得し、UUIDの冪等キーとともにBackendへ送る。
 - `NotificationSettingsRepository`: 暇登録リマインダー（Requirement 3.2）のローカル設定だけを load・save する。端末の通知のオン・オフ、OS の許可、端末登録、失敗の表示は notification の `NotificationEffects`・`NotificationSettingsFeature` が持つ（Requirement 3.1、3.3、3.4、3.6）。
-- ブロック・解除・通報は operationID を持ち、`SafetyClient` が backend-safety の `/v1/safety` を呼ぶ。固定効果のブロックへ旧preview versionを要求しない。ambiguous transportは同じoperationID/内容で再送する。お誘いからの通報は `hostingId` を付ける。ブロック一覧と解除は設定シートの安全の区分から開く。
+- ブロック・解除・通報は operationID を持ち、`SafetyEffects` が `SafetyRepository`（`BackendSafetyAdapter`）を通して backend-safety の `/v1/safety` を呼ぶ。固定効果のブロックへ旧preview versionを要求しない。ambiguous transportは同じoperationID/内容で再送する。お誘いからの通報は `hostingId` を付ける。ブロック一覧と解除は設定シートの安全の区分から開く。
 
 設定の文書 URL は構成値とし、空・無効 URL をリリース検証で失敗させる。本実装では到達先の準備状態を文書化し、架空 URL を有効と見せない。
 

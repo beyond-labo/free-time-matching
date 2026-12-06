@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The i button that holds explanations too long for the screen itself (product.md「画面の簡潔さ」).
-/// The sheet shows a title and a few short lines.
+/// The explanation opens as a small window next to the button, sized to its few short lines, and
+/// closes with a tap outside it; it never takes the bottom of the screen.
 struct InfoButton: View {
     let title: String
     let lines: [String]
@@ -19,33 +20,40 @@ struct InfoButton: View {
         .buttonStyle(.plain)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityHint("\(title)の説明を開きます")
-        .sheet(isPresented: $isPresented) {
-            InfoSheet(title: title, lines: lines)
+        .popover(isPresented: $isPresented) {
+            InfoPopover(title: title, lines: lines)
+                // iPhone keeps the popover instead of turning it into a sheet.
+                .presentationCompactAdaptation(.popover)
         }
     }
 }
 
-struct InfoSheet: View {
+struct InfoPopover: View {
     let title: String
     let lines: [String]
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
-            VStack(alignment: .leading, spacing: HimatchSpacing.m) {
-                ForEach(lines, id: \.self) { line in
-                    Text(line).fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: HimatchSpacing.xs) {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
+            ForEach(lines, id: \.self) { line in
+                HStack(alignment: .firstTextBaseline, spacing: HimatchSpacing.xs) {
+                    Circle()
+                        .fill(HimatchColor.accent)
+                        .frame(width: 5, height: 5)
+                        .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
+                        .accessibilityHidden(true)
+                    Text(line)
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer(minLength: 0)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(HimatchSpacing.l)
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("閉じる") { dismiss() } }
             }
         }
-        .presentationDetents([.medium])
+        .padding(HimatchSpacing.m)
+        .frame(width: 300, alignment: .leading)
+        // The window takes the height of its lines; the system places it above or below the button.
+        .fixedSize(horizontal: false, vertical: true)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 }

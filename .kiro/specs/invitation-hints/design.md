@@ -53,7 +53,7 @@ kiro:
 - 重なりの計算と投影の DB 関数 `public.invitation_hints()`、意味づけの確認 `public.availability_meaning_acknowledge()`、評価の集計表とビュー。
 - `user_profiles.availability_meaning_acknowledged_at` 列と、その初期値の規則。
 - Worker の `InvitationHints` モジュール（`GET /v1/invitation-hints`、`POST /v1/invitation-hints/acknowledgement`）と、旧自動提案 API の終了応答。
-- iOS の `InvitationHints` モジュール: ヒントの取得、誘うカードの「合いそう」の区分、時間候補へのヒントの追加、意味づけの説明（i ボタンのシートと1度だけの確認）、デモ。
+- iOS の `InvitationHints` モジュール: ヒントの取得、誘うカードの「合いそう」の区分、時間候補へのヒントの追加、意味づけの説明（i ボタンのポップオーバーと1度だけの確認）、デモ。
 - 自動提案の削除（migration、Worker の `AutomaticScheduling` モジュール、iOS の `AutomaticScheduling` モジュールと関連の画面・状態・テスト）。
 
 ### Out of Boundary
@@ -118,7 +118,7 @@ apps/backend/src/InvitationHints/
 ├── Domain/InvitationHint.ts
 ├── Application/Port/InvitationHintRepository.ts
 ├── Infrastructure/Repository/SupabaseInvitationHintRepository.ts
-└── Presentation/InvitationHintRoutes.ts       # ヒント・確認、旧 /automatic-scheduling/* の終了応答
+└── Presentation/InvitationHintRoutes.ts       # ヒント・確認
 apps/backend/test/invitation-hints.worker.test.ts
 apps/ios/Himatch/InvitationHints/
 ├── Domain/Model/InvitationHint.swift          # InvitationHint、HintSnapshot
@@ -127,7 +127,7 @@ apps/ios/Himatch/InvitationHints/
 ├── Infrastructure/Adapter/BackendInvitationHintAdapter.swift
 └── Presentation/View/
     ├── MatchHintSection.swift                 # 「合いそう」の区分
-    ├── AvailabilityMeaningSheet.swift         # i ボタンから開く説明
+    ├── AvailabilityMeaning.swift              # 一文と i ボタン、ポップオーバーに出す説明
     └── AvailabilityMeaningPrompt.swift        # 既存利用者への1度だけの確認
 apps/ios/Himatch/App/Presentation/DesignSystem/InfoButton.swift   # 汎用の i ボタン（44pt、VoiceOver）
 apps/ios/HimatchTests/InvitationHints/InvitationHintTests.swift
@@ -177,7 +177,7 @@ sequenceDiagram
 | 3.1–3.5 | 取得とプライバシー | HintStore、InvitationHintRoutes | `GET /v1/invitation-hints` |
 | 4.1–4.9 | 表示 | MatchHintSection、InvitationHintPolicy、AppFeature | `HintSnapshot` |
 | 5.1–5.4 | ヒントからのお誘い | HomeInviteSelection、Composer、BackendHostingAdapter | `origin: "hint"` |
-| 6.1–6.6 | 意味づけ | AvailabilityMeaningSheet・Prompt、InfoButton、HintStore | `availability_meaning_acknowledge` |
+| 6.1–6.6 | 意味づけ | AvailabilityMeaning・Prompt、InfoButton、HintStore | `availability_meaning_acknowledge` |
 | 7.1–7.6 | 自動提案の削除 | RemovalMigration、Worker、iOS | 削除 migration、終了応答 |
 | 8.1–8.3 | 評価 | HintMetrics | `invitation_hint_daily`、`invitation_hint_metrics` |
 | 9.1–9.2 | デモ | HimatchPrototypeScenario | `#if DEBUG` |
@@ -239,10 +239,9 @@ public.availability_meaning_acknowledge() returns jsonb   -- {"acknowledged": tr
 |---|---|---|---|---|
 | GET | /v1/invitation-hints | — | `{acknowledged: boolean, hints: [{friend: {id, nickname, iconKey}, start, end}]}` | 401、403、503 |
 | POST | /v1/invitation-hints/acknowledgement | `{}` | `{acknowledged: true}` | 401、403、503 |
-| ANY | /v1/automatic-scheduling/* | — | — | 410 `{error: {code: "automatic_scheduling_ended"}}` |
 
 - 全ての応答を `Cache-Control: private, no-store` で返し、ヒントの区間と友達の識別子をログに出さない（3.4）。
-- 旧自動提案の経路は認証の有無にかかわらず 410 の共通のエラーを返す（7.5）。旧 iOS の Adapter は 400〜404 以外を「利用できません」として扱うため、異常終了しない。
+- 旧自動提案の経路は消し、未定義の経路と同じ 404 を返す（7.5）。API は未公開のため専用の終了応答を置かない。旧 iOS の Adapter は 404 を「利用できません」として扱うため、異常終了しない。
 
 ```typescript
 interface InvitationHint { friend: { id: string; nickname: string; iconKey: string }; start: string; end: string }
@@ -279,7 +278,7 @@ enum InvitationHintPolicy {
 #### MatchHintSection
 
 - 誘うカードの「だれと遊ぶ？」の上に置く。ヒントがないときは区分ごと出さない（4.1、4.4）。
-- 見出し「合いそう」の横に `InfoButton` を置く。開くシートには「暇が重なっている友達です」「相手の参加OKではありません」の2行だけを書く（4.6）。区分と作成画面に説明文を常時は置かない。
+- 見出し「合いそう」の横に `InfoButton` を置く。開くポップオーバーには「暇が重なっている友達です」「相手の参加OKではありません」の2行だけを書く（4.6）。区分と作成画面に説明文を常時は置かない。
 - 行はアイコン、表示名、日時、「空いていそう」。行全体を44pt以上のボタンにし、VoiceOver では「○○さん、12月6日 13時から17時、空いていそう」を1つのラベルで読む（4.7）。
 - 押すと `HomeInviteSelection` を「その友達だけ」「その時間（`.candidate(hint)`）」にする（4.2）。選択と時間はその後も自由に変えられる。
 
@@ -290,8 +289,8 @@ enum InvitationHintPolicy {
 
 #### 意味づけの説明（6）
 
-- `InfoButton`（DesignSystem）: `info.circle` のアイコン、44×44pt の領域、`accessibilityLabel` は「説明」。
-- `AvailabilityMeaningSheet`: 「暇は予定を入れたい時間です」「友達の暇と重なる時間だけが、友達のホームに『空いていそう』と出ます」「暇の一覧やカテゴリは見えません」「暇の登録は参加OKではありません」「お誘いでは、内容と参加OKした時間が相手に伝わります」の5行。
+- `InfoButton`（DesignSystem）: `info.circle` のアイコン、44×44pt の領域、`accessibilityLabel` は「説明」。押すと、ボタンの近くに内容の大きさの小さなポップオーバー（iPhone でも `presentationCompactAdaptation(.popover)` で下からのシートにしない）を出し、見出しと行を並べる。
+- `AvailabilityMeaning`: 「暇は予定を入れたい時間です」「友達の暇と重なる時間だけが、友達のホームに『空いていそう』と出ます」「暇の一覧やカテゴリは見えません」「暇の登録は参加OKではありません」「お誘いでは、内容と参加OKした時間が相手に伝わります」の5行。
 - 置き場所（6.1）
   - 登録前の説明: 「暇は、重なる時間だけ友達に伝わります」の一文と i ボタン。
   - 暇の登録画面: 今の `InfoRow`（「暇時間は非公開」）を、同じ一文と i ボタンに置き換える。
@@ -320,7 +319,7 @@ enum InvitationHintPolicy {
 
 - ヒントの取得: 認証 401、退会手続き中 403、DB 障害 503。iOS は区分を出さないだけで、エラーを表示しない（4.9）。
 - 確認: 失敗はシートの中に短く表示し、再試行させる。
-- 旧 API: 410。iOS の新しい版はこの経路を呼ばない。
+- 旧 API: 経路がなく 404。iOS の新しい版はこの経路を呼ばない。
 
 ## Testing Strategy
 
@@ -330,7 +329,7 @@ enum InvitationHintPolicy {
   - 応答の項目に暇の一覧・カテゴリ・重ならない区間がない。暇・お誘い・友達が変わらない。
   - 既存の行は未確認、新しいプロフィールは確認済み、確認の冪等性。集計に個人の値がない。
 - SQL（`remove_automatic_scheduling.test.sql`）: 前提がなければ止まる。適用後に `scheduling_*` の表と関数がない。8つの関数が元の名前で動き、権限が元どおり。暇の加減算、お誘いの作成・返事・取消、申請・承認・解除の既存テストが通る。ブロックの拒否が続く。
-- Worker: 応答の形と `no-store`、ログに区間がない、旧経路の 410、cron が配送だけになる。
+- Worker: 応答の形と `no-store`、ログに区間がない、旧経路が 404、cron が配送だけになる。
 - iOS
   - `InvitationHintPolicy`: 3件・2件の上限、開始の順、終わったヒントの除外、承認済みでない相手の除外。
   - `TimeCandidatePolicy`: ヒントが先頭で既存の候補が残る。ヒントがなければ従来どおり。

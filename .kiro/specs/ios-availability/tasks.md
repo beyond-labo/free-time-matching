@@ -18,7 +18,7 @@ kiro:
 
 ## 第一段階での適用（2026-12-06 改訂）
 
-新規・編集で公開設定を選ばせず、保存値は既存APIの互換性として送る。暇の伝わり方は短い一文と i ボタン（invitation-hints の `AvailabilityMeaningSheet`）で示し、「非公開」の表示を使わない。カレンダーとリストに自動提案と確定予定を出さない。
+新規・編集で公開設定を選ばせず、保存値は既存APIの互換性として送る。暇の伝わり方は短い一文と i ボタン（invitation-hints の `AvailabilityMeaning`）で示し、「非公開」の表示を使わない。カレンダーとリストに自動提案と確定予定を出さない。
 
 第一段階の方針は [ロードマップ](../../steering/roadmap.md) の「誘いの後押し」とし、自動提案（automatic-friend-scheduling）は置換済みである。新しい設計と実装計画は [お誘いのヒント](../invitation-hints/design.md)、[通知](../notification/design.md)、[Backend ブロック・通報](../backend-safety/design.md) を正本とする。既存タスクのチェックは記載された既存契約の証拠であり、ヒント・通知・安全の新しい達成を示さない。
 

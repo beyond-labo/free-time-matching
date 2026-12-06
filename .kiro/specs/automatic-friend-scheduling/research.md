@@ -31,21 +31,13 @@ kiro:
     - apps/ios/Himatch/App/Presentation/AppFeature.swift
     - apps/ios/Himatch/App/Presentation/AppView.swift
     - apps/ios/Himatch/Himatch.entitlements
-    - apps/ios/HimatchTests/AutomaticScheduling/AutomaticSchedulingTests.swift
     - apps/backend/src/Notification/Application/Port/NotificationDeliveryPort.ts
     - apps/backend/src/Notification/Application/UseCase/DeliverNotifications.ts
     - apps/backend/src/Notification/Composition/Factory/dispatchNotifications.ts
     - apps/backend/src/Notification/Domain/Model/Notification.ts
     - apps/backend/src/Notification/Infrastructure/Adapter/ApnsNotificationAdapter.ts
     - apps/backend/src/Notification/Infrastructure/Repository/SupabaseNotificationDeliveryRepository.ts
-    - apps/ios/Himatch/AutomaticScheduling/Application/Port/AutomaticSchedulingRepository.swift
-    - apps/ios/Himatch/AutomaticScheduling/Application/UseCase/AutomaticSchedulingUseCase.swift
-    - apps/ios/Himatch/AutomaticScheduling/Domain/Model/AutomaticSchedulingModels.swift
-    - apps/ios/Himatch/AutomaticScheduling/Infrastructure/Adapter/BackendAutomaticSchedulingAdapter.swift
     - apps/ios/Himatch/Notification/Infrastructure/Adapter/PushRegistrationAdapter.swift
-    - apps/ios/Himatch/AutomaticScheduling/Presentation/Dependency/AutomaticSchedulingEffects.swift
-    - apps/ios/Himatch/AutomaticScheduling/Presentation/Reducer/AutomaticSchedulingFeature.swift
-    - apps/ios/Himatch/AutomaticScheduling/Presentation/View/AutomaticSchedulingView.swift
 ---
 
 # 調査と決定

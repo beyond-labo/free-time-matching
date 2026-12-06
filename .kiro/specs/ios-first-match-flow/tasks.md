@@ -261,13 +261,14 @@ kiro:
 
 - [ ] 12. お誘いのヒントと通知の区分の置き場所を反映する（2026-12-06）
   - 自動提案の削除とヒント・通知の部品は invitation-hints と notification の iOS の実装が作る。この節は、それらを誘うカード・設定シートに置き、ホームの投影・選択・境界・デモ・文言をこの仕様の要件に合わせる。
-- [ ] 12.1 (P) ホームと予定タブの投影をヒントと件数に合わせる
+- [x] 12.1 (P) ホームと予定タブの投影をヒントと件数に合わせる
   - `HomeDashboard.make` から自動提案の入力を外し、ヒントの状態と誘うカードで選んだ友達を受け取り、`invite(matchHints:candidates:)` を作る。`matchHints` は `InvitationHintPolicy.homeHints`、候補は `TimeCandidatePolicy.candidates` に `InvitationHintPolicy.timeCandidates` を渡して作る。件数は申請・未回答のお誘い・未読の参加OKだけにし、ヒントを数えない。`PlansDashboard` にヒントを入れない。
   - 完了条件：ヒントあり・なし・取得失敗、選んだ友達のヒントが候補の先頭に入る、件数に提案とヒントが入らない、予定タブにヒントが入らないことの投影テストが通る。
   - _Requirements: 2.6, 2.9, 15.1, 15.2_
   - _Boundary: HomeDashboard, PlansDashboard_
   - _Depends: invitation-hints（iOS の InvitationHintPolicy・TimeCandidate.Kind.hint と自動提案の削除）_
   - 進捗（2026-12-06）: invitation-hints 3.3で `invite(matchHints:candidates:)`、ヒントを先頭に置く候補、件数にヒントを数えない投影を作り、テストが通った。自動提案の入力の除去は invitation-hints 4.3で行うため未完了。
+  - 完了（2026-12-06）: invitation-hints 4.3で `HomeDashboard.make` から自動提案の入力を外し、件数を申請・未回答のお誘い・未読の参加OKだけにした。投影テストと iOS テスト全体（289件）が通った。
 - [x] 12.2 誘うカードに「合いそう」を置き、ヒントから誘えるようにする
   - `HomeView` の誘うカードの「だれと遊ぶ？」の上に invitation-hints の `MatchHintSection` を置く。`inviteHintSelected` と `HomeInviteSelection.selectHint` で、その友達1人とヒントの時間を選択済みにし、`inviteTapped` から `.home` で作成画面を開く。ヒントの再取得で選択中の候補が消えたら `reconcile` で時間を外す。引き下げ更新でヒントも再取得する。
   - 完了条件：TestStore でヒントの選択から作成画面が友達と時間を選んだ状態で開くこと、選択後に友達と時間を変えられること、引き下げ更新でヒントを再取得すること、ヒントの消失で時間が外れることが検証でき、Simulator で「合いそう」と「いつ？」の先頭のヒントの候補が見える。
@@ -281,12 +282,13 @@ kiro:
   - _Requirements: 15.2, 15.3, 15.4_
   - _Boundary: AppView（SettingsView のシート、FriendProfileView、InboxView）_
   - _Depends: notification（iOS の NotificationSettingsSection）, invitation-hints（自動提案の削除）_
+  - 進捗（2026-12-06）: 自動提案の区分・選択画面・許可の行・お知らせの提案は invitation-hints 4.3で消え、Simulator のデモで設定シートと友達プロフィールに残らないことを確かめた。通知の区分はデモでは出さないため、サインインした状態での表示の確認（notification 3.4）が残る。
 - [x] 12.4 (P) 暇の説明を短い一文と i ボタンにし、「非公開」の表示を外す
-  - 登録前画面の暇の説明と予定タブの「あなたの暇」の見出しが invitation-hints の一文と i ボタン（`AvailabilityMeaningSheet`）になっていることを確かめ、登録前画面にお誘いで内容と参加OKした時間が伝わることを段階の短い説明で示す。お誘い作成画面の送信前の説明を、全員に届くこととあなたの暇にも入ることの短い一文にする。
+  - 登録前画面の暇の説明と予定タブの「あなたの暇」の見出しが invitation-hints の一文と i ボタン（`AvailabilityMeaning`）になっていることを確かめ、登録前画面にお誘いで内容と参加OKした時間が伝わることを段階の短い説明で示す。お誘い作成画面の送信前の説明を、全員に届くこととあなたの暇にも入ることの短い一文にする。
   - 完了条件：アプリ内の表示文字列に「非公開」が残らないことを検索で確かめ、文言を検証しているテストを更新して通り、Simulator で登録前画面・予定タブ・作成画面を確認する。
   - _Requirements: 1.2, 5.7, 5.11, 9.2, 13.2_
   - _Boundary: AppView（登録前画面）, PlansView, InvitationComposerView_
-  - _Depends: invitation-hints（InfoButton、AvailabilityMeaningSheet と暇の表示の置き換え）_
+  - _Depends: invitation-hints（InfoButton、AvailabilityMeaning と暇の表示の置き換え）_
 - [ ] 12.5 アカウント境界でヒントの状態を破棄する
   - `resetAccountScopedState` で、ヒントの状態と、ヒントから選んだ誘うカードの選択を消す。
   - 完了条件：TestStore で、別アカウントへの切替・サインアウト・失効・削除受付・デモ開始の後にヒントとヒントから選んだ状態が残らないことが検証できる。

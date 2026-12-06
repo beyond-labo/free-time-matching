@@ -18,7 +18,7 @@ kiro:
 
 ## 第一段階での適用（2026-12-06 改訂）
 
-新規・編集で公開設定を選ばせず、保存値は既存APIの互換性として送る。暇の伝わり方は短い一文と i ボタン（invitation-hints の `AvailabilityMeaningSheet`）で示し、「非公開」の表示を使わない。カレンダーとリストに自動提案と確定予定を出さない。
+新規・編集で公開設定を選ばせず、保存値は既存APIの互換性として送る。暇の伝わり方は短い一文と i ボタン（invitation-hints の `AvailabilityMeaning`）で示し、「非公開」の表示を使わない。カレンダーとリストに自動提案と確定予定を出さない。
 
 第一段階の方針は [ロードマップ](../../steering/roadmap.md) の「誘いの後押し」とし、自動提案（automatic-friend-scheduling）は置換済みである。新しい設計と実装計画は [お誘いのヒント](../invitation-hints/design.md)、[通知](../notification/design.md)、[Backend ブロック・通報](../backend-safety/design.md) を正本とする。既存タスクのチェックは記載された既存契約の証拠であり、ヒント・通知・安全の新しい達成を示さない。
 
@@ -98,7 +98,7 @@ graph LR
 - 長さプリセットは15分・30分・1時間・2時間・3時間・6時間。`latestEnd` を超えるものは無効にする。
 - 検証結果は日時と範囲を毎回評価して表示し、無効な間は保存しない。既存暇との重複・接続は統合後の範囲と属性を示す。開始が過ぎた場合は次の15分へ合わせる操作を出す。
 - 時計は `@Dependency(\.date)` から取得し、各操作と保存直前に再評価する。新規枠の id は `@Dependency(\.uuid)` で作る。
-- 新規・編集で公開設定の選択UIを提供せず、旧shareOnHosting・privateUntilAcceptedの値は既存API互換性として保持し、表示しない。編集シートには「暇は、重なる時間だけ友達に伝わります」の一文と i ボタン（`AvailabilityMeaningSheet`）を置き、暇登録が参加OKではないことはシートで示す（Requirement 3.1〜3.3）。
+- 新規・編集で公開設定の選択UIを提供せず、旧shareOnHosting・privateUntilAcceptedの値は既存API互換性として保持し、表示しない。編集シートには「暇は、重なる時間だけ友達に伝わります」の一文と i ボタン（`AvailabilityMeaning`）を置き、暇登録が参加OKではないことは i ボタンのポップオーバーで示す（Requirement 3.1〜3.3）。
 - 保存失敗時は入力を保持し、理由を表示して再試行できる。
 
 ## File Structure Plan

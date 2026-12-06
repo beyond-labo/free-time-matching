@@ -50,10 +50,10 @@ kiro:
   - _Boundary: InvitationHintPolicy, BackendInvitationHintAdapter, TimeCandidatePolicy_
   - _Depends: 2_
 - [x] 3.2 i ボタンと暇の意味づけの説明を置く (P)
-  - DesignSystem の `InfoButton`、`AvailabilityMeaningSheet` を作り、登録前の説明・暇の登録画面・予定タブのあなたの暇の見出しに短い一文と i ボタンを置く。「非公開」の表示（`あなたの暇（非公開）`、`参加OKするまで非公開`、`非公開で登録`、作成画面の説明、`AvailabilityFormatting` の説明）を外す。
+  - DesignSystem の `InfoButton`、`AvailabilityMeaning` を作り、登録前の説明・暇の登録画面・予定タブのあなたの暇の見出しに短い一文と i ボタンを置く。「非公開」の表示（`あなたの暇（非公開）`、`参加OKするまで非公開`、`非公開で登録`、作成画面の説明、`AvailabilityFormatting` の説明）を外す。
   - 完了条件: アプリの文字列に「非公開」の表示が残らないことを検査するテストが通り、i ボタンの44pt と VoiceOver のラベルを確かめる。Simulator で3か所を確かめる。
   - _Requirements: 6.1, 6.2_
-  - _Boundary: InfoButton, AvailabilityMeaningSheet_
+  - _Boundary: InfoButton, AvailabilityMeaning_
 - [x] 3.3 誘うカードの「合いそう」とヒントの選択を作る
   - `MatchHintSection`（i ボタンのシートを含む）、ヒントを押したときの選択、AppFeature のヒントの状態と再取得（ホーム表示・引き下げ・フォアグラウンド・暇・お誘い・友達の変更・お誘いの作成後）、取得失敗で区分を出さない処理を作る。ホームの配置は ios-first-match-flow タスク12.1・12.2 と同じ変更として行う。
   - 完了条件: Reducer テストで、ヒントを押すと友達1人と時間が選ばれること、選択の変更、再取得の契機、失敗で区分が消えること、お知らせの件数に数えないことが通る。Simulator で区分、i ボタンのシート、VoiceOver の読み上げを確かめる。
@@ -83,16 +83,15 @@ kiro:
   - _Requirements: 7.2, 7.3, 7.4, 7.6_
   - _Depends: notification 1.3, backend-safety 1.3_
 - [x] 4.2 Worker から自動提案を削除し、旧 API に終了を返す
-  - `AutomaticScheduling` モジュールと tick、`*/15` の cron を消し、`/v1/automatic-scheduling/*` に 410 `automatic_scheduling_ended` を返す。
-  - 完了条件: Worker テストで、旧経路が認証の有無にかかわらず 410 を返すこと、cron が配送だけになることが通る。
+  - `AutomaticScheduling` モジュールと tick、`*/15` の cron を消す。旧経路 `/v1/automatic-scheduling/*` は残さず、未定義の経路と同じ 404 にする。
+  - 完了条件: Worker テストで、旧経路が 404 になること、cron が配送だけになることが通る。
   - _Requirements: 7.2, 7.5_
   - _Depends: 4.1, notification 2.3_
-- [ ] 4.3 iOS から自動提案を削除する
+- [x] 4.3 iOS から自動提案を削除する
   - `AutomaticScheduling` モジュール、設定シートの自動提案の区分と提案してよい友達の画面、お知らせの提案、友達プロフィールの許可の行、ホームとカレンダーの自動提案の予定、自動提案のテストを消す。
   - 完了条件: ビルドとテストが通り、アプリに自動提案の型・画面・文字列が残らないことを検索で確かめる。
   - _Requirements: 7.1_
   - _Depends: notification 3.4, ios-safety-settings 7, 3.6_
-  - 保留（2026-12-06）: 依存先の ios-safety-settings タスク7は、その仕様の設計とタスクが未承認のため実装していない。承認後に7を実装してから着手する。それまで iOS は旧 API を呼び、410 を「利用できません」として扱う。
 
 - [ ] 5. 通しで確認し、評価と文書を整える
   - ローカル DB に全 migration を順に当てて全 pgTAP、Worker のテスト、iOS のテストを流す。Simulator のデモでヒントからお誘い・参加OKまでを確かめ、「合いそう」の行と i ボタンの VoiceOver の読み上げを確かめる（タスク3.3から移した）。

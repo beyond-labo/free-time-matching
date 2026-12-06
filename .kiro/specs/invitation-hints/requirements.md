@@ -125,7 +125,7 @@ kiro:
 2. When 移行を適用した, the Backend shall 自動提案の提案・回答・確定・許可・頻度・操作記録・評価のデータとテーブル、関数、定期実行、API を削除する
 3. The Backend shall 自動提案の削除の前に、通知（notification Requirement 8）とブロック・通報（backend-safety Requirement 8）の移行が適用済みであることを前提とし、未適用なら削除を適用しない
 4. When 自動提案が友達・暇・お誘いの操作に加えていた直列化と検査を外した, the Backend shall 友達関係・暇・お誘いの既存の操作の振る舞い、冪等性、ブロックの拒否を維持する
-5. If 移行前の iOS アプリが自動提案の API を呼んだ, the Backend shall 機能が終了したことを示す共通のエラーを返し、5xx にしない
+5. If 移行前の iOS アプリが自動提案の API を呼んだ, the Backend shall 未定義の経路と同じ 404 を返し、5xx にしない（専用の終了応答は置かない）
 6. The Backend shall 削除した自動提案のデータを、バックアップの保持期間を除き復元できる形で残さない
 
 ### Requirement 8: 評価

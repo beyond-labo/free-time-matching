@@ -11,7 +11,7 @@ bash scripts/ios/test.sh
 スクリプトは利用可能な iPhone Simulator を自動選択します。
 特定の destination を使う場合は `IOS_SIMULATOR_DESTINATION='platform=iOS Simulator,name=iPhone 17 Pro,OS=latest'` を指定します。
 
-TCAを用い、認証・プロフィール・友達関係・暇時間・招待と回答・削除をBackend APIへ接続します。第一段階はホストなしの自動提案と双方OKによる予定確定へ移行しました。全体と友達別の許可は初期オフです。参加OK時は名前と回答を先に共有するか任意に選べます。最初の実環境検証先はstagingです。
+TCAを用い、認証・プロフィール・友達関係・暇時間・招待と回答・削除をBackend APIへ接続します。ホームの誘うカードには、暇が重なる友達を「合いそう」としてお誘いのヒントで出します（自動提案は 2026-12-06 に削除）。最初の実環境検証先はstagingです。
 
-自動提案・実予定・取消・定型通報・ブロックはAutomaticSchedulingの実Backendへ接続し、Push拒否でも受信箱から操作できます。APNsはDebugのsandboxとReleaseのproductionをビルド設定で区別し、配布時はPush capability付きの署名profileが必要です。[仕様](../../.kiro/specs/automatic-friend-scheduling/requirements.md) と [運用・検証手順](../../docs/operations/automatic-scheduling.md) を参照してください。実機・実配信・TestFlightの証拠はローカル試験と分けて扱います。
+お誘いの通知は notification、通報とブロックは backend-safety の API へ接続し、Push拒否でもお知らせから操作できます。APNsはDebugのsandboxとReleaseのproductionをビルド設定で区別し、配布時はPush capability付きの署名profileが必要です。[お誘いのヒントの仕様](../../.kiro/specs/invitation-hints/requirements.md) と [通知の運用](../../docs/operations/notification.md) を参照してください。実機・実配信・TestFlightの証拠はローカル試験と分けて扱います。
 署名、TestFlight、Apple/GitHubの初回設定は[iOS CI/CD運用手順](../../docs/operations/ios-ci-cd.md)を参照してください。

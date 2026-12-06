@@ -65,21 +65,11 @@ describe("invitation hints API", () => {
   });
 });
 
-describe("ended automatic scheduling API", () => {
-  it("answers 410 on every old path and method, with or without authentication", async () => {
+describe("removed automatic scheduling API", () => {
+  it("has no route left, so old paths answer 404 like any unknown path", async () => {
     const { app, hints } = setup();
-    for (const [method, path, authorization] of [
-      ["GET", "/v1/automatic-scheduling", "Bearer valid-token"],
-      ["GET", "/v1/automatic-scheduling/snapshot", undefined],
-      ["PUT", "/v1/automatic-scheduling/settings", "Bearer valid-token"],
-      ["POST", "/v1/automatic-scheduling/proposals/x/response", "Bearer other"],
-      ["DELETE", "/v1/automatic-scheduling/devices", undefined],
-    ] as const) {
-      const response = await app.request(path, { method, headers: authorization ? { authorization } : {} });
-      expect(response.status).toBe(410);
-      expect(response.headers.get("cache-control")).toBe("private, no-store");
-      expect(((await response.json()) as { error: { code: string } }).error.code).toBe("automatic_scheduling_ended");
-    }
+    const response = await app.request("/v1/automatic-scheduling/snapshot", { headers: { authorization: "Bearer valid-token" } });
+    expect(response.status).toBe(404);
     expect(hints.load).not.toHaveBeenCalled();
   });
 });
