@@ -25,8 +25,9 @@ kiro:
 
 ## Boundary Context
 
-- **In scope**: 招待作成、本人暇との原子的な整合、本人・受信者の一覧と詳細、部分回答、辞退、取消、期限、認可。
-- **Out of scope**: 予定確定、Push、友達の暇の公開、グループ管理。
+- **In scope**: 招待作成、本人暇との原子的な整合、本人・受信者の一覧と詳細、部分回答、辞退、取消、期限、認可、招待を受けたことの iOS 端末へのプッシュ配信の登録。
+- **Out of scope**: 予定確定、招待の受信以外のプッシュ（回答・取消・期限切れ）、アプリアイコンのバッジ、Android 端末への配信、友達の暇の公開、グループ管理。
+- **Adjacent expectations (通知)**: 端末の登録、APNs への配送、再送、無効な端末の停止は [自動提案・予定成立](../automatic-friend-scheduling/requirements.md) Requirement 6 の通知基盤を使い、この仕様では複製しない。
 - **Adjacent expectations**: Availability は本人の暇のOR統合と区間削除を所有し、Friendship は承認済み関係を所有する。
 
 ## Requirements
@@ -97,3 +98,16 @@ kiro:
 1. The project shall Worker route test、DB/RLS test、型検査、build を分けて実施する
 2. The project shall 別利用者の参照・操作、非友達への招待、同時再送、回答競合、募集中削除拒否を検証する
 3. The Backend shall token、友達の暇、辞退状態、候補区間を通常ログへ記録しない
+
+### Requirement 7: 招待の受信通知
+
+**Objective:** As a 招待された人, I want お誘いが届いたことにアプリを開かなくても気づきたい, so that 回答期限までに返事できる
+
+#### Acceptance Criteria
+
+1. When 招待を作成した, the Backend shall 募集と同じトランザクションで、受信者ごとに通知を1件保存し、その受信者が通知を有効にした iOS 端末への配信を予約する。ホスト本人には保存しない
+2. If 受信者が退会手続き中である、またはホストとブロック関係にある, the Backend shall その受信者の通知を保存しない
+3. When 同じ operationID で招待の作成を再送した, the Backend shall 通知と配信を重複して作らない
+4. The Backend shall 通知の配信の失敗・無効な端末・未登録を理由に招待の作成を失敗させず、配信の成否を招待の状態や回答へ反映しない
+5. The Backend shall 配信する本文にホスト名、候補区間、開催形態、カテゴリ、エリアを含めず、通常ログにも記録しない
+6. When 受信者が退会した、または端末の通知を停止した, the Backend shall 未配信の招待の通知をその端末へ送らない

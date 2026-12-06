@@ -26,8 +26,8 @@ kiro:
 
 ## Boundary Context
 
-- **In scope**: 募集作成、実Backend招待・回答・取消の iOS 状態、受信箱、漏えいしないレスポンス表示。
-- **Out of scope**: 予定の最終確定・離脱、常時マッチング、実 Push、自由投稿、場所・URL。
+- **In scope**: 募集作成、実Backend招待・回答・取消の iOS 状態、受信箱、お誘いが届いたことの iOS へのプッシュ通知、漏えいしないレスポンス表示。
+- **Out of scope**: 予定の最終確定・離脱、常時マッチング、お誘いの受信以外のプッシュ通知（返事・取消・期限切れ）、アプリアイコンのバッジ、Android の通知、自由投稿、場所・URL。
 - **Adjacent expectations**: Availability と Friendship を参照し、Safety のブロック結果を確定前契約で再確認する。
 
 ## Requirements
@@ -98,6 +98,10 @@ kiro:
 2. When Push または一覧項目を開いた, the iOS app shall 最新状態と閲覧権限を取得してから詳細を表示する
 3. If 退会、ブロック、期限切れ、権限喪失で操作できない, the iOS app shall 機密情報を表示せず必要最小限の理由を示す
 4. The iOS app shall Push を主要状態の正本にせず、拒否されても回答まで進める
+5. When 承認済みの友達が自分を宛先に含むお誘いを作成した, the system shall 招待された人ごとに、その人が通知を有効にした iOS 端末へプッシュ通知を1回配信する。配信の失敗・拒否・端末の未登録があっても、お誘いの作成結果と受信箱・ホームの表示を変えない（[backend-hosting](../backend-hosting/requirements.md) Requirement 7）
+6. The system shall お誘いのプッシュ通知の本文にホスト名、候補日時、会い方、カテゴリ、エリアを含めず、新しいお誘いが届いたことだけを伝える
+7. When お誘いのプッシュ通知を開いた, the iOS app shall 6.2 に従って認証と最新状態を確認してからお知らせを開き、取消・期限切れ・権限を失ったお誘いには返事の操作を出さない
+8. The iOS app shall お誘いのプッシュ通知の有効化・停止を、自動提案の通知と同じ端末単位の通知設定で扱い、お誘い専用の許可設定を追加しない。この設定の説明に、自動提案とお誘いの両方が通知されることを示す
 
 ### Requirement 7: 冪等性と競合
 
