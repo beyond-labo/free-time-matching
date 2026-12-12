@@ -1,7 +1,7 @@
 {
   "feature_name": "ios-staging-test-accounts",
   "created_at": "2026-12-12T10:00:00+09:00",
-  "updated_at": "2026-12-12T13:00:00+09:00",
+  "updated_at": "2026-12-13T01:30:00+09:00",
   "language": "ja",
   "phase": "tasks-generated",
   "approvals": {
@@ -43,7 +43,7 @@
       ".kiro/specs/invitation-hints/brief.md": "acf566609d5a1ba2b001bdea6bed5a330159a0a05f0db309901084bbc292e7a1",
       ".kiro/specs/invitation-hints/design.md": "c8f14ab05cbef4d6a78ea7d87369b5a1da545ffa649eb7611b1f2ad847240bfa",
       ".kiro/specs/invitation-hints/requirements.md": "0c589b8e7c8ccb43a5bba1291dfd736ee9eecefa450a3f9026c762f8e538f4a3",
-      ".kiro/specs/invitation-hints/research.md": "2f6b515d131f72101860efe1d801a070b23058a35a7d24fdcd9e5e33bf1c9bb2",
+      ".kiro/specs/invitation-hints/research.md": "ee037a99d8bd9cf6a304e4cafe8488bd3b0d2655642e7175c02b9527ee104e6c",
       ".kiro/specs/ios-app-foundation/brief.md": "7a63ac0866b721dcbc73bb2e7b04d16db42e1b234996fb0a743560e1c9c6e500",
       ".kiro/specs/ios-app-foundation/design.md": "7dc09b1e5ba157ef93218881cff0520ff83d86fce5abb1b493bccbac6dbe9a21",
       ".kiro/specs/ios-app-foundation/requirements.md": "6eb00f955d3926d0626317063cc8d2edcb6af2d065af46168b86e619efa91f6c",
@@ -70,8 +70,8 @@
       ".kiro/specs/ios-safety-settings/research.md": "08f36ff4e857025687b098cce927a940d7ef9e88d1ce8dfb8da4c5cf290c8dc3",
       ".kiro/specs/ios-staging-test-accounts/design.md": "6f304fb0da8bf085a55b853617cd54f1951a450a08b93e89c5f895aecd2c96c9",
       ".kiro/specs/ios-staging-test-accounts/requirements.md": "e4809065dff7573d017b363085933139850ddbb75d88bad75f91b0b8168e9f16",
-      ".kiro/specs/ios-staging-test-accounts/research.md": "19ba297ae058852051a15d70dc6b8218468619d8b34204b39d83075ec4876b63",
-      ".kiro/specs/ios-staging-test-accounts/tasks.md": "48467c8f3c03480c977b80ddbb1a7b4a40b2379d98fe5b56e0de828aed0f7664",
+      ".kiro/specs/ios-staging-test-accounts/research.md": "be82211d219883d8652f4632a239d1c8ef70fbb851f3dc9ea8901d8e33c122d7",
+      ".kiro/specs/ios-staging-test-accounts/tasks.md": "e467ab7460ee1e407b7399c4ff194d1f83f023f3ba2748aaa609c822cd403afb",
       ".kiro/specs/notification/brief.md": "9d50b92f27f8c0e8ceab94f195536cdb009067f96ca56f819b29b931535d4391",
       ".kiro/specs/notification/design.md": "1fd649c57d11362e1755f893722c31c50dab749cb8cef10cc160e7e10ea78ba7",
       ".kiro/specs/notification/requirements.md": "0df468b556f8d1e8cb3bafa74b378f80cee18203fe71d317950db0ea0b46f335",
