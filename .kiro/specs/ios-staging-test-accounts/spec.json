@@ -1,9 +1,9 @@
 {
   "feature_name": "ios-staging-test-accounts",
   "created_at": "2026-12-12T10:00:00+09:00",
-  "updated_at": "2026-12-12T12:00:00+09:00",
+  "updated_at": "2026-12-12T12:30:00+09:00",
   "language": "ja",
-  "phase": "design-generated",
+  "phase": "tasks-generated",
   "approvals": {
     "requirements": {
       "generated": true,
@@ -11,10 +11,10 @@
     },
     "design": {
       "generated": true,
-      "approved": false
+      "approved": true
     },
     "tasks": {
-      "generated": false,
+      "generated": true,
       "approved": false
     }
   },
@@ -71,6 +71,7 @@
       ".kiro/specs/ios-staging-test-accounts/design.md": "30bb51a0411c9af52686b510a093d09f2d9be1f7847d4554c5d20c3c1729f411",
       ".kiro/specs/ios-staging-test-accounts/requirements.md": "e4809065dff7573d017b363085933139850ddbb75d88bad75f91b0b8168e9f16",
       ".kiro/specs/ios-staging-test-accounts/research.md": "e7adf6b79129f54ad892cc686486585da714f507dfe79e0290c702bee1dc3711",
+      ".kiro/specs/ios-staging-test-accounts/tasks.md": "55aa9bba6cc0067d2a18adad5ef44afaad579c765a67574bd94fad5fb6ca1a66",
       ".kiro/specs/notification/brief.md": "9d50b92f27f8c0e8ceab94f195536cdb009067f96ca56f819b29b931535d4391",
       ".kiro/specs/notification/design.md": "1fd649c57d11362e1755f893722c31c50dab749cb8cef10cc160e7e10ea78ba7",
       ".kiro/specs/notification/requirements.md": "0df468b556f8d1e8cb3bafa74b378f80cee18203fe71d317950db0ea0b46f335",
