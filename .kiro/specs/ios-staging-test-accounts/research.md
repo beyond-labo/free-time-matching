@@ -58,6 +58,8 @@ kiro:
 - 全体: `bash scripts/ios/test.sh`（iPhone 17 Simulator、iOS 27.0）で Swift Testing 297件が通った。`node scripts/verify.mjs` が通った。
 - Simulator: ダミーの資格情報を入れた Debug ビルドで、サインイン画面に「テストユーザー A（qa-a）」「テストユーザー B（qa-b）」が出た。メール全体だと折り返すため、表示を `@` より前に改めた（設計に反映）。ダミーで選ぶと STG が拒否し、「テストユーザーでサインインできませんでした。…」のアラートが出て、サインイン画面に留まった。
 - Release: 同じダミーの資格情報を `Local.xcconfig` に入れたまま Release 構成で Simulator 向けにビルドした。Info.plist の `HIMATCH_TEST_ACCOUNT_EMAILS` と `HIMATCH_TEST_ACCOUNT_PASSWORD` は空文字で、実行ファイルに `signInWithTestAccount`、`testAccountSignInTapped`、`TestAccountConfiguration`、ダミーのメールとパスワード、「テストユーザー」は見つからなかった。対照として Debug ビルドの `Himatch.debug.dylib` では `signInWithTestAccount` と「テストユーザー」が見つかり、検査の方法が有効なことを確かめた。
+- 独立レビュー（2026-12-12）: コードの Release からの除外、認証状態、秘密の扱いに欠陥はなかった。手順書の確認順（ブロックすると友達でなくなり通報の入口が消えるため、通報をブロックより前へ）と画面名（「ブロックした人」）を直した。提案に従い、TCA のダンプ（`CustomDumpReflectable`、Presentation 層）でもパスワードを伏せ、サインイン中は入口を押せなくし、Release で使わない `var` を除いた。シェルの環境変数がビルド設定として読まれることを手順書に足した。
+- 再確認（レビュー対応後）: `bash scripts/ios/test.sh` で Swift Testing 297件が通った。Release ビルドは警告0件で成功し、Info.plist の2キーは空文字、実行ファイルに `TestAccount`、`signInWithTestAccount`、`testAccountSignInTapped`、`<redacted>`、ダミーの資格情報、「テストユーザー」は見つからなかった。
 - 未実施: STG の確認済みテストユーザーでのサインインと2台での確認（タスク6、テストユーザーの作成待ち）。
 
 ## 変更記録

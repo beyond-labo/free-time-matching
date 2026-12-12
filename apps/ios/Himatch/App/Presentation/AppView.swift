@@ -131,6 +131,7 @@ private struct OnboardingView: View {
                                 Label("\(account.label)（\(account.shortName)）", systemImage: "person.badge.key.fill")
                             }
                             .buttonStyle(.himatchSecondary)
+                            .disabled(store.isLoading)
                             .accessibilityHint("\(account.email) でサインインします")
                         }
                         Text("STG のテストユーザーでサインインします。")

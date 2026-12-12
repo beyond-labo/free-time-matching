@@ -8,9 +8,11 @@ enum AppCompositionRoot {
     }
 
     static func makeStore(runtime: AppRuntime) -> StoreOf<AppFeature> {
-        var initialState = AppFeature.State()
 #if DEBUG
+        var initialState = AppFeature.State()
         initialState.testAccounts = runtime.testAccounts
+#else
+        let initialState = AppFeature.State()
 #endif
         return Store(initialState: initialState) {
             AppFeature()

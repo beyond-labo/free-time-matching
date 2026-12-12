@@ -18,20 +18,20 @@ kiro:
 
 # Implementation Plan
 
-- [ ] 1. テストユーザーの資格情報を DEBUG ビルドへ受け渡す
+- [x] 1. テストユーザーの資格情報を DEBUG ビルドへ受け渡す
   - `Local.xcconfig.example` に値のない `HIMATCH_TEST_ACCOUNT_EMAILS` と `HIMATCH_TEST_ACCOUNT_PASSWORD` と、xcconfig での注意（`//` と `$` を避ける）を置き、`Himatch-Info.plist` から build setting として参照する。
   - `#if DEBUG` の `TestAccount` と `TestAccountConfiguration.accounts(values:)` を作る。空白区切りのメールに A、B…のラベルを付け、未設定・未展開・片方だけ・空白だけでは空の一覧を返す。`description` にパスワードを出さない。
   - 完了条件: 構成の読み取りの単体テスト（2件の一覧、空になる4つの場合、パスワードを出さない表示）が通る。
   - _Requirements: 1.1, 1.4, 2.2_
 
-- [ ] 2. テストユーザーで Supabase にサインインできる認証の Port と実装を作る
+- [x] 2. テストユーザーで Supabase にサインインできる認証の Port と実装を作る
   - `AuthenticationClient` に `#if DEBUG` の `signInWithTestAccount` を足し、`unconfigured` とテストのスタブを合わせる。
   - `SupabaseAuthenticationAdapter` で `auth.signIn(email:password:)` を呼び、既存の写しで `AuthenticationSession` を返す。失敗は `AuthenticationFailure.invalidTestAccount` にする。
   - 完了条件: 既存の iOS テストを含めてビルドとテストが通り、Release 構成でもコンパイルが通る。
   - _Requirements: 1.2, 1.3, 2.1_
   - _Depends: 1_
 
-- [ ] 3. サインイン画面からテストユーザーを選んでサインインできるようにする
+- [x] 3. サインイン画面からテストユーザーを選んでサインインできるようにする
   - `AppRuntime` が構成からテストユーザーの一覧を作り、`AppCompositionRoot` が `AppFeature.State.testAccounts` の初期値として渡す（DEBUG だけ）。
   - `AppFeature` に `testAccountSignInTapped` を足す。成功は既存の `authenticationSucceeded` へ、失敗は `operationFailed` へ進め、`isDemo` を false にする。`testAccounts` はログアウトでリセットしない。
   - `AppView` の DEBUG 欄で、一覧が空でないときだけ「テストユーザー A（メール）」の入口と短い注記を出す。
@@ -39,14 +39,14 @@ kiro:
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5_
   - _Depends: 2_
 
-- [ ] 4. STG のテストユーザーの運用手順を書き、関連文書を同期する
+- [x] 4. STG のテストユーザーの運用手順を書き、関連文書を同期する
   - `docs/operations/staging-test-accounts.md` に、STG の設定の確認（メール認証・Confirm email・新規登録）、確認済みのテストユーザーの作成、`Local.xcconfig` への記入、2台での確認順、アカウント削除ができないこと、Apple 認証と Push は実機で確かめること、漏えい時の対処、未確認ユーザーの見つけ方と削除を書く。
   - `docs/operations/supabase-auth.md` の 3.4 を、production はメール認証 OFF、staging はメール認証 ON・Confirm email ON に書き分け、production の現状を確かめる項目を置く。`docs/operations/development.md`、`apps/ios/README.md`、`docs/README.md` から新しい手順へリンクする。
   - 完了条件: `node scripts/verify.mjs`（ローカル文書リンクの検査を含む）が通り、要件2.3〜3.5の各項目が手順書の節に対応している。
   - _Requirements: 2.3, 2.4, 3.1, 3.2, 3.3, 3.4, 3.5_
   - _Depends: 3_
 
-- [ ] 5. Release ビルドから除かれていることと、iOS の全テストを確かめる
+- [x] 5. Release ビルドから除かれていることと、iOS の全テストを確かめる
   - `bash scripts/ios/test.sh` を通す。
   - Release 構成で Simulator 向けにビルドし、Info.plist の2キーが空文字で、実行ファイルに `signInWithTestAccount` とテストユーザーの文言が含まれないことを確かめる。
   - 完了条件: 結果を research.md に記録している。

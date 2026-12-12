@@ -34,6 +34,10 @@ struct TestAccountConfigurationTests {
         #expect(!String(describing: account).contains("secret-pass"))
         #expect(!String(reflecting: account).contains("secret-pass"))
         #expect(!"\(account)".contains("secret-pass"))
+        var dumped = ""
+        customDump(account, to: &dumped)
+        #expect(!dumped.contains("secret-pass"))
+        #expect(dumped.contains("qa-a@example.test"))
     }
 }
 
