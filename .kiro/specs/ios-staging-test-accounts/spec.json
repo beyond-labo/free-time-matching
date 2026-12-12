@@ -1,13 +1,13 @@
 {
   "feature_name": "ios-staging-test-accounts",
   "created_at": "2026-12-12T10:00:00+09:00",
-  "updated_at": "2026-12-12T10:30:00+09:00",
+  "updated_at": "2026-12-12T11:30:00+09:00",
   "language": "ja",
   "phase": "requirements-generated",
   "approvals": {
     "requirements": {
       "generated": true,
-      "approved": false
+      "approved": true
     },
     "design": {
       "generated": false,
@@ -20,7 +20,12 @@
   },
   "ready_for_implementation": false,
   "freshness": {
-    "status": "unchecked",
-    "pending": []
+    "status": "needs-sync",
+    "pending": [
+      {
+        "path": ".kiro/specs/ios-staging-test-accounts/requirements.md",
+        "reason": "要件2.4（STG でも新規登録を無効のまま保つ）は、Supabase の新規登録の設定が全プロバイダ共通のため Apple の新規登録と両立しない。代替の方式をユーザーが決めるまで保留"
+      }
+    ]
   }
 }
