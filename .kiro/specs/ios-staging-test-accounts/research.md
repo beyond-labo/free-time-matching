@@ -52,8 +52,17 @@ kiro:
 - Debug だけが `Debug.xcconfig` 経由で `Local.xcconfig` を読む。Release は base xcconfig を持たず、CI も値を渡さないため、Info.plist の値は空文字に展開される。読み取るコードも `#if DEBUG` に閉じる。
 - 棄却: アプリ内でパスワードを入力する方式は、2台で毎回入力する手間が大きく、入力値を扱う画面が増える。生成した Swift ファイルに埋め込む方式は、ビルド手順が増えるわりに守れるものが変わらない。
 
+## 実装の確認（2026-12-12）
+
+- 単体・Reducer: `TestAccountSignInTests.swift` の11件（構成の読み取り、パスワードを出さない表示、成功・失敗・未知のID・ログアウト後の一覧の保持）が通った。ログアウト時の `logoutCompleted` が `State()` で作り直して一覧を消すことをテストの作成中に見つけ、一覧を引き継ぐよう直した。
+- 全体: `bash scripts/ios/test.sh`（iPhone 17 Simulator、iOS 27.0）で Swift Testing 297件が通った。`node scripts/verify.mjs` が通った。
+- Simulator: ダミーの資格情報を入れた Debug ビルドで、サインイン画面に「テストユーザー A（qa-a）」「テストユーザー B（qa-b）」が出た。メール全体だと折り返すため、表示を `@` より前に改めた（設計に反映）。ダミーで選ぶと STG が拒否し、「テストユーザーでサインインできませんでした。…」のアラートが出て、サインイン画面に留まった。
+- Release: 同じダミーの資格情報を `Local.xcconfig` に入れたまま Release 構成で Simulator 向けにビルドした。Info.plist の `HIMATCH_TEST_ACCOUNT_EMAILS` と `HIMATCH_TEST_ACCOUNT_PASSWORD` は空文字で、実行ファイルに `signInWithTestAccount`、`testAccountSignInTapped`、`TestAccountConfiguration`、ダミーのメールとパスワード、「テストユーザー」は見つからなかった。対照として Debug ビルドの `Himatch.debug.dylib` では `signInWithTestAccount` と「テストユーザー」が見つかり、検査の方法が有効なことを確かめた。
+- 未実施: STG の確認済みテストユーザーでのサインインと2台での確認（タスク6、テストユーザーの作成待ち）。
+
 ## 変更記録
 
+- 2026-12-12: タスク1〜5を実装・確認した。表示をメールの `@` より前に改めた。
 - 2026-12-12: 新設。要件2.4を、新規登録を無効にする記述から、確認メールで止める記述へ改めた（ユーザーの決定）。STG の認証設定を読み取りで確かめた。
 
 [^supabase-general-configuration]: Supabase Auth General configuration、2026-12-12 確認。「If this config is disabled, only existing users can sign in.」
