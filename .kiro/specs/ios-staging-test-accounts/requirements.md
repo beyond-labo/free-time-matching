@@ -13,6 +13,9 @@ sources:
   - id: invitation-hints-stg-record
     resource: ../invitation-hints/research.md
     title: サインインした2アカウントでの STG 確認が未実施という記録
+  - id: signup-shared-setting
+    resource: ./research.md
+    title: 新規登録の設定が全プロバイダ共通であることと、確認メールで止める決定
 kiro:
   depends_on:
     - .kiro/specs/ios-app-foundation/requirements.md
@@ -62,7 +65,7 @@ Apple 認証そのものの確認は、実機と TestFlight で引き続き行�
 1. The iOS app shall Release ビルドにテストユーザーの入口、資格情報、パスワードでのサインイン処理を含めない
 2. The iOS app shall テストユーザーの資格情報を Git で管理しない開発者ごとの構成ファイルからだけ受け取り、リポジトリには値のない例だけを置く
 3. The 運用手順 shall テストユーザーとメール・パスワード認証を STG だけで有効にし、production では無効のまま保つことを定める
-4. The 運用手順 shall STG でも新規登録を無効のまま保ち、テストユーザーは管理者が作ることを定める
+4. The 運用手順 shall STG でメールの確認（Confirm email）を有効のまま保ち、メールで新規登録しても確認されるまでサインインできない状態にし、サインインできるテストユーザーは管理者が確認済みとして作ることを定める。新規登録の許可は Apple の新規登録と共通の設定のため、無効にしない[^signup-shared-setting]
 
 ### Requirement 3: STG のテストユーザーの用意と確認
 
@@ -74,7 +77,9 @@ Apple 認証そのものの確認は、実機と TestFlight で引き続き行�
 2. The 運用手順 shall 2台の Simulator で別々のテストユーザーにサインインし、友達申請・暇・ヒント・お誘い・参加OK・ブロック・通報を確かめる順序を示す
 3. The 運用手順 shall テストユーザーではアプリ内のアカウント削除ができないこと、Apple 認証と Push 通知は実機で確かめることを示す
 4. If テストユーザーの資格情報が漏れた疑いがある, the 運用手順 shall STG で該当ユーザーのパスワードを変えるか削除する手順を示す
+5. The 運用手順 shall STG に確認されないまま残ったメールのユーザーを見つけて削除する手順を示す
 
 [^user-staging-test-accounts]: 2026-12-12 の決定。Simulator 2台で確かめるため、STG にテストユーザーを置き、DEBUG ビルドのサインイン画面にだけ入口を出す方式（A）を選んだ。ローカルだけの方式（B）は STG への配備を確かめられないため選ばなかった。
 [^simulator-apple-signin-failure]: 2026-12-12 の調査。Simulator の Apple Account へのサインインが 401 で失敗した。Sandbox アカウントは課金のテスト用で Sign in with Apple に使えない。
 [^invitation-hints-stg-record]: invitation-hints の research.md、2026-12-06 の STG 配備の記録。
+[^signup-shared-setting]: 2026-12-12 の決定。Supabase の「Allow new users to sign up」は全プロバイダ共通で、メールだけの新規登録を止める設定がない。Auth Hook で拒否する案より軽い、確認メールで止める方式をユーザーが選んだ。詳細は [research](research.md)。
