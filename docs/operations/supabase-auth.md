@@ -317,9 +317,10 @@ native iOSログインだけを使うSupabaseの`Secret Key (for OAuth)`へは�
 `.p8`は再downloadできません。
 紛失または漏えい時は新しいKeyへ移行した後で古いKeyをrevokeし、GitHub Environmentの`APPLE_KEY_ID`と`APPLE_PRIVATE_KEY`を更新します。
 
-#### 3.4 SupabaseでApple providerだけを有効にする
+#### 3.4 SupabaseでApple providerを有効にする
 
 stagingとproductionの両方で次を行います。
+stagingだけは、DEBUGビルドのテストユーザー用にEmail providerをONにします（手順8）。
 
 1. 対象Projectを開きます。
 2. 左メニューの`Authentication`を選びます。
@@ -328,7 +329,8 @@ stagingとproductionの両方で次を行います。
 5. `Allow manual linking`をOFFにします。
 6. `Allow anonymous sign-ins`をOFFにします。
 7. `Auth Providers`の`Email`を開きます。
-8. `Enable email provider`をOFFにし、`Save`を選びます。
+8. productionでは`Enable email provider`をOFFにし、`Save`を選びます。
+   stagingでは`Enable email provider`と`Confirm email`をONにし、`Save`を選びます。確認されるまでサインインできないため、メールで新規登録されてもテストユーザー以外は入れません。テストユーザーの作成と管理は[STGのテストユーザー](staging-test-accounts.md)に従います。
 9. `Phone`が`Disabled`であることを確認します。
 10. `Apple`を開きます。
 11. `Enable Sign in with Apple`をONにします。

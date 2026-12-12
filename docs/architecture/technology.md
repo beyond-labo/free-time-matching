@@ -76,7 +76,7 @@ Clean Architecture の依存規則と、境界を越えるデータを内側に�
 
 [iOS の設計](ios-architecture.md)に、TCA と MVVM の対応、DTO 変換、依存注入、テスト方針を定めます。
 TCA の State と Reducer は Presentation に置き、Domain と Application から TCA を参照しません。
-native Sign in with AppleはSHA-256 nonceを使ってSupabase Authへidentity tokenを交換し、メール・パスワード認証は初版に導入しません。
+native Sign in with AppleはSHA-256 nonceを使ってSupabase Authへidentity tokenを交換し、利用者向けのメール・パスワード認証は初版に導入しません。DEBUGビルドだけ、STGのテストユーザーにメール・パスワードでサインインできます（[STGのテストユーザー](../operations/staging-test-accounts.md)）。
 
 ## Android
 
