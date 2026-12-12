@@ -21,8 +21,15 @@ final class AppRuntime {
     private let notificationDeviceWriter = NotificationDeviceWriter()
     let deletionStore = KeychainDeletionStatusTokenStore().client()
     let handoff = SystemActionHandoffCoordinator()
+#if DEBUG
+    /// STG test users for the DEBUG sign-in screen; empty when not configured.
+    let testAccounts: [TestAccount]
+#endif
 
     init(bundle: Bundle = .main) {
+#if DEBUG
+        testAccounts = TestAccountConfiguration.accounts(bundle: bundle)
+#endif
 
         pushEnvironment = try? PushEnvironment.apiValue(bundle.object(forInfoDictionaryKey: "HIMATCH_APNS_ENVIRONMENT") as? String)
 

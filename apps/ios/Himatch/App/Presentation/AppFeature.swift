@@ -35,6 +35,10 @@ struct AppFeature {
         var hostingRevision = 0
         var authenticationSession: AuthenticationSession?
         var isDemo = false
+#if DEBUG
+        /// STG test users offered on the sign-in screen. Kept across sign-out so another one can be chosen.
+        var testAccounts: [TestAccount] = []
+#endif
         var isLoading = false
         var isAvailabilityLoading = false
         var availabilityLoadError = false
@@ -130,6 +134,7 @@ struct AppFeature {
         case profileLoadFailed(String)
 #if DEBUG
         case startDemo(DemoSeed)
+        case testAccountSignInTapped(TestAccount.ID)
         case demoSnapshotLoaded(AppSnapshot)
         case demoFriendRequestTapped
         case demoAcceptanceTapped(UUID)
@@ -486,6 +491,17 @@ struct AppFeature {
                     catch { await send(.operationFailed(error.localizedDescription)) }
                 }
 
+#if DEBUG
+            case let .testAccountSignInTapped(id):
+                guard let account = state.testAccounts.first(where: { $0.id == id }) else { return .none }
+                state.isDemo = false
+                state.isLoading = true
+                return .run { send in
+                    do { await send(.authenticationSucceeded(try await authenticationClient.signInWithTestAccount(account))) }
+                    catch { await send(.operationFailed(error.localizedDescription)) }
+                }
+#endif
+
             case let .appleAuthorizationFailed(message):
                 if let message { state.alertMessage = message }
                 return .none
@@ -709,7 +725,13 @@ struct AppFeature {
                 )
 
             case .logoutCompleted:
+#if DEBUG
+                let testAccounts = state.testAccounts
                 state = State()
+                state.testAccounts = testAccounts
+#else
+                state = State()
+#endif
                 state.route = .onboarding
                 state.isLoading = false
                 return .cancel(id: CancelID.friendship)

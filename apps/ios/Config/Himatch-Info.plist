@@ -10,5 +10,9 @@
 	<string>$(SUPABASE_PUBLISHABLE_KEY)</string>
 	<key>SUPABASE_URL</key>
 	<string>$(SUPABASE_URL)</string>
+	<key>HIMATCH_TEST_ACCOUNT_EMAILS</key>
+	<string>$(HIMATCH_TEST_ACCOUNT_EMAILS)</string>
+	<key>HIMATCH_TEST_ACCOUNT_PASSWORD</key>
+	<string>$(HIMATCH_TEST_ACCOUNT_PASSWORD)</string>
 </dict>
 </plist>

@@ -8,7 +8,11 @@ enum AppCompositionRoot {
     }
 
     static func makeStore(runtime: AppRuntime) -> StoreOf<AppFeature> {
-        Store(initialState: AppFeature.State()) {
+        var initialState = AppFeature.State()
+#if DEBUG
+        initialState.testAccounts = runtime.testAccounts
+#endif
+        return Store(initialState: initialState) {
             AppFeature()
         } withDependencies: {
             $0.authenticationClient = runtime.authentication
