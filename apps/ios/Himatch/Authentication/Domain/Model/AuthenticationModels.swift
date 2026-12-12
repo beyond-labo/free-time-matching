@@ -26,6 +26,9 @@ struct TestAccount: Equatable, Identifiable, Sendable, CustomStringConvertible, 
         self.password = password
     }
 
+    /// The part of the email before "@", short enough for one line on the sign-in screen.
+    var shortName: String { email.split(separator: "@", maxSplits: 1).first.map(String.init) ?? email }
+
     var description: String { "\(label) (\(email))" }
     var debugDescription: String { description }
 }

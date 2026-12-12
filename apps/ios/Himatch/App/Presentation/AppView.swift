@@ -128,10 +128,10 @@ private struct OnboardingView: View {
                             Button {
                                 store.send(.testAccountSignInTapped(account.id))
                             } label: {
-                                Label("\(account.label)（\(account.email)）", systemImage: "person.badge.key.fill")
+                                Label("\(account.label)（\(account.shortName)）", systemImage: "person.badge.key.fill")
                             }
                             .buttonStyle(.himatchSecondary)
-                            .accessibilityHint("テストユーザーでサインインします")
+                            .accessibilityHint("\(account.email) でサインインします")
                         }
                         Text("STG のテストユーザーでサインインします。")
                             .font(HimatchFont.caption)

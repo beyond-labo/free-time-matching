@@ -229,7 +229,7 @@ struct AuthenticationClient: Sendable {
 
 - `State.testAccounts: [TestAccount]`（DEBUG、既定は空）。`resetAccountScopedState` の対象にしない。
 - `Action.testAccountSignInTapped(TestAccount.ID)`: 一覧にない ID は無視する。`isLoading = true`、`isDemo = false` にして `signInWithTestAccount` を呼び、成功は `authenticationSucceeded`、失敗は `operationFailed(message)`。
-- 表示: デモの入口の上に、`Label("\(label)（\(email)）", systemImage: "person.badge.key.fill")` を `himatchSecondary` で並べ、下に「STG のテストユーザーでサインインします。」の短い注記。入口の accessibilityHint は「テストユーザーでサインインします」。
+- 表示: デモの入口の上に、`Label("\(label)（\(shortName)）", systemImage: "person.badge.key.fill")` を `himatchSecondary` で並べ、下に「STG のテストユーザーでサインインします。」の短い注記。`shortName` はメールの `@` より前で、1行に収めるため。入口の accessibilityHint はメール全体を読み上げる（「\(email) でサインインします」）。
 
 ## Error Handling
 
