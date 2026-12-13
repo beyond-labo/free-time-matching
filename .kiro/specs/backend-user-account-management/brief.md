@@ -14,5 +14,7 @@ kiro:
 
 # Backend ユーザーアカウント管理
 
-iOS初版の認証をSign in with Appleに限定し、Supabase Authのセッション、ニックネームとプリセットアイコンのプロフィール、アプリ内アカウント削除を本番Backendへ接続する。
+iOS 初版の一般利用者の認証を Sign in with Apple に限定し、Supabase Authのセッション、ニックネームとプリセットアイコンのプロフィール、アプリ内アカウント削除を本番Backendへ接続する。
 Cloudflare WorkerはSupabase access tokenを検証するResource Serverとして動作し、通常のプロフィール操作と削除時だけ必要な特権を分離する。
+
+STG の DEBUG テストアカウントも通常の JWT 検証を通す。退会には本人にひも付いた Apple identity の再認証を必要とする。

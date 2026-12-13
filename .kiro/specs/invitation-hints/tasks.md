@@ -37,8 +37,8 @@ kiro:
   - _Depends: 1.2, backend-hosting 5_
 
 - [x] 2. ヒントの API を作る
-  - Worker の `InvitationHints` モジュール（`GET /v1/invitation-hints`、`POST /v1/invitation-hints/acknowledgement`）を作り、`createApp` に載せる。
-  - 完了条件: Worker テストで、応答の形、`no-store`、認証と退会中の扱い、ログに区間と友達の識別子が出ないことが通る。
+  - `src/router.rs` から `src/hints.rs` を呼び、`GET /v1/invitation-hints` と `POST /v1/invitation-hints/acknowledgement` を提供する。
+  - 完了条件: Rust と Worker のテストで、応答の形、`no-store`、認証と退会中の扱い、ログに区間と友達の識別子が出ないことが通る。
   - _Requirements: 3.1, 3.4, 6.3_
   - _Depends: 1.2_
 
@@ -59,7 +59,7 @@ kiro:
   - 完了条件: Reducer テストで、ヒントを押すと友達1人と時間が選ばれること、選択の変更、再取得の契機、失敗で区分が消えること、お知らせの件数に数えないことが通る。Simulator で区分、i ボタンのシート、VoiceOver の読み上げを確かめる。
   - _Requirements: 4.1, 4.2, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 5.4_
   - _Depends: 3.1, 3.2_
-  - 進捗（2026-12-06）: Reducer・投影のテストが通り、Simulator のデモで区分・i ボタンのシート・ヒントの選択を確かめた。VoiceOver の実際の読み上げはこの環境で確かめられず、タスク5へ移した（行のラベルはテストで確かめた）。
+  - 進捗（2026-12-13）: 変更前の Worker でのローカル確認と STG の2アカウントでのヒント・お誘い・参加OK・通報・ブロックを確認した（[検証記録](research.md)）。Rust 版の STG 検証は別に行う。ブロック後のヒント除外、VoiceOver と実機配信の確認は未完了。
 - [x] 3.4 ヒントから送ったお誘いに origin を付ける
   - `HostingDraft.origin` を作り、作成画面の時間がヒントの候補のまま送られたときだけ `BackendHostingAdapter` が `origin: "hint"` を送る。
   - 完了条件: Swift Testing で、ヒントのまま送ると `hint`、時間を変えると付けないこと、作成画面が友達と時間を選択済みで開くことが通る。
@@ -99,5 +99,5 @@ kiro:
   - STG と実機での確認は配備の許可を得てから行い、未実施なら成功と記録しない。
   - 完了条件: 文書が更新され、検証結果が research.md に記録されている。
   - _Requirements: 8.1, 8.3_
-  - 進捗（2026-12-06）: ローカルの通しの確認（pgTAP 316件、Worker 61件、iOS 290件、Simulator のデモでヒントから参加OKまで）と文書（評価・小規模検証の質問・API 契約）を終えた。VoiceOver の読み上げの確認、STG・実機の確認は未実施のため未完了とする。STG への配備と認証なしの経路の確認は済んだ（research.md）。サインインした2アカウントでの確認が残る。
+  - 進捗（2026-12-13）: 変更前の Worker でのローカル確認と STG の2アカウントでのヒント・お誘い・参加OK・通報・ブロックを確認した（[検証記録](research.md)）。Rust 版の STG 検証は別に行う。ブロック後のヒント除外、VoiceOver と実機配信の確認は未完了。
   - _Depends: 1.3, 4.2, 4.3_

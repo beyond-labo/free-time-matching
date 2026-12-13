@@ -14,6 +14,7 @@ kiro:
     - .kiro/specs/backend-safety/design.md
     - .kiro/specs/backend-friendship/requirements.md
     - .kiro/specs/backend-friendship/design.md
+    - apps/backend/test/runtime.worker.test.ts
 ---
 
 ## 第一段階での適用（2026-12-06 改訂）
@@ -29,13 +30,13 @@ kiro:
   - _Requirements: 1.2, 1.4, 1.5, 2.2, 2.3, 2.4, 3.1, 3.2, 3.3, 3.4, 3.5, 4.3, 4.4, 4.5_
   - _Boundary: FriendshipData_
 
-- [x] 2. Backend Domain / UseCase / Repository を実装する
+- [x] 2. Rust の `src/friendship.rs` で友達操作と RPC 接続を実装する
   - 初回コード自動発行、乱数と hash、snapshot、解決、申請遷移、競合、再送を単体検証できる。
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 2.1, 2.2, 2.3, 2.4, 2.5, 3.1, 3.2, 3.3, 3.4, 3.5, 4.1, 4.2, 4.3, 4.4, 4.5_
   - _Boundary: FriendshipDomain, FriendshipApplication, FriendshipInfrastructure_
   - _Depends: 1_
 
-- [x] 3. Friendship HTTP API と Composition を実装する
+- [x] 3. `src/router.rs` から友達操作へ接続する
   - 全 endpoint が JWT actor、公開 DTO、共通 code error、409 conflict、既存 error envelope を route test で満たす。
   - _Requirements: 1.4, 1.5, 2.1, 2.2, 2.5, 3.1, 3.2, 3.3, 3.4, 4.1, 4.2, 4.3, 4.5_
   - _Boundary: FriendshipPresentation, BackendComposition_

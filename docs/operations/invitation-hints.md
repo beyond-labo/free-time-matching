@@ -45,6 +45,7 @@ where day between date '2026-12-08' and date '2026-12-21';
 ## 確認の状況
 
 - ローカル: 全 migration を順に当てた pgTAP、Worker のテスト、iOS のテスト、Simulator のデモ（ヒント → 作成 → 参加OK）を行った。結果は [research](../../.kiro/specs/invitation-hints/research.md) に記録する。
-- STG・実機: 配備の許可を得てから行う。未実施の間は成功として記録しない。
+- STG では 2026-12-06 に DB と Worker の配備、ヘルスチェック、認証なしの API 応答を確認した。[配備記録](../../.kiro/specs/invitation-hints/research.md)に対象と結果を記載している。
+- 2026-12-13、旧 Worker の STG で Simulator 2台と DEBUG テストユーザーを使い、ヒント、送信、参加OK、通報とブロックを確認した。ブロック直後のヒント除外、実機プッシュ、VoiceOver、Rust 版の STG 確認は未実施。
 
-変更記録: 2026-12-06、新設。
+変更記録: 2026-12-13、PR #27 の検証範囲と Rust 版を区別した。 2026-12-06、新設。2026-12-12、配備記録に合わせて STG と実機の確認状況を分けた。

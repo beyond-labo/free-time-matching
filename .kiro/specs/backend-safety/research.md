@@ -17,7 +17,11 @@ kiro:
 
 # Backend ブロック・通報の切り出しの調査
 
-## 現状（main bc2abe4 時点）
+## 現行の実装（2026-12-13）
+
+ブロックの作成・解除・一覧と通報には本人 JWT を使う `/v1/safety` を用いる。Rust の `safety::handle` が入力と公開項目を検証し、DB の `private.safety_blocked` とペア単位の排他処理を維持する。 公開 API と DB 契約は維持する。以下の旧実装の検証結果は Rust 版の配備や実機確認を示さない。
+
+## 切り出し前の構成（main bc2abe4 時点）
 
 - `private.scheduling_blocks`（本人→相手の主キー）と `scheduling_reports`（通報者、操作ID、相手、提案、定型理由）。[^migration-scheduling]
 - `scheduling_apply_block` が、友達解除、申請の取消、募集中の招待の見送り扱い、自動提案の許可のオフと提案の再評価を行う。ブロックできるのは友達関係・申請・提案のいずれかがある相手。
@@ -58,6 +62,8 @@ kiro:
 - 未実施: STG への適用、`supabase db lint`。
 
 ## 変更記録
+
+- 2026-12-13: 未リリース中に Backend を Rust へ置き換える依頼に合わせ、[実装](../../../apps/backend/src/safety.rs) と [ルーター](../../../apps/backend/src/router.rs) に設計と作業項目を同期した。ブロック日時を含めず、接点がない場合と対象が存在しない場合の区別も公開しない。DB の応答を名前付きの項目で検証し、配列を誤って相手のプロフィールに読み替える場合も拒否する。
 
 - 2026-12-06: invitation-hints タスク4.1で自動提案を削除した。旧ブロック・通報の経路（8.4）は約束どおり終わり、`safety.test.sql` から旧経路の7件を外した（65件 → 58件）。`automatic_scheduling.test.sql` は削除された。
 

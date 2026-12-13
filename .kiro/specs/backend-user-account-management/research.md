@@ -69,7 +69,7 @@ sources:
     title: GitHub Managing environments for deployment
 kiro:
   depends_on:
-    - apps/backend/src/Composition/createApp.ts
+    - apps/backend/src/router.rs
     - apps/ios/Himatch/App/Presentation/AppView.swift
 ---
 
@@ -81,7 +81,7 @@ kiro:
 - **Discovery Scope**: Complex Integration
 - **Key Findings**:
   - native Apple認証はidentity tokenとraw nonceをSupabase `signInWithIdToken`へ渡す。
-  - WorkerはSupabase JWKSでaccess JWTを検証し、通常DB操作は利用者JWTとRLSで制約できる。
+  - Worker のホストが Supabase JWKS で署名と JWT claims を検証する。Rust が認証済みの主体を使ってプロフィールと削除を処理する。STG のテストアカウントに対する検証の省略はない。
   - Auth userのhard deleteはrefresh tokenを無効化するが、既発行access tokenは期限まで残るため追加のactive gateが必要である。
   - Apple token失効にはfresh authorization codeを交換して得たtokenと、server-side signing materialが必要である。
   - Supabaseの課金PlanはOrganization単位で、Proは停止回避、7日間の日次backup／log保持、Email supportを提供するが、Project-scoped roleはTeam以上である。
@@ -96,7 +96,7 @@ kiro:
 
 ### Decision: 通常経路に特権secretを使わない
 
-- **Selected Approach**: profileはpublishable key＋user JWT＋RLS、hard deleteだけAuth admin secretを使う。
+- **Selected Approach**: プロフィールは publishable key・利用者 JWT・RLS で扱う。アカウントの特権操作は退会受付記録と本人の Auth 削除だけに限定する。
 - **Rationale**: 誤実装時の権限範囲を限定し、RLSを実行時認可として維持する。
 
 ### Decision: 初版削除は同期処理
@@ -133,6 +133,9 @@ kiro:
 
 ## Change Log
 
+- 2026-12-13: 退会処理の事前検査と JWKS 障害時の応答を [Workers テスト](../../../apps/backend/test/runtime.worker.test.ts) で区別した。認証切れによる再入力を避けるため、鍵取得障害は 503 とする。
+- 2026-12-13: Rust 置換依頼を受け、[退会の実装](../../../apps/backend/src/deletion.rs) と [ホストの権限制御](../../../apps/backend/host/io.ts) を照合。要件3.1の本人確認を Supabase ID と Apple subject の二段に具体化した。自動提案を削除した [migration](../../../supabase/migrations/202612070005_remove_automatic_scheduling.sql) に合わせ、要件3.7の特権 RPC を通知配送に限定した。STG の DEBUG サインインは既存の JWT 検証を通す。
+
 - 2026-09-21: 最新mainのiOSプロトタイプを基準に、本番Supabase境界と同期削除を初版設計へ追加。
 - 2026-09-22: Supabase採用決定を受け、secretless DB CI、環境承認付きmigration、Worker／TestFlight設定注入と運用手順を追加。
 - 2026-09-22: 独立レビューを受け、Terraform失敗前のDB変更を避ける配備順、`db push --yes`、linked履歴確認、破壊的migration guard、部分release復旧表示、iOS release ref検証を追加。ローカルPostgresでDB lintとpgTAP 23件の成功を確認。
@@ -143,7 +146,7 @@ kiro:
 - 2026-09-22: Dashboardを再確認し、両OrganizationがFreeで各1 Project、TeamはOwnerだけ、owner accountのtokenは未発行、GitHub `staging` EnvironmentにSupabase tokenは未登録であることを確認。現在地からCI account招待を開始し、未分離時のOrganization作成とProject transfer、classic token発行、GitHub Environment登録、公開前のproduction Pro変更を別工程として実行するrunbookへ改訂。
 - 2026-09-22: 運用手順を一時的なDashboard状態から独立させ、完成形とcheckpointを基準に未完了工程から再開できる構成へ改訂。Project transferは既存構成を補正する場合だけの経路とし、productionのPro変更は初期セットアップからApp Store公開前の工程へ分離。
 
-## 2026-11-03 自動予定成立の統合確認
+## 2026-11-03 自動予定成立の統合確認（旧版。現行は [通知](../notification/design.md)）
 
 アカウント削除の既存契約を保ち、新業務テーブルの停止/未来予定取消/token停止を追加migrationのhookで接続した。通常プロフィールへ特権を渡さず、照合/通知は独立したサーバー専用RPCへ限定。既存auth/削除pgTAPと全Worker試験、退会後quotaと過去予定の新試験が成功。
 詳細な証拠と限界は [自動予定成立の検証記録](../automatic-friend-scheduling/research.md) を参照する。

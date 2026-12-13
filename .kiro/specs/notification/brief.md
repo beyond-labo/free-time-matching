@@ -20,12 +20,16 @@ kiro:
 
 # 通知 Brief
 
-## Problem
+## Problem（切り出し前の課題）
 
 通知の記録、端末登録、APNs への配送が、自動提案（automatic-friend-scheduling）の一部として作られている。手動のお誘いの受信通知（backend-hosting Requirement 7）は、自動提案のテーブル・RPC・端末登録 API に相乗りしている。
 自動提案はお誘いのヒントへ置き換えてテーブルごと削除するため、このままでは通知も一緒に失われる。また、お誘いの通知が自動提案の内部構造に依存しており、関心の分離ができていない。[^user-notification-split]
 
 ## Current State
+
+端末の登録・停止は `PUT /v1/notifications/device` に一本化した。Rust の `notification::scheduled` が毎分の配送を担当し、Worker のホストが APNs への署名と送信を行う。旧自動提案の端末 API と定期処理は削除済み。
+
+### 変更前の構成（履歴）
 
 `private.scheduling_notifications`・`scheduling_devices`・`scheduling_deliveries` と、`automatic_scheduling_device`・`automatic_scheduling_delivery_claim`・`automatic_scheduling_delivery_finish` の RPC、Worker の `Notification` モジュール（APNs への署名付き送信）がある。
 通知の行は `proposal_id` か `hosting_id` のどちらかを持ち、種類は `proposal`・`confirmed`・`cancelled`・`invitation`。端末登録は `PUT /v1/automatic-scheduling/device`。

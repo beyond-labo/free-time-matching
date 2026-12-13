@@ -1,6 +1,8 @@
 # Backend CI/CDとCloudflare
 
-BackendはTypeScriptとHonoで実装し、Cloudflare Workersへ配布します。
+Backend は Rust/Wasm と TypeScript の Workers アダプターで構成します。CI と両環境の配布ジョブで [セットアップ](../../apps/backend/scripts/setup-rust.sh) を実行し、Wrangler が Cargo.lock に沿って Wasm をビルドします。[ローカル検証手順](../../apps/backend/README.md) も同じです。
+
+2026-12-13 の変更により staging の進行中の配布を後続 push で中断しません。両環境とも apply の直前に保存済み plan の JSON を [検査](../../scripts/terraform/check-plan.mjs) し、削除・置換・未知の操作や不完全な plan を拒否します。JSON 原文は出力しません。拒否時は手動で計画をレビューし、構成を直して再実行します。実 R2 のロック検証までは手動 apply と自動配布を重ねないでください。
 この文書では、CloudflareとGitHubが未設定の状態から、stagingの初回配布とproductionの承認付き配布を動かすまでを順番に説明します。
 
 Terraformは環境別stateと将来の長寿命Cloudflare resourceを管理します。
@@ -25,8 +27,8 @@ Pull Request
   └─ Backend CI
        ├─ pnpm frozen install
        ├─ Worker型生成差分
-       ├─ TypeScript型検査
-       ├─ Workers Runtimeテスト
+       ├─ Rust 整形、Wasm ビルド、アダプターの型検査
+       ├─ Rust 単体と Workers Runtime のテスト
        ├─ Wrangler dry-run
        └─ Terraform fmt / init -backend=false / validate
 

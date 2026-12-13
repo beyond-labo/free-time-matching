@@ -11,6 +11,7 @@ kiro:
   depends_on:
     - .kiro/specs/backend-user-account-management/requirements.md
     - .kiro/specs/backend-user-account-management/design.md
+    - apps/backend/test/runtime.worker.test.ts
 ---
 
 # Implementation Plan
@@ -27,13 +28,13 @@ kiro:
   - _Depends: 1_
 
 - [x] 3. Apple再認証とアカウント削除を実装する
-  - fresh codeの交換と本人照合、Apple revoke、Supabase hard delete、逐次・同時競合の冪等受付、accepted/processing/completed/actionRequired、状況tokenを検証できる。
+  - `src/deletion.rs` で Supabase 利用者 ID と JWT subject の一致、fresh code 交換後の Apple subject の照合、Apple revoke、Supabase hard delete、逐次・同時競合の冪等受付、accepted/processing/completed/actionRequired、状況tokenを検証できる。
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 4.1, 4.3, 4.4_
   - _Boundary: AccountDeletion_
   - _Depends: 1, 2_
 
 - [x] 4. Backend統合検証と運用設定例を完了する
-  - typecheck、Workers test、dry-run buildが成功し、必要な通常変数とsecretが値なしで文書化される。
+  - Rust 単体テスト、typecheck、`test/runtime.worker.test.ts` を含む Workers test、dry-run build が成功し、必要な通常変数とsecretが値なしで文書化される。
   - _Requirements: 1.4, 4.1, 4.2, 4.3, 4.4_
   - _Boundary: Composition, Operations_
   - _Depends: 1, 2, 3_

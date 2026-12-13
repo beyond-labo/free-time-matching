@@ -33,13 +33,13 @@ kiro:
   - _Depends: 1.2_
 
 - [x] 2. Safety の API を作る
-  - Worker の `Safety` モジュール（Domain、Port、Supabase Repository、`/v1/safety` の route）と `ApiError` の対応を作り、`createApp` に載せる。
-  - 完了条件: Worker テストで、入力の検証、`no-store`、404・409・400・403 の対応、一覧の項目に日時がないことが通る。
+  - `src/router.rs` から `src/safety.rs` を呼び、本人 JWT での RPC、入力と一覧の検証、公開エラーへの変換を行う。
+  - 完了条件: Rust と Worker のテストで、入力の検証、`no-store`、404・409・400・403 の対応、一覧の項目に日時がないことが通る。
   - _Requirements: 1.1, 1.3, 3.4, 4.1, 4.4, 5.1, 5.6, 6.2_
   - _Depends: 1.1_
 
 - [x] 3. 文書を更新し、通しで確認する
-  - `docs/architecture/api-contracts.md` に `/v1/safety` を加える。ローカル DB に migration を当てて全 pgTAP、Worker の typecheck とテストを流し、結果を research.md に記録する。
+  - `docs/architecture/api-contracts.md` に `/v1/safety` を加える。ローカル DB に migration を当てて全 pgTAP、Rust の単体テスト、Wasm ビルド、ホストの型検査と Worker のテストを流し、結果を research.md に記録する。
   - 完了条件: 文書が更新され、検証結果が記録されている。
   - _Requirements: 3.4, 8.1_
   - _Depends: 1.3, 2_

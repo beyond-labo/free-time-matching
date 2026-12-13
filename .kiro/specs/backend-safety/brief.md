@@ -21,12 +21,16 @@ kiro:
 
 # Backend ブロック・通報 Brief
 
-## Problem
+## Problem（切り出し前の課題）
 
 ブロックと通報は初版の完成条件だが、Backend の実装は自動提案（automatic-friend-scheduling）の中にある。保存先は `private.scheduling_blocks`・`scheduling_reports`、API は `/v1/automatic-scheduling/blocks`・`reports` で、友達関係・申請・お誘いのブロック判定（トリガー）も自動提案の関数 `scheduling_blocked` を参照している。
 自動提案をテーブルごと削除する決定により、このままではブロックと通報も失われる。[^user-invite-hints]
 
 ## Current State
+
+ブロックの作成・解除・一覧と通報には本人 JWT を使う `/v1/safety` を用いる。Rust の `safety::handle` が入力と公開項目を検証し、DB の `private.safety_blocked` とペア単位の排他処理を維持する。
+
+### 変更前の構成（履歴）
 
 ブロックは、友達関係・申請・提案のいずれかがある相手にだけ作れる。作成すると、友達関係の解除、未処理の申請の取消、募集中のお誘いの招待の見送り扱い、自動提案の許可のオフと提案の取消を行う。解除と一覧の API はない。
 通報は提案または友達・申請の相手に、定型理由（spam・harassment・other）で保存する。手動のお誘いの主催者を、お誘いから通報する経路はない。

@@ -74,6 +74,20 @@ kiro:
 
 ## Summary
 
+2026-12-13 のユーザー依頼に基づき、未リリース中に [Rust 実装](../../../apps/backend/README.md) へ置換した。Hono と試作用の切替経路を廃止し、Cloudflare 固有の処理に TypeScript を残した。CI と CD はそれぞれ Wasm を生成する。既存の PostgreSQL と本人 JWT の責務は変えない。旧版の STG 記録は新しい版の動作証明に流用しない。
+
+### 置換後の検証範囲
+
+Cargo の単体テスト、Workers 上の署名付き JWT・模擬上流を用いたテスト、型検査、両環境の Wrangler dry-run、Terraform の plan 判定をローカルで確認する。DB migration は変更していない。クラウドでの配備、GitHub-hosted runner の実行、実 Apple・APNs への接続はこの記録の対象外。
+
+### Simulator からのローカル接続で見つかった不具合（2026-12-13）
+
+- Wrangler 4.129.1 のローカル実行は互換日付 2026-09-20 に対応せず起動しなかった。既にテスト依存にある 4.135.0 に [CLI](../../../apps/backend/package.json) と構成検査を揃え、型を再生成した。配備先の互換日付は維持した。
+- テストユーザーの JWT 検証後、実際の fetch は `redirect: "error"` を受け付けず、両端末で `GET /v1/me` が 503 になった。[Supabase 通信](../../../apps/backend/host/supabase.ts) を manual に変更し、3xx は不成功として扱う。認証情報を転送しない。従来のモックは Request 構築を省略していたので、[回帰試験](../../../apps/backend/test/supabase-rest-client.worker.test.ts) では Workers の Request を生成して 307 を検査する。
+- 修正後の [2台での確認](../ios-staging-test-accounts/research.md) では、ローカルの Rust Worker から STG Supabase へ接続した。Cloudflare に配備した Worker の確認は引き続き残る。
+
+## 置換前の調査記録（以下の Hono 採用判断は失効）
+
 - **Feature**: `backend-ci-cd`
 - **Discovery Scope**: Existing spec extension
 - **Key Findings**:
