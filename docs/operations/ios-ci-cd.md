@@ -69,6 +69,7 @@ Base64文字列を`IOS_DISTRIBUTION_CERTIFICATE_BASE64`、passwordを`IOS_DISTRI
 ### 4. App Store provisioning profile
 
 Apple Developer Accountの`Profiles`からDistribution用の`App Store Connect` profileを作成します。
+profileを作る前に、App IDの`Capabilities`でSign In with Apple、Push Notifications、Associated Domains（招待リンクのユニバーサルリンク）を有効にします。capabilityを後から変えるとprofileは`Invalid`になるため、`Edit`から再生成して登録し直します。
 登録済みBundle IDとApple Distribution証明書を選び、profileをdownloadします。
 
 ```sh

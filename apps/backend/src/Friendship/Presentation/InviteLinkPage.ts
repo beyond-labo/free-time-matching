@@ -3,6 +3,20 @@ import { isInviteCode, normalizeInviteCode } from "../Domain/Model/Friendship";
 
 /** The custom URL scheme registered by the iOS app (`Config/Himatch-Info.plist`) and the Android app (`AndroidManifest.xml`). */
 export const inviteAppScheme = "aimano";
+/** The iOS app as `<Team ID>.<bundle ID>` (`apps/ios/Himatch.xcodeproj`). */
+export const iosAppID = "3AR6NX434Z.com.beyond-labo.aimano";
+
+/**
+ * `/.well-known/apple-app-site-association` on the invite host: lets iOS open `/i/<code>` links directly in the
+ * app (universal links, Associated Domains `applinks:<invite host>`). Without the app, the link stays on the page.
+ */
+export const appleAppSiteAssociation = (context: Context): Response =>
+  context.json(
+    { applinks: { details: [{ appIDs: [iosAppID], components: [{ "/": "/i/*" }] }] } },
+    200,
+    { "Cache-Control": "public, max-age=3600" },
+  );
+
 /** The Android application ID (`apps/android/app/build.gradle.kts`). */
 export const androidPackageName = "com.beyondlabo.aimano";
 

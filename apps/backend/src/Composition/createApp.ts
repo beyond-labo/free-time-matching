@@ -18,7 +18,7 @@ import { createAccountDeletionRoutes } from "../AccountDeletion/Presentation/Acc
 import { ManageFriendships } from "../Friendship/Application/UseCase/ManageFriendships";
 import { SupabaseFriendshipRepository } from "../Friendship/Infrastructure/Repository/SupabaseFriendshipRepository";
 import { createFriendshipRoutes } from "../Friendship/Presentation/FriendshipRoutes";
-import { inviteLinkPage } from "../Friendship/Presentation/InviteLinkPage";
+import { appleAppSiteAssociation, inviteLinkPage } from "../Friendship/Presentation/InviteLinkPage";
 import type { AvailabilityRepository } from "../Availability/Application/Port/AvailabilityRepository";
 import { SupabaseAvailabilityRepository } from "../Availability/Infrastructure/Repository/SupabaseAvailabilityRepository";
 import { createAvailabilityRoutes } from "../Availability/Presentation/AvailabilityRoutes";
@@ -50,6 +50,8 @@ export interface BackendBindings extends NotificationBindings {
   readonly INVITE_HOST?: string;
 }
 
+const appleAppSiteAssociationPath = "/.well-known/apple-app-site-association";
+
 export interface AppDependencies {
   readonly tokenVerifier: AccessTokenVerifier;
   readonly manageProfile: Pick<ManageProfile, "get" | "put">;
@@ -76,7 +78,7 @@ export const createApp = (
     // The invite host serves only invite pages, and the API host never serves them.
     app.use("*", async (context, next) => {
       const onInviteHost = new URL(context.req.url).hostname === inviteHost;
-      const invitePage = context.req.path.startsWith("/i/");
+      const invitePage = context.req.path.startsWith("/i/") || context.req.path === appleAppSiteAssociationPath;
       return onInviteHost === invitePage ? next() : context.notFound();
     });
   }
@@ -173,6 +175,7 @@ export const createApp = (
 
   app.get("/healthz", healthRoute);
   app.get("/i/:code", inviteLinkPage);
+  app.get(appleAppSiteAssociationPath, appleAppSiteAssociation);
   app.route(
     "/v1",
     createUserRoutes({ tokenVerifier: lazyTokenVerifier, manageProfile: lazyProfile }),

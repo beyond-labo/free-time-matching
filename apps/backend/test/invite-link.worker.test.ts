@@ -61,4 +61,14 @@ describe("invite host", () => {
     expect((await fetchFrom("https://invite.example.com/v1/friendships")).status).toBe(404);
     expect((await fetchFrom("https://api.example.com/healthz")).status).toBe(200);
   });
+
+  it("serves the apple-app-site-association for /i/* only on the invite host", async () => {
+    const response = await fetchFrom("https://invite.example.com/.well-known/apple-app-site-association");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("application/json");
+    expect(await response.json()).toEqual({
+      applinks: { details: [{ appIDs: ["3AR6NX434Z.com.beyond-labo.aimano"], components: [{ "/": "/i/*" }] }] },
+    });
+    expect((await fetchFrom("https://api.example.com/.well-known/apple-app-site-association")).status).toBe(404);
+  });
 });
