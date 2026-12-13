@@ -1,8 +1,20 @@
 import type { Context } from "hono";
 import { isInviteCode, normalizeInviteCode } from "../Domain/Model/Friendship";
 
-/** The custom URL scheme registered by the iOS app (`Config/Himatch-Info.plist`). */
+/** The custom URL scheme registered by the iOS app (`Config/Himatch-Info.plist`) and the Android app (`AndroidManifest.xml`). */
 export const inviteAppScheme = "aimano";
+/** The Android application ID (`apps/android/app/build.gradle.kts`). */
+export const androidPackageName = "com.beyondlabo.aimano";
+
+/**
+ * The link behind "アプリで開く".
+ * Android Chrome gets an intent URL: it opens the app, or its Play Store page when the app is missing.
+ * Everything else (iOS Safari) gets the custom scheme.
+ */
+export const inviteAppURL = (code: string, userAgent: string | undefined): string =>
+  /Android/i.test(userAgent ?? "")
+    ? `intent://invite?code=${code}#Intent;scheme=${inviteAppScheme};package=${androidPackageName};end`
+    : `${inviteAppScheme}://invite?code=${code}`;
 
 /**
  * Public landing page for a shared invite link (`/i/<code>`).
@@ -16,6 +28,7 @@ export const inviteLinkPage = (context: Context): Response => {
     "Cache-Control": "no-store",
     "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     "Referrer-Policy": "no-referrer",
+    "Vary": "User-Agent",
     "X-Robots-Tag": "noindex",
   };
   if (!isInviteCode(code)) {
@@ -25,7 +38,7 @@ export const inviteLinkPage = (context: Context): Response => {
     ), 404, headers);
   }
   // `code` only contains [A-Z0-9-] here, so it is safe in HTML and in the URL.
-  const appURL = `${inviteAppScheme}://invite?code=${code}`;
+  const appURL = inviteAppURL(code, context.req.header("User-Agent"));
   return context.html(page(
     "アイマノで友達になろう",
     `<p>アプリで開くと、招待コードが入力された状態で始まります。</p>

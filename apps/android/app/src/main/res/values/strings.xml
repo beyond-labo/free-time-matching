@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">アイマノ</string>
+    <string name="invite_received_title">招待を受け取りました</string>
+    <string name="invite_code_label">招待コード</string>
+    <string name="invite_copy_code">コードをコピー</string>
+    <string name="invite_android_pending">Android 版の友達申請は準備中です。</string>
 </resources>

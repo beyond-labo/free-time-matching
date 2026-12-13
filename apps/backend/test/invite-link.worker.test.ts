@@ -1,7 +1,8 @@
 import { exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 
-const fetchPage = (path: string) => exports.default.fetch(new Request(`https://example.com${path}`));
+const fetchPage = (path: string, userAgent?: string) =>
+  exports.default.fetch(new Request(`https://example.com${path}`, userAgent ? { headers: { "User-Agent": userAgent } } : {}));
 
 describe("GET /i/:code", () => {
   it("hands a valid code to the app without resolving it", async () => {
@@ -14,6 +15,20 @@ describe("GET /i/:code", () => {
     expect(response.headers.get("x-robots-tag")).toBe("noindex");
     expect(html).toContain('href="aimano://invite?code=HIMA-4PGK-Z8KY-B7YL-GHLU"');
     expect(html).toContain("HIMA-4PGK-Z8KY-B7YL-GHLU");
+  });
+
+  it("opens the Android app, or its Play Store page, from Android Chrome", async () => {
+    const response = await fetchPage(
+      "/i/HIMA-4PGK-Z8KY-B7YL-GHLU",
+      "Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36",
+    );
+    const html = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("vary")).toBe("User-Agent");
+    expect(html).toContain(
+      'href="intent://invite?code=HIMA-4PGK-Z8KY-B7YL-GHLU#Intent;scheme=aimano;package=com.beyondlabo.aimano;end"',
+    );
   });
 
   it.each([
