@@ -78,13 +78,19 @@ kiro:
 
 ### 置換後の検証範囲
 
-Cargo の単体テスト、Workers 上の署名付き JWT・模擬上流を用いたテスト、型検査、両環境の Wrangler dry-run、Terraform の plan 判定をローカルで確認する。DB migration は変更していない。クラウドでの配備、GitHub-hosted runner の実行、実 Apple・APNs への接続はこの記録の対象外。
+Cargo の単体テスト、Workers 上の署名付き JWT・模擬上流を用いたテスト、型検査、両環境の Wrangler dry-run、Terraform の plan 判定をローカルで確認する。DB migration は変更していない。以下でローカル実行と STG への手動配備を区別する。
 
 ### Simulator からのローカル接続で見つかった不具合（2026-12-13）
 
 - Wrangler 4.129.1 のローカル実行は互換日付 2026-09-20 に対応せず起動しなかった。既にテスト依存にある 4.135.0 に [CLI](../../../apps/backend/package.json) と構成検査を揃え、型を再生成した。配備先の互換日付は維持した。
 - テストユーザーの JWT 検証後、実際の fetch は `redirect: "error"` を受け付けず、両端末で `GET /v1/me` が 503 になった。[Supabase 通信](../../../apps/backend/host/supabase.ts) を manual に変更し、3xx は不成功として扱う。認証情報を転送しない。従来のモックは Request 構築を省略していたので、[回帰試験](../../../apps/backend/test/supabase-rest-client.worker.test.ts) では Workers の Request を生成して 307 を検査する。
-- 修正後の [2台での確認](../ios-staging-test-accounts/research.md) では、ローカルの Rust Worker から STG Supabase へ接続した。Cloudflare に配備した Worker の確認は引き続き残る。
+- 修正後の [2台での確認](../ios-staging-test-accounts/research.md) では、ローカルの Rust Worker から STG Supabase へ接続した。
+
+### Rust Worker の STG 配備（2026-12-13）
+
+- マージ前の検証依頼に基づき、[PR #28](https://github.com/beyond-labo/free-time-matching/pull/28) の実装 `db9e37c` を `himatch-backend-staging` に配備した。GitHub Environment の main 制限は維持し、Wrangler の versions upload --keep-vars と versions deploy を使った。既存のバインディング12件と互換日付を照合した。Terraform、DB、production には配備していない。
+- バージョン `2ecf7133-7d65-4239-a9f3-e38025356549` の適用率 100% を確認した。直前のバージョンは `f88ea021-71a9-42bb-bf90-b2a9da17d3c5`。この記録は手動配備時点のもの。main マージ後は通常の CD で再配備される。
+- `api-staging.beyond-labo.com` で health smoke が初回成功。未認証の `GET /v1/me` は 401 と `private, no-store`。認証後の操作は [Simulator 2台の記録](../ios-staging-test-accounts/research.md) を参照。アプリ内のバッジと実機の APNs 配信を区別する。
 
 ## 置換前の調査記録（以下の Hono 採用判断は失効）
 

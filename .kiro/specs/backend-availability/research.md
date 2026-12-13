@@ -115,6 +115,8 @@ kiro:
 
 ## Change Log
 
+- 2026-12-13: [Rust 版の STG での確認](../ios-staging-test-accounts/research.md)で、2人の暇登録、ヒントからの招待、後半のみの参加OK、主催者の取消と各自の暇削除を確認した。並行再送や権限違いの検証とは区別する。
+
 - 2026-12-13: 未リリース中の Rust 置換依頼に基づき [実装](../../../apps/backend/src/availability.rs) と [区間操作の SQL](../../../supabase/migrations/202609260001_availability_interval_ops.sql) を照合。作成順序とテスト境界を訂正し、後続操作後の再送を未検証として明示した。
 
 - 2026-12-06: 設計とタスクの自動提案の記述を、[invitation-hints](../invitation-hints/design.md)・[notification](../notification/design.md)・[backend-safety](../backend-safety/design.md) の設計へ同期した。冒頭の第一段階での適用を改め、本文の自動提案の前提を外した。暇の API とテーブルは変えず、ヒントの照合は invitation-hints が読み取りだけで行う。完了済みタスクの意味は変わらない。
