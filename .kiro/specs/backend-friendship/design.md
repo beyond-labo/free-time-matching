@@ -153,6 +153,9 @@ interface FriendshipService {
 | POST | `/v1/friendship-requests` | `{ code, operationId }` | snapshot | 404, 409 |
 | POST | `/v1/friendship-requests/{id}/{accept|reject|cancel}` | `{ operationId, expectedVersion }` | snapshot | 404, 409 |
 | DELETE | `/v1/friendships/{friendId}` | `{ operationId, expectedVersion }` | snapshot | 404, 409 |
+| GET | `/i/{code}` | なし（公開） | HTML 招待ページ | 404 書式不正 |
+
+`/i/{code}` は [ios-friendship](../ios-friendship/requirements.md) 2.5 の招待リンクの受け口で、書式だけを確かめ、コードを照会しない。所有者や有効性は返さず、`aimano://invite?code=<code>` でアプリへ渡すボタンと、手入力用のコードを表示する。`Cache-Control: no-store`、`noindex`、`Referrer-Policy: no-referrer`、スクリプトを許さない CSP を付ける。
 
 snapshot は `inviteCode`、`friends`、`incomingRequests`、`outgoingRequests` を持つ。profile は `userId`、`nickname`、`presetIconKey` のみ。公開 error envelope は既存 `{ error: { code, message, fields? } }` を維持する。
 

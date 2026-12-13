@@ -40,6 +40,7 @@ kiro:
 
 ## Change Log
 
+- 2026-12-13: 同じ確認の F2（共有した招待にアプリを開く経路がない）を受け、Requirement 2.5（招待リンクからコード入力済みで確認へ進む）を加えた。根拠は [使用感と価値までの導線の課題](../../../docs/testing/qa-ux-audit-2026-12-13.md) と、ユーザーの指示（2026-12-13「F2 を修正して」）。要件の意味が変わったため要件の承認を外し、再承認を待つ。設計に `InviteLink` を加え、タスク 3.1 として実装した。共有文はホーム・友達タブ・シートで同じにした（友達タブはコードだけだった）。ユニバーサルリンクは Apple Developer 側の Associated Domains の有効化が要るため未対応とし、URL スキームと Worker の招待ページで開く。
 - 2026-12-13: STG の2アカウントでの確認（[使用感と価値までの導線の課題](../../../docs/testing/qa-ux-audit-2026-12-13.md) の F1）で、日本語キーボードの入力や共有文の貼り付けでコードが必ず失敗することが分かった。入力欄に英数字キーボードの指定がなく、送信前の正規化もなく、Backend は書式を厳密に照合していた。設計の `InviteCodePolicy` に正規化と入力欄・失敗時の扱いを加えて実装した。要件 2.2・2.3 の意味は変えていないため、要件の承認は維持する。
 - 2026-12-06: 設計とタスクの自動提案の記述を、[invitation-hints](../invitation-hints/design.md)・[notification](../notification/design.md)・[backend-safety](../backend-safety/design.md) の設計へ同期した。冒頭の第一段階での適用を改め、本文の自動提案の前提を外した。友達プロフィールの「提案してよい友達」の表示と入口を外した。
 - 2026-12-06: ユーザーの決定（自動提案をお誘いのヒントに置き換え、通知とブロック・通報を独立させる。[roadmap](../../steering/roadmap.md)）に合わせて要件を同期した。根拠と新しい正本は [invitation-hints](../invitation-hints/requirements.md)、[notification](../notification/requirements.md)、[backend-safety](../backend-safety/requirements.md)。ユーザーが同期の内容を承認した。設計とタスクの自動提案の記述は未同期で、次の設計工程で扱う。

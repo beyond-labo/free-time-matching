@@ -188,14 +188,14 @@ struct ConnectFriendsCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: HimatchSpacing.s) {
             Text("まず、遊ぶ友達を1人つなげよう").font(HimatchFont.sectionTitle).accessibilityAddTraits(.isHeader)
-            Text("招待コードを送って、相手がアプリで入力すると申請が届きます。承認すると友達になり、誘えるようになります。")
+            Text("招待を送り、相手がリンクを開いて申請すると届きます。承認すると友達になり、誘えるようになります。")
                 .font(HimatchFont.supporting).foregroundStyle(.secondary)
             if codeShared {
                 Label("コードを送りました。相手からの申請を待っています。", systemImage: "hourglass")
                     .font(HimatchFont.supporting.weight(.semibold)).foregroundStyle(HimatchColor.hosting)
             }
             if let code = store.snapshot?.inviteCode, !code.value.isEmpty {
-                ShareLink(item: "\(HimatchApp.displayName)で友達になろう！ 招待コード：\(code.value)") {
+                ShareLink(item: InviteLink.shareMessage(code: code.value)) {
                     Label(codeShared ? "もう一度コードを送る" : "招待コードを送る", systemImage: "square.and.arrow.up")
                 }
                 .buttonStyle(.himatchPrimary)

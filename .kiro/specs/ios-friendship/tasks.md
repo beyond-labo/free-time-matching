@@ -41,6 +41,12 @@ kiro:
   - _Boundary: FriendsListFeature, AddFriendFeature_
   - _Depends: 2_
 
+- [x] 3.1 共有した招待からアプリを開けるようにする
+  - 共有文を1つにしてリンクを含め、URL スキームで開いたコードをシートに入れて照会し、サインイン前に開いたコードはメイン画面に入るまで保持する。
+  - _Requirements: 2.1, 2.2, 2.5_
+  - _Boundary: InviteLink, AppFeature_
+  - _Depends: 3_
+
 - [ ] 4. プロフィールと隣接機能 delegate を実装する
   - 誘う操作が友達IDを渡し、`InvitationComposerFeature` をその友達が選択済みの状態で直接開くこと、通報、ブロック、解除、権限喪失を検証できる。旧Hostingの確定fixtureはDEBUG専用とし、お誘いの確認・取消は Hosting へ委譲する。
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5_

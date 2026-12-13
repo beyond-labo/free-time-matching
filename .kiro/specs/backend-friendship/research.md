@@ -97,6 +97,7 @@ kiro:
 
 ## Change Log
 
+- 2026-12-13: [ios-friendship](../ios-friendship/requirements.md) 2.5（招待リンク）の受け口として、公開 HTML ページ `GET /i/{code}` を設計の HTTP API に加えて実装した（`InviteLinkPage.ts`）。コードを照会しないため、Requirement 1・2 の秘匿の意味は変わらず、要件の承認は維持する。STG への反映はデプロイ後。ユニバーサルリンク用の `apple-app-site-association` は、iOS の Associated Domains を有効にするときに同じ Worker で配信する。
 - 2026-12-06: 設計とタスクの自動提案の記述を、[invitation-hints](../invitation-hints/design.md)・[notification](../notification/design.md)・[backend-safety](../backend-safety/design.md) の設計へ同期した。冒頭の第一段階での適用を改め、本文の自動提案の前提を外した。ブロックの判定は backend-safety のガードへ移る。完了済みタスクの意味は変わらない。
 - 2026-12-06: ユーザーの決定（自動提案をお誘いのヒントに置き換え、通知とブロック・通報を独立させる。[roadmap](../../steering/roadmap.md)）に合わせて要件を同期した。根拠と新しい正本は [invitation-hints](../invitation-hints/requirements.md)、[notification](../notification/requirements.md)、[backend-safety](../backend-safety/requirements.md)。ユーザーが同期の内容を承認した。設計とタスクの自動提案の記述は未同期で、次の設計工程で扱う。
 
