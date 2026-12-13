@@ -9,6 +9,12 @@ sources:
     title: Backendユーザーアカウント管理調査
 kiro:
   depends_on:
+    - apps/backend/host/auth.ts
+    - apps/backend/host/apple.ts
+    - apps/backend/src/router.rs
+    - apps/backend/host/io.ts
+    - apps/backend/src/profile.rs
+    - apps/backend/src/deletion.rs
     - .kiro/specs/backend-user-account-management/requirements.md
     - docs/architecture/technology.md
     - docs/architecture/api-contracts.md
@@ -24,7 +30,7 @@ Apple token失効とSupabase Auth user削除だけを特権Adapterへ隔離す�
 
 ### Goals
 
-- Appleのみの認証セッションを検証し、本人のプロフィールを管理する。WorkerはJWTの署名と期限だけを検証し、認証手段を区別しない。STGのDEBUGテストユーザー（[ios-staging-test-accounts](../ios-staging-test-accounts/requirements.md)）のセッションも同じく受け付ける。
+- 一般利用者のサインインは Apple に限定する。Worker は JWT の署名、issuer、audience、期限、role、UUID subject を検証し、ログイン手段で通常 API の認可を分けない。STGのDEBUGテストユーザー（[ios-staging-test-accounts](../ios-staging-test-accounts/requirements.md)）のセッションも同じく受け付ける。
 - アプリ内削除をApple失効とSupabase hard deleteまで完了させる。
 - secretを通常処理へ漏らさず、外部I/Oを差し替えて検証できるようにする。
 
@@ -47,7 +53,7 @@ Apple token失効とSupabase Auth user削除だけを特権Adapterへ隔離す�
 
 ### Allowed Dependencies
 
-- Hono、Cloudflare Workers、`jose`、Supabase Auth/PostgREST、Apple OAuth endpoint。
+- Rust / WebAssembly、Cloudflare Workers、`jose`、Supabase Auth/PostgREST、Apple OAuth endpoint。
 
 ### Revalidation Triggers
 
@@ -55,46 +61,17 @@ Apple token失効とSupabase Auth user削除だけを特権Adapterへ隔離す�
 
 ## Architecture
 
-```mermaid
-graph LR
-    IOS --> Routes
-    Routes --> JwtVerifier
-    Routes --> ProfileUseCase
-    Routes --> DeletionUseCase
-    ProfileUseCase --> ProfileRepository
-    ProfileRepository --> PostgREST
-    DeletionUseCase --> AppleGateway
-    DeletionUseCase --> AuthAdminGateway
-    DeletionUseCase --> DeletionRepository
-    PostgREST --> Supabase
-    AuthAdminGateway --> Supabase
-    AppleGateway --> Apple
-```
+`apps/backend/host/index.ts` は HTTP 要求を Wasm に渡し、`src/router.rs` が認証とルートを選ぶ。Rust 側は `src/lib.rs` の `Io` を通して Worker の署名検証・外部通信を利用する。秘密情報を Wasm の業務入力に含めない。
 
-依存方向はPresentation → Application → Domain、Infrastructure → Application / Domain、Composition → 全層とする。
+| 実装 | 責務 |
+|---|---|
+| `host/auth.ts` | `jose` による Supabase JWKS 検証。ES256 / RS256 と有効期限を要求。不正な JWT は 401、鍵の取得障害は 503 |
+| `src/profile.rs` | 本人の有効状態の確認、書記素数・固定アイコンの検証、本人 ID のみを使った保存と投影 |
+| `src/deletion.rs` | 受付・冪等性、本人照合、失効と削除の順序、状況の投影 |
+| `host/apple.ts` | Apple OAuth、ID token の検証、状況トークンの HMAC |
+| `host/io.ts`、`host/supabase.ts` | 要求ごとの資格情報選択、接続先と特権操作の制限、外部通信 |
 
-### Technology Stack
-
-| Layer | Choice / Version | Role | Notes |
-|---|---|---|---|
-| Runtime | Cloudflare Workers / Hono 4.13.7 | HTTP | 既存構成を維持 |
-| JWT | jose 6.x | JWKS署名検証・Apple client secret | 固定版をlockfileへ記録 |
-| Auth/Data | Supabase Auth / Postgres / PostgREST | session、profile、RLS | 通常経路はpublishable key＋user JWT |
-| Identity | Apple OAuth endpoints | code交換・token失効 | secretはWorker secret |
-
-## File Structure Plan
-
-```text
-apps/backend/src/
-├── Auth/                # JWT principalの確定
-├── UserProfile/         # /v1/meとPostgREST adapter
-├── AccountDeletion/     # 削除状態、Apple/Admin adapter
-├── Composition/createApp.ts
-└── EntryPoint/index.ts
-supabase/migrations/     # profile、deletion request、RLS
-supabase/config.toml     # secretless local database
-.github/workflows/ci-supabase.yml
-```
+DB の定義・RLS は `supabase/migrations/` で管理し、`.github/workflows/ci-supabase.yml` で検証する。
 
 ## Deployment Flow
 
@@ -113,20 +90,10 @@ supabase/config.toml     # secretless local database
 
 ## System Flows
 
-```mermaid
-sequenceDiagram
-    participant IOS
-    participant Worker
-    participant Apple
-    participant Supabase
-    IOS->>Worker: delete request with bearer code idempotency key
-    Worker->>Supabase: verify bearer with JWKS
-    Worker->>Apple: exchange fresh code
-    Apple-->>Worker: token and verified identity
-    Worker->>Apple: revoke token
-    Worker->>Supabase: hard delete auth user
-    Worker-->>IOS: completed or actionRequired
-```
+1. JWT を検証し、本人 ID と冪等キーを組にして受付を照会する。既存受付なら同じ状況トークンを再生成し、外部の削除を繰り返さない。
+2. 新規受付では、利用者 JWT での `GET /auth/v1/user` と Apple の認可コード交換を並行して行う。Supabase の利用者 ID が JWT の subject と一致し、Apple identity の subject が検証済み Apple ID token の subject と一致することを確認する。不一致なら受付・失効・削除を行わない。
+3. 新しい受付を保存する。同時実行で別要求が先に受け付けられた場合はその記録から応答する。新規受付に成功した要求だけが processing に更新し、Apple token の失効、Supabase Auth の本人削除、completed への更新を順に実行する。
+4. 受付後の処理に失敗した場合は actionRequired を記録する。記録自体ができなければ依存先の障害として扱う。状況照会は専用トークンを RPC の本文にだけ渡す。
 
 ## Contracts
 
@@ -148,15 +115,15 @@ JWTはissuer=`<SUPABASE_URL>/auth/v1`、audience=`authenticated`、role=`authent
 
 | Requirement | Components | Validation |
 |---|---|---|
-| 1.1-1.4 | JwtVerifier, auth middleware | JWT unit / route tests |
-| 2.1-2.5 | ProfileUseCase, ProfileRepository, RLS | validation / repository tests |
-| 3.1-3.7 | DeletionUseCase, AppleGateway, AuthAdminGateway | identity / idempotency / failure tests |
-| 4.1-4.4 | migrations, injected Ports | unit / typecheck / build |
+| 1.1-1.4 | host/auth.ts, router.rs | JWT unit / route tests |
+| 2.1-2.5 | profile.rs, Io, RLS | validation / repository tests |
+| 3.1-3.7 | deletion.rs, host/apple.ts, host/io.ts | identity / idempotency / failure tests |
+| 4.1-4.4 | migrations, Io | unit / typecheck / build |
 | 4.5-4.13 | Supabase CI, environment-gated CD, iOS release settings, Organization／Plan runbook | fresh DB / pgTAP / workflow contract / runbook review |
 
 ## Security Considerations
 
-- アカウント処理の特権secretは削除Compositionだけへ注入し、ログ・応答・通常Repositoryへ渡さない。自動照合と通知配送は別のサーバーCompositionでサービス専用RPCを呼び、本人JWTのRepositoryと混在させない。Apple署名鍵は削除Adapterに限定する。
+- 特権キーは退会時の受付記録・認証済み本人の Auth 削除と、独立した Cron の通知配送 RPC にだけ使う。ログ・応答・本人プロフィール操作へ渡さない。Apple 署名鍵の利用は退会処理に限定する。
 - JWTのsubjectをrequest入力で上書きしない。
 - 状況tokenは高エントロピーsecretを鍵にしたreferenceの決定的HMACとし、冪等再送でも同じtokenを再構成する。DBにはSHA-256 hashだけを保存し、生tokenは保存・ログ出力しない。
 - Auth user削除後も既発行JWTは期限まで暗号学的に有効なため、RLSで削除受付済みを拒否する。
@@ -170,7 +137,7 @@ JWTはissuer=`<SUPABASE_URL>/auth/v1`、audience=`authenticated`、role=`authent
 - JWT claim・署名・role・subjectの失敗。
 - profileの未設定、保存、grapheme、icon、他人アクセス拒否。
 - 削除の本人照合、冪等再送、Apple revoke / admin delete失敗、状況token。
-- `pnpm typecheck`、Workers Runtime test、dry-run build。
+- `src/profile.rs` と `src/deletion.rs` の Rust 単体テスト、`test/auth.worker.test.ts` と `test/runtime.worker.test.ts` の Worker テスト、型検査、dry-run build を分ける。
 - 空DBへのmigration初期適用、DB lint、pgTAP、workflow構造検査。
 
 ## aimano識別子への移行

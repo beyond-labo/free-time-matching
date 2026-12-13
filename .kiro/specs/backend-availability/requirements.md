@@ -5,7 +5,7 @@ description: "認証済み利用者の暇時間を検証、保存、取得、削
 status: draft
 sources:
   - id: availability-route
-    resource: ../../../apps/backend/src/Availability/Presentation/AvailabilityRoutes.ts
+    resource: ../../../apps/backend/src/availability.rs
     title: Availability route
   - id: availability-migration
     resource: ../../../supabase/migrations/202609250001_availability.sql
@@ -16,9 +16,9 @@ sources:
 kiro:
   depends_on:
     - .kiro/specs/invitation-hints/requirements.md
-    - apps/backend/src/Auth/Infrastructure/Adapter/SupabaseJwtVerifier.ts
-    - apps/backend/src/Shared/Presentation/ApiError.ts
-    - apps/backend/src/Availability/Infrastructure/Repository/SupabaseAvailabilityRepository.ts
+    - apps/backend/host/auth.ts
+    - apps/backend/src/lib.rs
+    - apps/backend/src/availability.rs
     - supabase/migrations/202609210001_auth_profile_and_deletion.sql
     - supabase/tests/availability.test.sql
     - docs/architecture/api-contracts.md

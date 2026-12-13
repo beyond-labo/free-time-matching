@@ -9,30 +9,19 @@ sources:
     title: 友達関係とフレンドコード発行の実装依頼
 kiro:
   depends_on:
-    - .kiro/specs/automatic-friend-scheduling/requirements.md
+    - .kiro/specs/invitation-hints/requirements.md
     - .kiro/steering/roadmap.md
     - .kiro/specs/backend-user-account-management/design.md
     - .kiro/specs/ios-friendship/requirements.md
 ---
 
-## 第一段階での適用（2026-10-30）
-
-友達承認APIの意味を変えず、自動提案の許可はAutomaticSchedulingが別に保存する。解除・再追加で許可を復活させない。追加migrationのwrapper/hookにより関係変更と提案確定の順序を揃える。ブロック状態の相手との新規申請・手動招待を拒否する。
-
-新しい受け入れ条件と実装タスクは [自動提案・予定成立](../automatic-friend-scheduling/requirements.md) と [その実装計画](../automatic-friend-scheduling/tasks.md) を正本とする。既存タスクのチェックは記載された既存契約の証拠であり、新しい提案・確定・通知・安全の達成を示さない。
-
-
 # Backend 友達関係 Brief
 
-## Problem
-
-Release 構成の友達機能が空の Production Placeholder に接続されているため、認証済み利用者にも招待コードが発行されず、複数利用者の間で友達関係を成立させられない。
+第一段階では承認済みの友達を [お誘いのヒント](../invitation-hints/requirements.md) の対象にする。ブロック中のコード解決・申請・成立の拒否は [安全対策](../backend-safety/requirements.md) に従う。
 
 ## Current State
 
-- iOS には Prototype fixture のコード表示と一部の状態遷移だけがある。
-- Backend と Supabase には友達コード、申請、成立済み関係の契約と保存先がない。
-- `AppSnapshot.empty()` は空文字かつ期限切れのコードを返す。
+iOS は認証済みの API から招待コードと友達関係を取得する。Rust の `friendship.rs` が入力と公開 DTO を扱い、本人 JWT を受け取った Supabase RPC が友達コード、申請、成立済み関係を保存する。
 
 ## Desired Outcome
 
@@ -61,13 +50,13 @@ Backend の Friendship 境界が公開 API と業務遷移を所有し、Supabas
 
 ## Boundary Candidates
 
-- Backend: Friendship aggregate、ManageFriendships、FriendshipRepository、FriendshipRoutes。
+- Backend: `src/router.rs`、`src/friendship.rs`、`Io` を通じた RPC。
 - Data: friend invite codes、friendship requests、friendships、transactional RPC。
 - iOS touchpoint: FriendshipClient、BackendFriendshipAdapter、AppFeature の接続。
 
 ## Out of Boundary
 
-Safety がブロック・通報を、Hosting が募集と確定予定を所有する。Friendship は友達成立・解除によって隣接機能へ渡す ID だけを所有する。
+Safety がブロック・通報を、Hosting が募集と回答を所有する。Friendship は友達成立・解除によって隣接機能へ渡す ID だけを所有する。
 
 ## Upstream / Downstream
 

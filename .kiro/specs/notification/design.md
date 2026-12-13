@@ -12,6 +12,11 @@ sources:
     title: 通知の切り出しの調査
 kiro:
   depends_on:
+    - apps/backend/src/notification.rs
+    - apps/backend/src/router.rs
+    - apps/backend/host/index.ts
+    - apps/backend/host/apns.ts
+    - apps/backend/host/io.ts
     - .kiro/specs/notification/requirements.md
     - .kiro/specs/notification/research.md
     - .kiro/steering/product.md
@@ -19,7 +24,6 @@ kiro:
     - .kiro/specs/backend-user-account-management/design.md
     - supabase/migrations/202610300001_automatic_scheduling.sql
     - supabase/migrations/202612060001_hosting_invitation_notification.sql
-    - apps/backend/src/Notification/Application/UseCase/DeliverNotifications.ts
     - apps/ios/Himatch/Notification/Infrastructure/Adapter/PushRegistrationAdapter.swift
 ---
 
@@ -28,7 +32,7 @@ kiro:
 ## Overview
 
 通知を、自動提案から独立した Backend と iOS のモジュールにする。依頼元の機能は DB 関数 `private.notification_request` を自分のトランザクションの中で呼ぶだけで、端末・配送・本文・再送は通知モジュールが受け持つ。
-今の通知基盤（`private.scheduling_notifications`・`scheduling_devices`・`scheduling_deliveries` と配送 RPC、iOS の `SchedulingPushAdapter`）は、名前と依存を除けばすでに汎用の形をしている。新しいテーブルと RPC を作ってデータを移し、配送の Worker と iOS のコードを通知モジュールへ移す。
+旧通知基盤から移行したデータと RPC を継続利用する。端末の入力と配送の段取りは Rust、Workers のイベント・設定値と APNs の署名・送信は TypeScript のホストに置く。Rust への切り替えに伴う新たなデータ移行はない。
 
 ### Goals
 
@@ -59,7 +63,7 @@ kiro:
 ### Allowed Dependencies
 
 - `private.account_is_active`、`public.account_deletion_requests`（backend-user-account-management）。
-- Auth の `AccessTokenVerifier`・`readBearerToken`、Shared の `supabaseFetch`・`apiErrorResponse`。
+- 共通ルーターの本人確認、`src/lib.rs` の `rpc`・`admin`、イベントごとの `Io`。ホストは HTTP 要求から配送専用の権限と APNs を利用できないようにする。
 - iOS の認証セッション（現在の本人の取得）と `AppConfiguration`。
 - 依頼元は通知に依存してよいが、通知は依頼元のテーブル・型・モジュールに依存しない。
 
@@ -71,7 +75,9 @@ kiro:
 
 ## Architecture
 
-### Existing Architecture Analysis
+### 切り出し前の構成（履歴）
+
+以下は移行前の背景。現行の Worker は次節の構成を使う。
 
 - 端末の所有者の移転、古いセッションからの停止、退会の除外、5分の lease、無効なトークンの停止、delivery id を APNs の collapse id に使う重複表示の回避は、すでに今の基盤で動いている。挙動は保ったまま、名前と依存だけを入れ替える。
 - 配送の取り出しは自動提案のグローバルな advisory lock（`scheduling_lock`）を取っている。新しい関数は `for update skip locked` と lease だけで重複を防ぎ、自動提案の lock を使わない。
@@ -86,15 +92,17 @@ graph TB
     Request --> Deliveries[notification_deliveries]
     Devices[notification_devices] --> Request
     DeviceApi[PUT notifications device] --> Devices
-    Cron[Worker cron] --> Claim[notification_delivery_claim]
+    Cron[Worker cron] --> Delivery[Rust notification delivery]
+    Delivery --> Claim[notification_delivery_claim]
     Claim --> Deliveries
-    Cron --> Apns[APNs adapter]
-    Apns --> Finish[notification_delivery_finish]
+    Delivery --> Apns[APNs adapter]
+    Apns -->|outcome| Delivery
+    Delivery --> Finish[notification_delivery_finish]
     IosModule[iOS Notification module] --> DeviceApi
     IosModule --> AppRouting[ios-app-integration routing]
 ```
 
-- 依存の向き: Backend は Domain → Application(Port) → Infrastructure → Presentation → Composition。iOS は Domain → Application(Port) → Infrastructure → Presentation(Dependency・Reducer・View)。
+- 依存の向き: Backend は HTTP と定期実行の各入口から Rust の通知モジュールを呼ぶ。通知モジュールからホストへの呼び出しは `Io` を介す。iOS は Domain → Application(Port) → Infrastructure → Presentation(Dependency・Reducer・View)。
 - 依頼元から通知への依存は DB 関数の呼び出しだけにする。Worker の通知モジュールは他の業務モジュールを import しない。
 
 ### Technology Stack
@@ -102,8 +110,8 @@ graph TB
 | Layer | Choice | Role | Notes |
 |---|---|---|---|
 | Data | Supabase Postgres | 通知・端末・配送、依頼と配送の関数 | 既存。advisory lock を使わない |
-| Backend | Hono on Cloudflare Workers、`jose` | 端末 API、配送の定期実行、APNs ES256 | 既存の依存のみ |
-| Runtime | Workers Cron Triggers | 配送を毎分、自動提案の tick は15分ごと（削除まで） | `controller.cron` で振り分ける |
+| Backend | Rust/Wasm on Cloudflare Workers | 端末 API、配送の制御 | APNs の署名はホストの `jose`（ES256） |
+| Runtime | Workers Cron Triggers | 通知配送だけを毎分実行 | `controller.cron` の値を検証 |
 | iOS | SwiftUI、TCA、UserNotifications | 許可、端末登録、開封の処理、設定の区分 | iOS 17+ |
 
 ## File Structure Plan
@@ -113,17 +121,12 @@ graph TB
 ```
 supabase/migrations/202612070001_notification.sql      # 新テーブル・関数・RPC、データ移行、お誘いトリガーの置換、旧 device RPC の委譲
 supabase/tests/notification.test.sql                   # 依頼・端末・配送・移行・権限
-apps/backend/src/Notification/
-├── Domain/Model/Notification.ts                       # NotificationKind、DeliveryOutcome、端末入力の検証、本文の表
-├── Application/Port/NotificationDeliveryPort.ts       # claim/finish と push の Port（名前を汎用化）
-├── Application/Port/NotificationDeviceRepository.ts   # 端末の登録・停止の Port
-├── Application/UseCase/DeliverNotifications.ts        # 旧 DeliverSchedulingNotifications を改名
-├── Infrastructure/Adapter/ApnsNotificationAdapter.ts  # 本文を Domain の表から引き、独自キーを付ける
-├── Infrastructure/Repository/SupabaseNotificationDeliveryRepository.ts  # 新 RPC 名
-├── Infrastructure/Repository/SupabaseNotificationDeviceRepository.ts    # notification_device RPC
-├── Presentation/NotificationRoutes.ts                 # PUT /notifications/device
-└── Composition/Factory/dispatchNotifications.ts       # 旧 dispatchSchedulingNotifications を改名
-apps/backend/test/notification.worker.test.ts          # 既存を拡張（端末 API、cron の振り分け）
+apps/backend/src/notification.rs                       # 端末の検証・登録、配送、固定本文、結果の記録、単体テスト
+apps/backend/src/wasm.rs                               # HTTP・cron の Wasm 入口
+apps/backend/host/io.ts                                # イベントごとの RPC と APNs の権限
+apps/backend/host/apns.ts                              # APNs の認証、送信、結果の分類
+apps/backend/test/apns.worker.test.ts                  # 署名、本文、独自キー、送信結果
+apps/backend/test/runtime.worker.test.ts               # 実行時の認証と cron
 apps/ios/Himatch/Notification/
 ├── Domain/Model/NotificationModels.swift              # PushEnvironment、NotificationKind、OpenedNotification、NotificationFailure
 ├── Application/Port/NotificationDeviceRepository.swift
@@ -139,8 +142,8 @@ apps/ios/HimatchTests/Notification/NotificationTests.swift
 
 ### Modified Files
 
-- `apps/backend/src/Composition/createApp.ts` — 通知の route を `/v1` に載せ、`BackendBindings` の通知の束縛を新しい factory から取る。
-- `apps/backend/src/EntryPoint/index.ts`・`wrangler.jsonc` — cron を `* * * * *`（配送）と `*/15 * * * *`（自動提案の tick、削除まで）の2つにし、`controller.cron` で振り分ける。
+- `apps/backend/src/router.rs` で端末 API に本人の認証を適用する。
+- `apps/backend/host/index.ts`・`wrangler.jsonc` では毎分の配送だけを受け付ける。自動提案の定期実行は invitation-hints の移行で削除した。
 - `apps/ios/Himatch/HimatchApp.swift` — `@UIApplicationDelegateAdaptor(NotificationAppDelegate.self)`。
 - `apps/ios/Himatch/App/Composition/AppRuntime.swift`・`AppCompositionRoot.swift` — `notificationEffects` を組み立て、`schedulingEffects` から通知の処理を外す。
 - `apps/ios/Himatch/App/Presentation/AppFeature.swift`・`AppView.swift` — 設定シートの通知の区分を差し替え、サインアウト・失効・切替・削除で停止する。開封の処理は ios-app-integration の対応表を使う。
@@ -171,10 +174,10 @@ sequenceDiagram
 | Requirement | Summary | Components | Interfaces |
 |---|---|---|---|
 | 1.1–1.7 | 依頼の契約 | NotificationStore | `notification_request`、`notification_withdraw`、`notification_kinds` |
-| 2.1–2.3 | 業務から独立 | NotificationStore、DeliverNotifications | 例外を投げない依頼、業務テーブルを書かない |
-| 3.1–3.7 | 端末 | NotificationStore、NotificationRoutes | `notification_device`、`PUT /v1/notifications/device` |
-| 4.1–4.7 | 配送 | DeliveryRpc、DeliverNotifications、ApnsNotificationAdapter | `notification_delivery_claim`・`finish` |
-| 5.1–5.3 | 本文 | Notification Domain、ApnsNotificationAdapter | 本文の表 |
+| 2.1–2.3 | 業務から独立 | NotificationStore、`notification::scheduled` | 例外を投げない依頼、業務テーブルを書かない |
+| 3.1–3.7 | 端末 | NotificationStore、`notification::handle` | `notification_device`、`PUT /v1/notifications/device` |
+| 4.1–4.7 | 配送 | DeliveryRpc、`notification::scheduled`、ApnsNotificationAdapter | `notification_delivery_claim`・`finish` |
+| 5.1–5.3 | 本文 | `Delivery::parse`、ApnsNotificationAdapter | 本文の表 |
 | 6.1–6.7 | iOS の許可と登録 | NotificationSettingsFeature、NotificationEffects、PushRegistrationAdapter | `NotificationEffects` |
 | 7.1–7.4 | iOS の開封 | NotificationAppDelegate、NotificationEffects | `OpenedNotification`、`NotificationRouting` |
 | 8.1–8.5 | 移行 | Migration | 移行 SQL、旧 device RPC の委譲、配備順 |
@@ -185,9 +188,9 @@ sequenceDiagram
 |---|---|---|---|---|
 | NotificationStore | Data | 依頼・取り下げ・端末の DB 関数とテーブル | 1, 2, 3, 4.6 | Service, State |
 | DeliveryRpc | Data | 取り出しと結果の記録（service role） | 4 | Batch |
-| NotificationRoutes | Backend Presentation | 端末 API | 3 | API |
-| DeliverNotifications | Backend Application | 取り出し→送信→記録 | 2, 4 | Batch |
-| ApnsNotificationAdapter | Backend Infrastructure | APNs ES256、本文、独自キー | 4, 5 | Service |
+| `notification::handle` | Backend Presentation | 端末 API | 3 | API |
+| `notification::scheduled` | Backend Application | 取り出し→送信→記録 | 2, 4 | Batch |
+| ApnsNotificationAdapter | Backend Infrastructure | APNs ES256、送信、独自キー | 4, 5 | Service |
 | PushRegistrationAdapter・NotificationAppDelegate | iOS Infrastructure | OS の許可とトークン、開封 | 6, 7 | Service |
 | NotificationEffects | iOS Presentation | 本人に結びついた登録・停止・同期 | 6 | Service |
 | NotificationSettingsFeature・Section | iOS Presentation | 設定シートの通知の区分 | 6 | State |
@@ -235,33 +238,26 @@ public.notification_device(p_token text, p_environment text, p_enabled boolean) 
 
 ### Backend
 
-#### NotificationRoutes
+#### `notification::handle`
 
 ##### API Contract
 
 | Method | Endpoint | Request | Response | Errors |
 |---|---|---|---|---|
-| PUT | /v1/notifications/device | `{token: string(64 hex), environment: "sandbox"\|"production", enabled: boolean}` | `{device: {enabled: boolean}}` | 400 `notification_invalid`、401、403 `account_deletion_in_progress`、503 |
+| PUT | /v1/notifications/device | `{token: string(64 hex), environment: "sandbox"\|"production", enabled: boolean}` | `{device: {enabled: boolean}}` | 400 `notification_invalid`、401、403 `account_deletion_in_progress`、413 `payload_too_large`（本文が128 KiB超）、503 |
 
-- 全ての応答に `Cache-Control: private, no-store` を付ける。トークンは小文字にして送る。Hosting の route と同じ `authenticated` の形を使う。
+- 全ての応答に `Cache-Control: private, no-store` を付ける。トークンは小文字にして送る。`src/router.rs` が本人を確認する。端末登録には本人 JWT を使い、応答は DB の `enabled` だけから組み立てる。
 
-#### DeliverNotifications と ApnsNotificationAdapter
+#### `notification::scheduled` と ApnsNotificationAdapter
 
-```typescript
-type NotificationKind = "hosting_invitation";
-type DeliveryOutcome = "sent" | "retry" | "invalid_token";
-interface NotificationDelivery { id: string; token: string; environment: "sandbox" | "production"; kind: NotificationKind; recipientId: string }
-interface NotificationDeliveryRepository { claim(): Promise<readonly NotificationDelivery[]>; finish(id: string, outcome: DeliveryOutcome): Promise<void> }
-interface NotificationPushPort { send(delivery: NotificationDelivery): Promise<DeliveryOutcome> }
-const notificationBody: Readonly<Record<NotificationKind, string>> = { hosting_invitation: "新しいお誘いが届きました。アプリで確認してください。" };
-```
-
-- 処理の流れと失敗の扱いは今の `DeliverSchedulingNotifications` を引き継ぐ。送信の例外は `retry`、`finish` の失敗は lease 切れで回復する。
-- 取り出した行の種類が `NotificationKind` にない場合は送らずに例外にする（1.5）。本文は種類ごとの固定文で、相手名・時間・場所・内容を持たない（5.1、5.3）。
+- ホストは定期実行からだけ、配送用の `notification_delivery_claim`・`notification_delivery_finish` と APNs 送信を許可する。通常の端末登録からこの経路は利用できない。
+- Rust の `notification::scheduled` はまとめて取り出した最大50件を送信前に全件検証する。識別子・トークン・環境の不正や未知の種類が1件でもあれば、その回は何も送らずに失敗する（1.5）。各行は lease 切れで再度対象になる。
+- 本文は `hosting_invitation` に対応する固定文「新しいお誘いが届きました。アプリで確認してください。」に限定する。相手名・時間・場所・内容を含めない（5.1、5.3）。
+- `Delivery::send` が APNs の送信結果を `sent`・`retry`・`invalid_token` のいずれかで記録する。送信例外は `retry`、結果記録の失敗は lease 切れで回復する。一部が失敗しても残りの結果記録まで待ってから、再送や記録失敗を含む回の失敗を報告する。
 - ペイロードは `aps.alert {title, body}`、`sound` に、独自キー `kind` と `recipientId` を加える。独自キーはロック画面に表示されない。iOS が開封時の本人照合に使う（7.2）。
 - 資格情報が全て未設定なら取り出さない。一部だけ設定されていれば構成エラーにする。配送の行は `pending` のまま残る（4.5）。
 - 通常ログにはトークンの全体、受信者、対象を出さない（5.2）。
-- cron の振り分け: `* * * * *` で配送を、`*/15 * * * *` で自動提案の tick を動かす。2つは別々に失敗を扱う。tick は invitation-hints の削除で外す。
+- 定期処理は `* * * * *` の配送だけ。未知の cron は取り出し前に拒否する。
 
 ### iOS
 
@@ -318,6 +314,8 @@ enum NotificationFailure: Error, Equatable { case unauthorized, unavailable, rej
 
 ## Migration Strategy
 
+以下は通知の切り出し時に行う順序（要件8）。Rust 版は切り出しと自動提案の削除を適用済みの DB で動かす。同じ環境に新旧2つの配送用 cron は設置しない。
+
 ```mermaid
 flowchart TB
     M1[Create tables functions RPCs] --> M2[Copy devices and invitation notifications]
@@ -336,7 +334,7 @@ flowchart TB
 2. Worker を配備し、`notification_delivery_claim` から取り出す。migration から配備までに作られた招待の通知は新しい表で待ち、配備後に届く。旧 Worker は旧表から取り出し続けるが、旧表の未配信は全て `stopped` なので二重に送らない。移行の直前に旧 Worker が lease を取った行は、新しい表でも同じ id の `leased` として残り、lease 切れの再送は同じ collapse id で重複表示にならない（8.4）。
 3. 自動提案の通知は、この migration の後は配送されない。旧表・旧 RPC・自動提案の種類は invitation-hints の削除で消す。
 
-ロールバックは、新しい Worker を戻す前に migration を戻さない。新しい表が残っていれば、旧 Worker が動いていても招待の通知は失われず、遅れて届く。
+Rust 版を切り戻す場合は、同じ通知 RPC を使う直前の Worker に戻す。DB の migration は戻さない。自動提案の旧テーブルを前提とする版は使わない。
 
 ## Error Handling
 
@@ -352,7 +350,7 @@ flowchart TB
   - 端末: 所有者の移転で前の所有者の配送が止まる、古いセッションの停止が新しい所有者を止めない、不正な形式の拒否、`authenticated` から依頼と取り出しを呼べない。
   - 配送: lease 中は重複して取り出さない、retry で戻る、invalid_token で端末と未配信が止まる、退会の受付で止まる。
   - 移行: 端末と招待の通知・配送が id を保って移り、自動提案の種類は移らない。お誘いの作成で通知が1件でき、作成の失敗では残らない。旧 device RPC で登録した端末が新しい表に入る。
-- Worker（`notification.worker.test.ts`）: 新 RPC 名、未知の種類を送らない、本文と独自キー、cron の振り分けと独立した失敗、端末 API の検証・認証・`no-store`。
+- Rust（`src/notification.rs`）と Worker（`test/runtime.worker.test.ts`・`test/apns.worker.test.ts`）で、配送 RPC 名、未知の種類を送らないこと、本文と独自キー、毎分の cron と失敗時の扱い、端末 API の入力・認証・`no-store` を確認する。
 - iOS（`NotificationTests.swift`）: 旧キーの移し替え、操作からだけ許可を求める、拒否時に許可を求めない、本人が違えば書き込まない、サインアウト・失効・切替・削除で停止、開封で受信者が違えば画面を開かない、完了処理をメインスレッドで呼ぶ。
 - Staging: 2つのアカウントでお誘いを送り、実機で通知を受け取り、開いてお知らせが表示されることを確かめる。未実施なら成功と記録しない。
 

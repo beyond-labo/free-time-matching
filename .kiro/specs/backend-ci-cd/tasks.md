@@ -17,15 +17,21 @@ kiro:
 
 ## 今回実装する範囲
 
+- [x] Rust/Wasm を通常ビルドに組み込み、旧サーバーを削除して Worker 契約テストを実行する。
+  - _Requirements: 1.1, 1.2, 2.1, 2.2, 2.3, 2.4, 3.3_
+- [ ] Rust 版の staging 配備後にテストユーザーで認証・暇登録・招待・通知配送を再確認する。
+  - 2026-12-13 に [STG での配備](research.md) と Simulator 2台での認証・暇登録・招待・部分回答・取消を確認した。実機の通知配送は未確認。
+  - _Requirements: 7.1, 7.5_
+
 - [x] 1. pnpm 管理と Workers の実行設定を追加する
-  - `apps/backend/package.json`、TypeScript/Vitest/Wrangler 設定、必要な root lockfile 更新を追加し、`pnpm install --frozen-lockfile` 後に Backend の script 名が解決できる。
+  - `apps/backend/package.json`、Rust/wasm-bindgen と TypeScript/Vitest/Wrangler 設定、必要な root lockfile 更新を追加し、`pnpm install --frozen-lockfile` 後に Backend の script 名が解決できる。
   - `wrangler.jsonc` は非機密の entrypoint、compatibility date、最小 Worker 設定だけを持ち、実デプロイを起動しない。
   - 完了条件: `pnpm --dir apps/backend typecheck` と bundle dry-run の入口が存在し、秘密なしで設定を読める。
   - _Requirements: 1.1, 1.2, 2.1_
   - _Boundary: BackendPackage, WorkerConfiguration_
 
-- [x] 2. Hono の `/healthz` Worker を実装する
-  - `src/EntryPoint/index.ts`、`src/Composition/createApp.ts`、`src/Health/Presentation/healthRoute.ts` を設計どおりに作成する。
+- [x] 2. Rust/Wasm の `/healthz` Worker を実装する
+  - `host/index.ts`、`src/wasm.rs`、`src/router.rs` を設計どおりに作成する。
   - `GET /healthz` は 200 JSON の固定 payload、未定義 route は 404 とし、内部情報を返さない。
   - 完了条件: Worker module の default export が存在し、Node.js 専用 API と不要な Domain/Application の空実装を追加せず route を提供する。
   - _Requirements: 2.1, 2.2, 2.3, 2.4_

@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "himatch-backend",
-  "main": "src/EntryPoint/index.ts",
+  "main": "host/index.ts",
   "compatibility_date": "2026-09-20",
   "workers_dev": false,
   "observability": {
@@ -12,7 +12,11 @@
   "env": {
     "staging": {
       "name": "himatch-backend-staging",
-      "triggers": { "crons": ["* * * * *"] },
+      "triggers": {
+        "crons": [
+          "* * * * *"
+        ]
+      },
       "workers_dev": false,
       "routes": [
         {
@@ -23,7 +27,11 @@
     },
     "production": {
       "name": "himatch-backend-production",
-      "triggers": { "crons": ["* * * * *"] },
+      "triggers": {
+        "crons": [
+          "* * * * *"
+        ]
+      },
       "workers_dev": false,
       "routes": [
         {
@@ -32,5 +40,9 @@
         }
       ]
     }
+  },
+  "build": {
+    "command": "bash scripts/build-wasm.sh",
+    "watch_dir": "src"
   }
 }

@@ -18,7 +18,7 @@ jobs:
   verify:
     name: Verify backend and Cloudflare configuration
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -40,6 +40,9 @@ jobs:
         with:
           terraform_version: 1.15.1
 
+      - name: Set up Rust and wasm-bindgen
+        run: bash apps/backend/scripts/setup-rust.sh
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -57,6 +60,9 @@ jobs:
 
       - name: Build Worker bundle
         run: pnpm --dir apps/backend run build
+
+      - name: Check Terraform plan policy
+        run: node --test scripts/terraform/check-plan.test.mjs
 
       - name: Validate Terraform configuration
         shell: bash

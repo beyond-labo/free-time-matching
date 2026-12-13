@@ -17,7 +17,7 @@ kiro:
 
 ## Summary
 
-着手時の Release の募集操作は固定エラーの Placeholder に接続され、DBに招待がなかった。今回、本人の暇と友達関係を利用する募集 RPC・Worker API・iOS 接続を追加した。ローカル DB の pgTAP と Worker テストは通過した。STG 反映後の2アカウント実機確認は未実施である。
+本人の暇と友達関係を使って募集を作り、回答を役割別に返す。置換前の STG では [Simulator 2台での送受信・参加OK](../invitation-hints/research.md) が確認された。Rust 版の単体・Worker 結合試験と、STG や実機での検証を区別する。
 
 ## Design Decisions
 
@@ -32,6 +32,10 @@ kiro:
 - **Rationale**: 本人の予定希望と参加意思を分け、受信者の非公開情報を漏らさない。
 
 ## Change Log
+
+- 2026-12-13: [Rust 版の STG での確認](../ios-staging-test-accounts/research.md)で、2人の暇登録、ヒントからの招待、後半のみの参加OK、主催者の取消と各自の暇削除を確認した。並行再送や権限違いの検証とは区別する。
+
+- 2026-12-13: Rust 置換依頼に基づき [hosting.rs](../../../apps/backend/src/hosting.rs) と既存 RPC を照合。作成・一覧・詳細・回答・取消を Rust に移し、ヒント由来の指定と役割別の公開範囲を保持した。
 
 - 2026-12-06: タスク5を migration `202612070003_hosting_origin.sql` で実装した。`hosting_create` の名前付き引数が PostgREST で2つの候補に分かれないよう、9引数の関数を消して `p_origin text default 'manual'` を持つ10引数の関数1つにした（自動提案の直列化のラッパーと `hosting_create_before_scheduling` の両方）。本体は現行の処理に origin の検証と保存を加えたもの。再送の比較は、移行前に保存した操作の再送が一致し続けるよう、`hint` のときだけ payload に `origin` を加える。Worker は `origin` が `hint` のときだけ `p_origin` を送り、`hint` 以外の値は400にする。
 - 2026-12-06: 改めたタスク4を、通知の migration `202612070001_notification.sql` の中で実装した（トリガー `hosting_invitation_notify` と、お誘いの削除で取り下げる `hosting_notification_withdraw`）。`hosting_invitation_notification.test.sql` を通知の表に合わせて書き直し、ローカルで13件が通った。実 APNs と STG は未実施。

@@ -12,6 +12,9 @@ sources:
     title: Backend ブロック・通報の切り出しの調査
 kiro:
   depends_on:
+    - apps/backend/src/safety.rs
+    - apps/backend/src/router.rs
+    - apps/backend/host/index.ts
     - .kiro/specs/backend-safety/requirements.md
     - .kiro/specs/backend-safety/research.md
     - .kiro/specs/backend-friendship/requirements.md
@@ -26,7 +29,7 @@ kiro:
 
 ## Overview
 
-ブロックと通報を `Safety` モジュールとして、自動提案から独立させる。保存先は `private.safety_blocks`・`safety_reports`・`safety_operations`、API は `/v1/safety`。友達関係・申請・お誘いのブロックの判定は、自動提案の `scheduling_blocked` からこの仕様の `private.safety_blocked` へ切り替える。
+ブロックと通報は Rust の `safety` モジュールが担当する。保存先は `private.safety_blocks`・`safety_reports`・`safety_operations`、API は `/v1/safety`。友達関係・申請・お誘いのブロックの判定は、自動提案の `scheduling_blocked` からこの仕様の `private.safety_blocked` へ切り替える。
 既存のブロックと通報は同じ migration の中で移し、判定のトリガーの差し替えも同じトランザクションで行うため、ブロックが外れる時間はない（8.1）。
 
 ### Goals
@@ -57,7 +60,7 @@ kiro:
 
 - `public.friendships`・`friendship_requests`・`friend_invite_codes`（backend-friendship）、`public.hostings`・`hosting_invitations`（backend-hosting）の行の更新と参照。
 - `private.account_is_active`、`public.user_profiles`（表示名・アイコン）。
-- Auth・Shared（Worker）。
+- Rust の共通ルーター・RPC・エラー処理と、Worker のホストを呼び出す `Io`。
 - 友達・お誘い・ヒントは `private.safety_blocked(a, b)` と `private.safety_pair_lock(a, b)` だけに依存してよい。Safety の表を直接読まない。
 
 ### Revalidation Triggers
@@ -67,9 +70,11 @@ kiro:
 
 ## Architecture
 
-### Existing Architecture Analysis
+### 切り出し前の構成（履歴）
 
-- 今のブロックは `private.scheduling_blocks`（日時なし）にあり、作成時の効果は `scheduling_apply_block`、ガードは `scheduling_guard_relationship`・`scheduling_guard_invitation` のトリガーにある。全ての操作が自動提案のグローバルな advisory lock を取る。
+以下は移行前の背景。現行の Worker は次節の構成を使う。
+
+- 移行前のブロックは `private.scheduling_blocks`（日時なし）にあり、作成時の効果は `scheduling_apply_block`、ガードは `scheduling_guard_relationship`・`scheduling_guard_invitation` のトリガーにある。全ての操作が自動提案のグローバルな advisory lock を取る。
 - 招待コードの解決（`resolve_friend_invite_code`）はブロックを見ておらず、ブロック中の相手からの申請は申請の挿入時のトリガーで拒否される。要件 2.4 は解決そのものを無効なコードと同じエラーにするため、解決の関数に判定を加える。
 - 通報は提案への参照（`proposal_id`）を持つ。提案の表は invitation-hints で消えるため、移行で参照を外す（8.2）。
 
@@ -77,7 +82,7 @@ kiro:
 
 ```mermaid
 graph TB
-    SafetyRoutes[Safety routes] --> SafetyRpc[safety RPCs]
+    SafetyRoutes[Rust safety handler] --> SafetyRpc[safety RPCs]
     SafetyRpc --> Blocks[safety_blocks]
     SafetyRpc --> Reports[safety_reports]
     SafetyRpc --> Effects[apply block effects]
@@ -88,38 +93,33 @@ graph TB
     Hosting --> Guards
     InviteCode[resolve invite code] --> Blocked
     Hints[invitation hints] --> Blocked
-    OldRpc[old scheduling block and report RPCs] --> SafetyRpc
 ```
 
 - 2人の lock: `private.safety_pair_lock(a, b)` は、2人の識別子を小さい順に並べた値から作る64ビットの鍵で `pg_advisory_xact_lock` を取る。ブロックの作成・解除と、3つのガードトリガー、招待コードの解決が同じ鍵を取る。
   - ブロックが先なら、後から来た友達・申請・招待の書き込みは lock を待ち、ブロックの確定後に判定して拒否される。
   - 書き込みが先なら、ブロックは lock を待ち、確定した行に効果を適用する。どちらの順でも関係や有効な招待は残らない（6.3）。
-- Worker は Domain → Application(Port) → Infrastructure → Presentation の順に依存する。
+- `router.rs` が認証後に `safety::handle` へ渡す。Rust の共通 RPC は `Io` 経由で本人の JWT と公開キーを使い、DB が対象との接点と権限を判定する。自動提案からの RPC 委譲は移行中に限り、現在の API には含めない。
 
 ### Technology Stack
 
 | Layer | Choice | Role |
 |---|---|---|
 | Data | Supabase Postgres | 表、判定・効果・lock の関数、ガードトリガー、RPC |
-| Backend | Hono on Cloudflare Workers | `/v1/safety` の API |
+| Backend | Rust/Wasm on Cloudflare Workers | `/v1/safety` の API |
 
 ## File Structure Plan
 
 ```
 supabase/migrations/202612070002_safety.sql   # 表・関数・RPC、データ移行、ガードの差し替え、旧 RPC の委譲、招待コード解決の判定
 supabase/tests/safety.test.sql
-apps/backend/src/Safety/
-├── Domain/Safety.ts                           # ReportReason、入力の型、SafetyUnavailable・Conflict・Invalid エラー
-├── Application/Port/SafetyRepository.ts
-├── Infrastructure/Repository/SupabaseSafetyRepository.ts
-└── Presentation/SafetyRoutes.ts
-apps/backend/test/safety.worker.test.ts
+apps/backend/src/safety.rs                  # 入力検証、RPC 引数、公開項目とエラー、Rust 単体テスト
+apps/backend/test/runtime.worker.test.ts    # Wasm を組み込んだ Worker の検証
 ```
 
 ### Modified Files
 
-- `apps/backend/src/Composition/createApp.ts` — Safety の route を `/v1` に載せる。
-- `apps/backend/src/Shared/Presentation/ApiError.ts` — Safety のエラーを共通の応答へ対応づける。
+- `apps/backend/src/router.rs` で `/v1/safety` の経路を判定し、通報の成功は 201、それ以外の成功は 200 にする。
+- `apps/backend/host/index.ts` でエラーを含む全応答に `private, no-store` を付ける。
 - 既存の migration は書き換えない。差し替えは新しい migration で行う。
 
 ## System Flows
@@ -130,7 +130,7 @@ sequenceDiagram
     participant Rpc as safety_block
     participant Lock as pair lock
     participant Rows as friendship request invitation rows
-    Api->>Rpc: actor target operationId
+    Api->>Rpc: caller JWT, target, operationId
     Rpc->>Rpc: replay check and contact check
     Rpc->>Lock: lock pair
     Rpc->>Rows: deactivate friendship cancel requests decline invitations
@@ -143,9 +143,9 @@ sequenceDiagram
 |---|---|---|---|
 | 1.1–1.5 | 作成と接点の検査 | SafetyStore | `safety_block`、`safety_has_contact` |
 | 2.1–2.6 | 効果と拒否 | SafetyStore、Guards | `safety_apply_block`、ガードトリガー、`resolve_friend_invite_code` |
-| 3.1–3.4 | 秘匿 | SafetyStore、SafetyRoutes | 効果は通常の状態値、`no-store` |
-| 4.1–4.5 | 解除と一覧 | SafetyStore、SafetyRoutes | `safety_unblock`、`safety_blocks` |
-| 5.1–5.6 | 通報 | SafetyStore、SafetyRoutes | `safety_report` |
+| 3.1–3.4 | 秘匿 | SafetyStore、`safety::handle` | 効果は通常の状態値、`no-store` |
+| 4.1–4.5 | 解除と一覧 | SafetyStore、`safety::handle` | `safety_unblock`、`safety_blocks` |
+| 5.1–5.6 | 通報 | SafetyStore、`safety::handle` | `safety_report` |
 | 6.1–6.3 | 冪等性と直列化 | SafetyStore | `safety_operations`、`safety_pair_lock` |
 | 7.1–7.3 | 退会 | SafetyStore | 外部キー、actor の検査 |
 | 8.1–8.4 | 移行 | Migration | 移行 SQL、旧 RPC の委譲 |
@@ -210,7 +210,7 @@ private.safety_apply_block(p_actor uuid, p_target uuid) returns void
 
 ### Backend
 
-#### SafetyRoutes
+#### `safety::handle`
 
 | Method | Endpoint | Request | Response | Errors |
 |---|---|---|---|---|
@@ -220,17 +220,10 @@ private.safety_apply_block(p_actor uuid, p_target uuid) returns void
 | POST | /v1/safety/reports | `{userId, reason, hostingId?, operationId}` | `{reported: true}` 201 | 400、404、409 |
 
 - 全ての応答を `Cache-Control: private, no-store` で返す（3.4）。共通のエラーは 401、403 `account_deletion_in_progress`、503。
+- 認証後、要求本文が 128 KiB を超えると共通の 413 `payload_too_large` で拒否する。
 - 404 の本文は相手の有無と理由を区別しない（1.3、4.4、5.6）。
 
-```typescript
-type ReportReason = "spam" | "harassment" | "other";
-interface SafetyRepository {
-  block(actorId: string, token: string, input: { userId: string; operationId: string }): Promise<{ blocked: true }>;
-  unblock(actorId: string, token: string, input: { userId: string; operationId: string }): Promise<{ blocked: false }>;
-  list(actorId: string, token: string): Promise<readonly { userId: string; nickname: string; iconKey: string }[]>;
-  report(actorId: string, token: string, input: { userId: string; reason: ReportReason; hostingId?: string; operationId: string }): Promise<{ reported: true }>;
-}
-```
+`safety::handle` は対象と操作 ID を UUID として検証する。解除では URL の対象を使い、本文から本人の ID は受け取らない。通報理由は `spam`・`harassment`・`other` に限定し、お誘いの指定がなければ `p_hosting_id` を null にする。結果は操作ごとの真偽値か `BlockedPerson` の一覧に絞る。不正な DB 応答は 503 とし、診断情報を返さない。
 
 ## Data Models
 
@@ -241,7 +234,7 @@ interface SafetyRepository {
 | `private.safety_operations` | user_id → auth.users cascade、operation_id、kind、digest、created_at | pk(user_id, operation_id) |
 
 - 3つの表は RLS を有効にし、クライアントの権限を外す。
-- `safety_operations` は今の `scheduling_operations` と同じく、入力の digest だけを持ち、相手の識別子を残さない。
+- `safety_operations` は移行前の `scheduling_operations` と同じく、入力の digest だけを持ち、相手の識別子を残さない。
 - 退会: ブロックはどちらのアカウントの削除でも cascade で消える（7.1）。通報は、削除された人の識別子を `null` にし、理由・日時・お誘いの参照を運営の確認のために残す（7.3）。
 
 ## Error Handling
@@ -265,7 +258,7 @@ interface SafetyRepository {
   - 冪等性と競合、退会時の cascade と通報の匿名化。
   - 移行: 既存のブロックと通報（提案からの通報を含む）が移り、旧 RPC がこの仕様の処理になる。
   - 2つのセッションでブロックと友達の承認・招待を並行に実行し、関係や有効な招待が残らない。
-- Worker（`safety.worker.test.ts`）: 入力の検証、`no-store`、エラーの対応、一覧の項目。
+- Rust（`src/safety.rs`）・Worker（`test/runtime.worker.test.ts`）: 入力の検証、`no-store`、エラーの対応、一覧の項目。
 - 既存の `friendship.test.sql`・`hosting.test.sql`・`automatic_scheduling.test.sql` を回帰として流す。
 
 ## Security Considerations

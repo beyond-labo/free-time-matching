@@ -28,9 +28,10 @@ schema変更は新しいmigrationとして追加し、適用済みmigrationを�
 
 ## Backend の build と test
 
-Node.js と pnpm を用意し、リポジトリルートで実行します。
+Node.js 24、pnpm 11.0.4 と rustup を用意し、リポジトリルートで実行します。
 
 ```sh
+bash apps/backend/scripts/setup-rust.sh
 pnpm install --frozen-lockfile
 pnpm --dir apps/backend types
 pnpm --dir apps/backend typecheck
@@ -39,7 +40,7 @@ pnpm --dir apps/backend build
 ```
 
 `types` は Wrangler が `apps/backend/worker-configuration.d.ts` を生成します。
-`test` は Cloudflare Workers Runtime 相当で `GET /healthz` の status、JSON content type、固定 payload、内部情報非公開、未定義 route の 404 を確認します。
+`test` は Rust 単体テストと Wasm のビルド後に Cloudflare Workers Runtime 相当で `GET /healthz` の status、JSON content type、固定 payload、内部情報非公開、未定義 route の 404 を確認します。
 `build` は `wrangler deploy --dry-run --outdir dist` の bundle 検査で、実 Cloudflare deploy は行いません。
 
 Backend の現在の実装範囲はhealth、Supabase JWT検証、本人プロフィール、アカウント削除です。

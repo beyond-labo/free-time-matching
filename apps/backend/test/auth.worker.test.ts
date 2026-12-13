@@ -5,10 +5,7 @@ import {
   generateKeyPair,
 } from "jose";
 import { beforeAll, describe, expect, it } from "vitest";
-import { InvalidAccessTokenError } from "../src/Auth/Application/Port/AccessTokenVerifier";
-import { SupabaseJwtVerifier } from "../src/Auth/Infrastructure/Adapter/SupabaseJwtVerifier";
-import { deriveSupabaseAuthConfiguration } from "../src/Composition/createApp";
-
+import { InvalidAccessTokenError, SupabaseJwtVerifier, deriveSupabaseAuthConfiguration } from "../host/auth";
 const issuer = "https://project-ref.supabase.co/auth/v1";
 const subject = "8e26166a-a14a-4933-a953-199798829ab5";
 let privateKey: CryptoKey;

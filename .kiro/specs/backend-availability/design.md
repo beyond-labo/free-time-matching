@@ -18,18 +18,15 @@ kiro:
     - .kiro/specs/invitation-hints/design.md
     - .kiro/specs/notification/design.md
     - .kiro/specs/backend-safety/design.md
-    - apps/backend/src/Availability/Domain/Model/Availability.ts
-    - apps/backend/src/Availability/Application/Port/AvailabilityRepository.ts
-    - apps/backend/src/Availability/Infrastructure/Repository/SupabaseAvailabilityRepository.ts
-    - apps/backend/src/Availability/Presentation/AvailabilityRoutes.ts
-    - apps/backend/src/Composition/createApp.ts
+    - apps/backend/src/availability.rs
+    - apps/backend/src/router.rs
     - supabase/migrations/202609250001_availability.sql
     - supabase/tests/availability.test.sql
 ---
 
 ## 第一段階での適用（2026-12-06 改訂）
 
-本人限定APIとRLS、旧shareOnHostingの入力互換性を維持する。ヒントの照合は invitation-hints の `public.invitation_hints()` が読み取りだけで行い、暇のAPIとテーブルは変えない。自動提案が加えた union・subtract のラッパーは invitation-hints の削除 migration で外し、元の関数へ戻す。
+本人限定APIとRLS、旧shareOnHostingの入力互換性を維持する。ヒントの照合は invitation-hints の `public.invitation_hints()` が暇を読み、該当時だけ日次集計を更新する。暇の変更は行わない。自動提案用のラッパーは削除済み。
 
 第一段階の方針は [ロードマップ](../../steering/roadmap.md) の「誘いの後押し」とし、自動提案（automatic-friend-scheduling）は置換済みである。新しい設計と実装計画は [お誘いのヒント](../invitation-hints/design.md)、[通知](../notification/design.md)、[Backend ブロック・通報](../backend-safety/design.md) を正本とする。既存タスクのチェックは記載された既存契約の証拠であり、ヒント・通知・安全の新しい達成を示さない。
 
@@ -37,7 +34,7 @@ kiro:
 
 ## Overview
 
-Cloudflare Workers の Hono route が Supabase JWT を検証し、利用者の access token を付けた Supabase REST 呼出しへ委譲する。所有者判定は Worker の JWT subject と Postgres RLS の二重境界に置き、Worker の検証漏れだけで他人のデータへ到達できない構成にする。
+Cloudflare Workers 上の Rust ルーターがホストの JWT 検証を呼び出し、利用者の access token を付けた Supabase REST 呼出しへ委譲する。所有者判定は Worker の JWT subject と Postgres RLS の二重境界に置き、Worker の検証漏れだけで他人のデータへ到達できない構成にする。
 
 旧ID指定PUTの登録は client UUID による create-only 契約とし、同じ payload の再送だけを replay として成功させる。新しい区間OR/減算は専用 endpoint と操作IDを用いる。募集時共有の判定や友達の暇の読み取りはこの境界へ入れない。
 
@@ -60,7 +57,7 @@ Cloudflare Workers の Hono route が Supabase JWT を検証し、利用者の a
 
 - `availability_slots` の公開データモデルと制約。
 - `/v1/availability` の認証、validation、replay/conflict、DTO、error code。
-- Availability の Repository Port/adapter と Worker Composition 接続。
+- Rust の `availability::handle` と共通の `Io` を通した DB 操作。
 - RLS、アカウント状態、cascade、関連テストの受け入れ証拠。
 
 ### Out of Boundary
@@ -87,62 +84,29 @@ Cloudflare Workers の Hono route が Supabase JWT を検証し、利用者の a
 
 ## Architecture
 
-### Existing Architecture Analysis
+### Worker と DB の責務
 
-現行コードは Availability の Domain model、Repository Port、Supabase REST adapter、Hono route を feature-first に分離し、`createApp` で lazy composition している。route は UUID/JSON/日時を検証し、adapter は Supabase 制約コードを `AvailabilityConflictError` / `AvailabilityUnavailableError` へ変換する。migration は `availability_slots`、owner index、exclusion constraint、window trigger、RLS policy を既に定義している。
-
-設計上の補強点は、検索後 POST の競合窓を create-only semantics として明記し、同一 UUID の所有者境界と同時挿入の winner を DB でも検証すること、また observability の既定フィールドから個人データを排除することである。
-
-### Architecture Pattern & Boundary Map
+`host/index.ts` が受け取った HTTP 要求を Wasm に渡す。`src/router.rs` は本文を読み込む前に `host/auth.ts` を通じて Bearer JWT を検証する。本人 ID は検証済み subject のみを使い、外部から送られた owner ID は採用しない。
 
 ```mermaid
 flowchart LR
-  C[Client] --> R[Hono AvailabilityRoutes]
-  R --> V[SupabaseJwtVerifier]
-  R --> P[AvailabilityRepository Port]
-  P --> A[SupabaseAvailabilityRepository]
-  A --> S[Supabase REST with user JWT]
-  S --> D[(Postgres availability_slots)]
-  D --> Q[RLS + CHECK + exclusion + account active]
+  C[Client] --> W[Worker host]
+  W --> R[Rust router]
+  R --> J[JWT verifier]
+  R --> A[availability.rs]
+  A --> I[Io]
+  I --> S[Supabase REST / RPC]
+  S --> P[PostgreSQL]
 ```
 
-- Selected pattern: Domain / Application Port / Infrastructure Adapter / Presentation。既存 Backend の境界に合わせ、テストで in-memory repository を差し替え可能にする。
-- Actor は JWT subject からのみ決定する。`owner_user_id` は create payload に内部的に付けるが、外部入力として公開しない。
-- 通常操作は publishable key と bearer token のみ。secret key は account deletion adapter のみに閉じる。
-
-### Technology Stack
-
-| Layer | Choice / Version | Role in Feature | Notes |
-|---|---|---|---|
-| HTTP | Hono on Cloudflare Workers | 認証済み route、入力、error envelope | `/v1` 配下 |
-| Auth | Supabase JWT / JWKS | actor 検証 | `iss`/`aud`/`role`/`sub`/expiry |
-| Data | Supabase Postgres + REST | slot 永続化 | user JWT で RLS 適用 |
-| Constraints | CHECK, trigger, `btree_gist` exclusion | DB 最終防衛 | `[)` 区間 |
-| Test | Vitest, pgTAP, TypeScript | route/auth/DB 検証 | 実 Supabase 接続は別証拠 |
+`src/availability.rs` が入力、再送、競合、公開 DTO の投影を扱う。`src/lib.rs` の `db` と `rpc` が `Io` 経由で `host/io.ts` を呼び、`host/supabase.ts` が publishable key と利用者 JWT を送る。通常の API は特権キーを取得しない。DB 側は本人を RLS と RPC 内で判定し、時間制約、重複の排除と削除受付後の停止を強制する。
 
 ## File Structure Plan
 
-```text
-apps/backend/src/Availability/
-├── Domain/Model/Availability.ts
-├── Application/Port/AvailabilityRepository.ts
-├── Infrastructure/Repository/SupabaseAvailabilityRepository.ts
-└── Presentation/AvailabilityRoutes.ts
-supabase/
-├── migrations/202609250001_availability.sql
-└── tests/availability.test.sql
-apps/backend/test/availability.worker.test.ts
-```
-
-### Modified Files
-
-- `apps/backend/src/Availability/Presentation/AvailabilityRoutes.ts` — schema相当の入力・エラー・観測境界を固定する。
-- `apps/backend/src/Availability/Infrastructure/Repository/SupabaseAvailabilityRepository.ts` — actor/ID の再送と同時競合を安全に扱う。
-- `apps/backend/src/Shared/Presentation/ApiError.ts` — Availability 以外の envelope 規約を壊さず必要な code を統合する。
-- `apps/backend/src/Composition/createApp.ts` — Availability repository を Release composition へ接続する。
-- `supabase/migrations/202609250001_availability.sql` — create-only/RLS/window/cascade の DB 契約を明確化・必要なら補正する。
-- `supabase/tests/availability.test.sql` — owner、deletion state、overlap、constraint の pgTAP 証拠を補う。
-- `apps/backend/test/availability.worker.test.ts` — route の auth、validation、replay/conflict、delete を検証する。
+- `apps/backend/src/availability.rs` で日時・カテゴリ・公開設定の検証、一覧、作成、削除、区間操作、エラー変換を行う。モジュール内のテストは `Io` を差し替える。
+- `apps/backend/src/router.rs` と `apps/backend/host/index.ts` が共通の認証・HTTP 応答・計測を接続する。
+- `apps/backend/test/runtime.worker.test.ts` で Worker と Wasm の結合を確認する。
+- `supabase/migrations/202609250001_availability.sql`、`202609260001_availability_interval_ops.sql` と `202609260002_hosting.sql` が DB 契約を定義する。`supabase/tests/availability.test.sql` と `hosting.test.sql` で確認する。
 
 ## System Flows
 
@@ -185,20 +149,21 @@ sequenceDiagram
 | 5 | delete/account state | DELETE, active policy, cascade | route test, pgTAP |
 | 6 | errors/observability | error envelope, redacted logs | worker test, log review |
 | 7 | contract/evidence | HTTP schema ownership, evidence matrix | typecheck/build/test/OKF |
+| 8 | 区間統合と減算 | `change`、本人 RPC、募集のガード | Rust 単体テスト、pgTAP、再送検証 |
 
 ## Components and Interfaces
 
 | Component | Layer | Intent | Req | Contract |
 |---|---|---|---|---|
-| `AvailabilityRoutes` | Presentation | JWT、入力、HTTP DTO/error | 1,2,3,4,5,6 | API |
-| `AvailabilityRepository` | Application | actor付き persistence port | 2,4,5 | Service |
-| `SupabaseAvailabilityRepository` | Infrastructure | user JWT で REST 呼出し | 1,4,5,6 | Service |
+| `router.rs` + `availability.rs` | Presentation | JWT、入力、HTTP DTO/error | 1,2,3,4,5,6 | API |
+| `Io` | Application | actor付き persistence port | 2,4,5 | Service |
+| `host/io.ts` + `host/supabase.ts` | Infrastructure | user JWT で REST 呼出し | 1,4,5,6 | Service |
 | `availability_slots` | Data | owner、区間、公開値の正本 | 2,3,4,5 | State |
 | `AvailabilityValidation` | Test/ops | 実装証拠と限界を記録 | 6,7 | Batch |
 
-### AvailabilityRoutes
+### HTTP 契約
 
-```typescript
+```text
 GET    /v1/availability
 PUT    /v1/availability/:id
 DELETE /v1/availability/:id
@@ -206,9 +171,9 @@ DELETE /v1/availability/:id
 
 Response は list が `{ slots: AvailabilitySlot[] }`、create/replay が `{ slot: AvailabilitySlot }`、delete が empty `204`。`AvailabilitySlot` は `id`, `start`, `end`, `category`, `visibility` のみとする。
 
-### SupabaseAvailabilityRepository
+### Supabase REST / RPC
 
-旧 `list(actorId, token)`、`upsert(actorId, token, id, input)`、`remove(actorId, token, id)` を維持し、区間ORと減算の Port を追加する。新しい操作は利用者JWTを付けた Supabase RPC を呼び、所有者単位で直列化する。Supabase error body は code だけを使い、ログへ保存しない。
+一覧・作成・削除は `availability_slots` に対する GET・POST・DELETE で行う。新しい操作は利用者JWTを付けた Supabase RPC を呼び、所有者単位で直列化する。Supabase error body は code だけを使い、ログへ保存しない。
 
 ### Data Model
 
@@ -220,11 +185,13 @@ Response は list が `{ slots: AvailabilitySlot[] }`、create/replay が `{ slo
 
 DB RPC は actor の操作IDを記録し、同じIDの再送が後続の別操作を巻き戻さないようにする。所有者単位の直列化、JWT/RLS、アカウント削除停止を維持する。減算が有効な Hosting 候補へ触れる場合は同一トランザクション内で拒否する。
 
+単一枠の PUT は Worker で現在から14日以内かを検証する。区間操作の Worker は時刻の順序と15分境界を検証し、DB は操作IDによる再送照合の後に新規操作の14日制限を適用する。後続の変更後に再送した場合の最新一覧の返却は要件8.4の未検証事項である。
+
 Requirement 8 は Worker route test、区間の純粋テスト、pgTAP の所有者・同時性・募集中削除を証拠とする。
 
 ### Observability
 
-共通 Worker logging がある場合は route、status、duration、request ID、error category、version のみを許可し、token、header、本文、user ID、区間、内部 Supabase body は redact する。共通基盤が未実装なら本仕様の task は logging interface とテスト可能な redaction を先に置き、ログ基盤導入を未完了証拠として残す。
+`host/index.ts` は `X-Request-ID` を付け、固定イベント名、request ID、method、status、経過時間だけを記録する。token、header、本文、user ID、区間、Supabase 応答本文は記録しない。エラー分類・版の付記とログ内容の検証はタスク4で扱う。
 
 ## Risks & Limitations
 

@@ -205,6 +205,9 @@ jobs:
         with:
           version: 2.117.0
 
+      - name: Set up Rust and wasm-bindgen
+        run: bash apps/backend/scripts/setup-rust.sh
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -247,8 +250,10 @@ jobs:
             echo "- Plan details remain on the ephemeral runner and are not uploaded."
           } >>"$GITHUB_STEP_SUMMARY"
 
-          set +e
           apply_log="$RUNNER_TEMP/production-apply.txt"
+          set -eo pipefail
+          terraform show -json "$plan_file" | node ../../../../scripts/terraform/check-plan.mjs
+          set +e
           terraform apply -lock=false -input=false -no-color -auto-approve \
             "$plan_file" >"$apply_log" 2>&1
           apply_status=$?

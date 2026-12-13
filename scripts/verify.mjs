@@ -8,6 +8,7 @@ const ignored = new Set([".git", ".agents", ".codex", ".kiro", ".terraform", "no
 function* filesIn(directory) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     if (ignored.has(entry.name)) continue;
+    if (directory === join(root, "apps/backend") && ["target","generated","dist",".wrangler"].includes(entry.name)) continue;
     const path = join(directory, entry.name);
     if (entry.isDirectory()) yield* filesIn(path);
     else if (entry.isFile()) yield path;
@@ -47,8 +48,9 @@ const backendPackage = readJSON("apps/backend/package.json");
 const requiredBackendScripts = {
   dev: "wrangler dev",
   types: "wrangler types && node scripts/normalize-generated-types.mjs",
-  typecheck: "tsc --noEmit",
-  test: "vitest run && node --test ../../scripts/backend/smoke-health.test.mjs",
+  wasm: "bash scripts/build-wasm.sh",
+  typecheck: "pnpm run wasm && cargo fmt --check && tsc --noEmit",
+  test: "cargo test --locked --lib && pnpm run wasm && vitest run && node --test ../../scripts/backend/smoke-health.test.mjs",
   build: "wrangler deploy --dry-run --outdir dist",
 };
 for (const [name, command] of Object.entries(requiredBackendScripts)) {
@@ -58,20 +60,31 @@ for (const [name, command] of Object.entries(requiredBackendScripts)) {
     `Backend script がありません、または契約と異なります: ${name}`,
   );
 }
-assert.equal(backendPackage.dependencies?.hono, "4.13.7");
+assert.equal(backendPackage.dependencies?.jose, "6.1.3");
 assert.equal(backendPackage.devDependencies?.["@cloudflare/vitest-plugin"], "1.1.13");
 assert.equal(backendPackage.devDependencies?.typescript, "7.0.2");
-assert.equal(backendPackage.devDependencies?.wrangler, "4.129.1");
+assert.equal(backendPackage.devDependencies?.wrangler, "4.135.0");
 const requiredBackendFiles = [
   "apps/backend/README.md",
   "apps/backend/scripts/normalize-generated-types.mjs",
-  "apps/backend/src/EntryPoint/index.ts",
-  "apps/backend/src/Composition/createApp.ts",
-  "apps/backend/src/Friendship/Application/UseCase/ManageFriendships.ts",
-  "apps/backend/src/Friendship/Infrastructure/Repository/SupabaseFriendshipRepository.ts",
-  "apps/backend/src/Friendship/Presentation/FriendshipRoutes.ts",
-  "apps/backend/src/Health/Presentation/healthRoute.ts",
-  "apps/backend/test/friendship.worker.test.ts",
+  "apps/backend/Cargo.toml",
+  "apps/backend/Cargo.lock",
+  "apps/backend/scripts/setup-rust.sh",
+  "apps/backend/scripts/build-wasm.sh",
+  "apps/backend/host/index.ts",
+  "apps/backend/host/io.ts",
+  "apps/backend/src/lib.rs",
+  "apps/backend/src/router.rs",
+  "apps/backend/src/wasm.rs",
+  "apps/backend/src/profile.rs",
+  "apps/backend/src/availability.rs",
+  "apps/backend/src/hosting.rs",
+  "apps/backend/src/friendship.rs",
+  "apps/backend/src/hints.rs",
+  "apps/backend/src/notification.rs",
+  "apps/backend/src/safety.rs",
+  "apps/backend/src/deletion.rs",
+  "apps/backend/test/runtime.worker.test.ts",
   "apps/backend/test/health.worker.test.ts",
   "apps/backend/tsconfig.json",
   "apps/backend/vitest.config.ts",
@@ -123,7 +136,8 @@ for (const path of filesIn(migrationRoot)) {
 }
 const backendWrangler = readFileSync(join(root, "apps/backend/wrangler.jsonc"), "utf8");
 const backendWranglerConfig = JSON.parse(backendWrangler);
-assert.match(backendWrangler, /"main"\s*:\s*"src\/EntryPoint\/index\.ts"/);
+assert.equal(backendWranglerConfig.main, "host/index.ts");
+assert.equal(backendWranglerConfig.build.command, "bash scripts/build-wasm.sh");
 assert.match(backendWrangler, /"staging"\s*:\s*\{/);
 assert.match(backendWrangler, /"name"\s*:\s*"himatch-backend-staging"/);
 assert.match(backendWrangler, /"production"\s*:\s*\{/);
@@ -243,6 +257,13 @@ assert.match(backendProductionCD, /supabase db push --linked --dry-run --skip-va
 assert.match(backendProductionCD, /supabase db push --linked --skip-vault --yes/);
 assert.match(backendProductionCD, /supabase migration list --linked/);
 assert.match(backendProductionCD, /wrangler deploy --env production/);
+for (const workflow of [backendCI,backendStagingCD,backendProductionCD]) {
+  assert.ok(workflow.includes("bash apps/backend/scripts/setup-rust.sh"));
+}
+for (const cd of [backendStagingCD,backendProductionCD]) {
+  const check = cd.indexOf("scripts/terraform/check-plan.mjs");
+  assert.ok(check >= 0 && check < cd.indexOf("terraform apply -lock=false"));
+}
 assert.match(backendProductionCD, /--secrets-file/);
 assert.match(backendProductionCD, /BACKEND_HEALTH_MAX_ATTEMPTS/);
 assert.ok(

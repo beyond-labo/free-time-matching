@@ -18,8 +18,8 @@ sources:
     title: Supabase RLS scoped Postgres client
 kiro:
   depends_on:
-    - apps/backend/src/Shared/Infrastructure/SupabaseRestClient.ts
-    - apps/backend/src/Availability/Infrastructure/Repository/SupabaseAvailabilityRepository.ts
+    - apps/backend/host/supabase.ts
+    - apps/backend/src/availability.rs
     - supabase/migrations/202609250001_availability.sql
 ---
 
@@ -38,7 +38,7 @@ flowchart LR
   HD -.直接接続.-> PG
 ```
 
-`SupabaseRestClient.ts` は Worker の `fetch` で Supabase `/rest/v1` を呼び、publishable key と利用者の Bearer JWT を送る。PostgREST 側が JWT の role/claims を DB に渡し、`availability_slots` の `auth.uid()`・`is_account_active()` を使う RLS が本人範囲を制限する。暇枠の通常登録は Worker→REST の POST １回、iOS は保存後に一覧 GET を行う。Worker の JWKS 取得と iOS→Worker の通信も別区間である。
+`host/supabase.ts` は Worker の `fetch` で Supabase `/rest/v1` を呼び、publishable key と利用者の Bearer JWT を送る。PostgREST 側が JWT の role/claims を DB に渡し、`availability_slots` の `auth.uid()`・`is_account_active()` を使う RLS が本人範囲を制限する。暇枠の通常登録は Worker→REST の POST １回、iOS は保存後に一覧 GET を行う。Worker の JWKS 取得と iOS→Worker の通信も別区間である。
 
 Cloudflare の [Supabase 接続例](https://developers.cloudflare.com/hyperdrive/examples/connect-to-postgres/postgres-database-providers/supabase/)は、Hyperdrive を Supabase の**直接 Postgres 接続**と `pg` / Postgres.js の間に置く。Supabase REST や `supabase-js` の HTTPS 要求を Hyperdrive に経由させる構成ではない。従って、現在の `fetch` を保ったまま binding を追加しても、この経路の接続プールや SQL キャッシュは利用できない。
 
