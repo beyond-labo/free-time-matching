@@ -605,14 +605,24 @@ private struct AddFriendView: View {
                     }
                 }
                 Section {
-                    TextField("HIMA-ABCD-EFGH-JKMP-QRST", text: Binding(get: { store.inviteCodeInput }, set: { store.send(.inviteCodeChanged($0.uppercased())) }))
+                    TextField("HIMA-XXXX-XXXX-XXXX-XXXX", text: Binding(get: { store.inviteCodeInput }, set: { store.send(.inviteCodeChanged($0)) }))
+                        .keyboardType(.asciiCapable)
                         .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                        .submitLabel(.go)
+                        .onSubmit { if !store.inviteCodeInput.isEmpty { store.send(.resolveInviteCode) } }
                         .font(.body.monospaced())
                         .frame(minHeight: HimatchMetrics.minTapTarget)
+                        .accessibilityLabel("相手の招待コード")
+                    if let error = store.inviteCodeError {
+                        Label(error, systemImage: "exclamationmark.circle")
+                            .font(HimatchFont.supporting)
+                            .foregroundStyle(.red)
+                    }
                 } header: {
                     Text("相手からコードをもらった場合")
                 } footer: {
-                    Text("無効・期限切れ・ブロックなどの違いは表示しません。知らない人を名前で検索する機能はありません。")
+                    Text("届いたメッセージをそのまま貼り付けても読み取れます。")
                 }
                 Section {
                     Button("プロフィールを確認") {

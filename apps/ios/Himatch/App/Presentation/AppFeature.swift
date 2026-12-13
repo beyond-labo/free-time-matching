@@ -72,6 +72,8 @@ struct AppFeature {
         var inboxPresented = false
         var addFriendPresented = false
         var inviteCodeInput = ""
+        /// Shown inside the add-friend sheet, so a failure keeps the sheet and what was typed.
+        var inviteCodeError: String?
         var friendCandidate: FriendProfile?
         var friendshipOperationID: UUID?
         var friendshipOperationKey: String?
@@ -1178,11 +1180,13 @@ struct AppFeature {
                 if !presented {
                     state.friendCandidate = nil
                     state.inviteCodeInput = ""
+                    state.inviteCodeError = nil
                 }
                 return .none
 
             case let .inviteCodeChanged(value):
                 state.inviteCodeInput = value
+                state.inviteCodeError = nil
                 state.friendCandidate = nil
                 return .none
 
@@ -1251,7 +1255,11 @@ struct AppFeature {
                     state.alertMessage = "DEBUGデモでは共有済みの友達データを利用してください。"
                     return .none
                 }
-                let code = state.inviteCodeInput
+                guard let code = InviteCodePolicy.normalized(state.inviteCodeInput) else {
+                    state.inviteCodeError = Self.inviteCodeFormatMessage
+                    return .none
+                }
+                state.inviteCodeError = nil
                 state.isLoading = true
                 return .run { send in
                     do {
@@ -1283,9 +1291,9 @@ struct AppFeature {
             case .sendFriendRequest:
                 guard state.friendCandidate != nil,
                       let session = state.authenticationSession,
-                      !state.isDemo
+                      !state.isDemo,
+                      let code = InviteCodePolicy.normalized(state.inviteCodeInput)
                 else { return .none }
-                let code = state.inviteCodeInput
                 let operationID = state.operationID(forFriendshipKey: "send:\(code)")
                 state.isLoading = true
                 return .run { send in
@@ -1413,6 +1421,7 @@ struct AppFeature {
                 state.snapshot?.apply(friendship)
                 state.friendCandidate = nil
                 state.inviteCodeInput = ""
+                state.inviteCodeError = nil
                 state.addFriendPresented = false
                 state.isLoading = false
                 state.clearFriendshipOperation()
@@ -1421,7 +1430,11 @@ struct AppFeature {
             case let .friendshipMutationFailed(message, reload, userID):
                 guard state.authenticationSession?.userID == userID else { return .none }
                 state.isLoading = false
-                state.alertMessage = message
+                if state.addFriendPresented {
+                    state.inviteCodeError = message
+                } else {
+                    state.alertMessage = message
+                }
                 if reload { state.clearFriendshipOperation() }
                 return reload ? .send(.reloadFriendships) : .none
 
@@ -1659,6 +1672,7 @@ struct AppFeature {
         state.addFriendPresented = false
         state.friendCandidate = nil
         state.inviteCodeInput = ""
+        state.inviteCodeError = nil
         state.safety = .init()
         state.homeTimeline.selection = nil
         state.homeInvite = HomeInviteSelection()
@@ -1679,6 +1693,7 @@ struct AppFeature {
     }
 
     /// Placeholder id for validating a not-yet-created selection.
+    static let inviteCodeFormatMessage = "HIMA- から始まるコードを確かめてください。"
     private static let selectionCandidateID = UUID(uuidString: "00000000-0000-0000-0000-00000000C0DE")!
 
     private func loadProfile(session: AuthenticationSession) -> Effect<Action> {
