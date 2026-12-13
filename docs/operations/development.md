@@ -109,6 +109,7 @@ SUPABASE_PUBLISHABLE_KEY = sb_publishable_replace_me
 API_BASE_URL = https:/$()/your-staging-api.example.com
 ```
 
+2台のSimulatorで利用者間の流れを確かめる場合は、STGのテストユーザーの2項目も設定します（[STGのテストユーザー](staging-test-accounts.md)）。
 `Debug.xcconfig`がこのファイルを任意読込し、`Config/Himatch-Info.plist`のbuild setting参照へ値を渡します。
 `Local.xcconfig`はGit管理外であり、stagingの値や環境固有値をコミットしません。
 xcconfigでは`//`がコメントとして扱われるため、URLは`https:/$()/example.com`形式で記述します。

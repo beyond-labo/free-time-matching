@@ -122,6 +122,24 @@ private struct OnboardingView: View {
                 .accessibilityHint("Apple認証を開始します")
 
 #if DEBUG
+                if !store.testAccounts.isEmpty {
+                    VStack(alignment: .leading, spacing: HimatchSpacing.xs) {
+                        ForEach(store.testAccounts) { account in
+                            Button {
+                                store.send(.testAccountSignInTapped(account.id))
+                            } label: {
+                                Label("\(account.label)（\(account.shortName)）", systemImage: "person.badge.key.fill")
+                            }
+                            .buttonStyle(.himatchSecondary)
+                            .disabled(store.isLoading)
+                            .accessibilityHint("\(account.email) でサインインします")
+                        }
+                        Text("STG のテストユーザーでサインインします。")
+                            .font(HimatchFont.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
                 VStack(alignment: .leading, spacing: HimatchSpacing.xs) {
                     Button {
                         store.send(.startDemo(.noFriends))

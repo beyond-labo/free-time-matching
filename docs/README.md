@@ -16,6 +16,7 @@
 | [構成の見直し結果](architecture/review-notes.md) | 層名、DTO 変換、予約ファイル削除の決定 |
 | [開発手順](operations/development.md) | ローカルでの構成確認と実装開始手順 |
 | [Supabase Auth・Database CI/CD](operations/supabase-auth.md) | Project作成、Apple認証、migration、GitHub設定、staging／production運用 |
+| [STG のテストユーザー](operations/staging-test-accounts.md) | DEBUG ビルドのテストユーザーの用意、2台の Simulator での確認、管理 |
 | [CI/CD](operations/ci-cd.md) | ワークフロー一覧と共通の保護方針 |
 | [Backend CI/CD](operations/backend-ci-cd.md) | Cloudflare、Terraform、staging、productionの運用手順 |
 | [iOS CI/CD](operations/ios-ci-cd.md) | 署名とTestFlight配布の運用手順 |

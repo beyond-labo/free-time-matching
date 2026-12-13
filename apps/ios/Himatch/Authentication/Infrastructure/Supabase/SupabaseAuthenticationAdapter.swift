@@ -9,7 +9,7 @@ final class SupabaseAuthenticationAdapter: @unchecked Sendable {
     }
 
     func client() -> AuthenticationClient {
-        AuthenticationClient(
+        let client = AuthenticationClient(
             restoreSession: { [supabase] in
                 guard supabase.auth.currentSession != nil else { return nil }
                 do {
@@ -55,6 +55,19 @@ final class SupabaseAuthenticationAdapter: @unchecked Sendable {
                 }
             }
         )
+#if DEBUG
+        var debugClient = client
+        debugClient.signInWithTestAccount = { [supabase] account in
+            do {
+                return Self.map(try await supabase.auth.signIn(email: account.email, password: account.password))
+            } catch {
+                throw AuthenticationFailure.invalidTestAccount
+            }
+        }
+        return debugClient
+#else
+        return client
+#endif
     }
 
     private static func map(_ session: Session) -> AuthenticationSession {

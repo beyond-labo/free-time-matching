@@ -34,7 +34,7 @@ iOS 初版の入口として、暇時間が友達にどう伝わるかを登録�
 ## Boundary Context
 
 - **In scope**: 初回説明、native Apple認証、Supabaseセッション、プロフィールAPI、3タブと設定シートの入口、共通画面状態、DEBUGプロトタイプ利用導線。
-- **Out of scope**: メール・パスワード認証、Push 許可、各タブの業務機能、Android。
+- **Out of scope**: 利用者向けのメール・パスワード認証（DEBUG ビルドの STG テストユーザーは [ios-staging-test-accounts](../ios-staging-test-accounts/requirements.md) が受け持つ）、Push 許可、各タブの業務機能、Android。
 - **Adjacent expectations**: BackendはSupabase JWTを検証し、本人プロフィールと削除APIを提供する。後続仕様は基盤のNavigationとCompositionを利用する。
 
 ## Requirements

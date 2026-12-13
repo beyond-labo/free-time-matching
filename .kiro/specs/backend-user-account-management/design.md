@@ -24,7 +24,7 @@ Apple token失効とSupabase Auth user削除だけを特権Adapterへ隔離す�
 
 ### Goals
 
-- Appleのみの認証セッションを検証し、本人のプロフィールを管理する。
+- Appleのみの認証セッションを検証し、本人のプロフィールを管理する。WorkerはJWTの署名と期限だけを検証し、認証手段を区別しない。STGのDEBUGテストユーザー（[ios-staging-test-accounts](../ios-staging-test-accounts/requirements.md)）のセッションも同じく受け付ける。
 - アプリ内削除をApple失効とSupabase hard deleteまで完了させる。
 - secretを通常処理へ漏らさず、外部I/Oを差し替えて検証できるようにする。
 
