@@ -15,7 +15,7 @@ object InviteLink {
     private const val PATH_PREFIX = "i"
 
     /** The invite code carried by an opened link, or null when the link is not an invite. */
-    fun code(from link: String): String? {
+    fun code(link: String): String? {
         val uri = runCatching { URI(link) }.getOrNull() ?: return null
         return when (uri.scheme?.lowercase()) {
             SCHEME -> {
