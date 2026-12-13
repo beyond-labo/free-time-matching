@@ -1,5 +1,6 @@
 import { exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
+import { createApp } from "../src/Composition/createApp";
 
 const fetchPage = (path: string, userAgent?: string) =>
   exports.default.fetch(new Request(`https://example.com${path}`, userAgent ? { headers: { "User-Agent": userAgent } } : {}));
@@ -43,5 +44,21 @@ describe("GET /i/:code", () => {
     expect(response.status).toBe(404);
     expect(html).not.toContain("aimano://");
     expect(html).not.toContain("<script>");
+  });
+});
+
+describe("invite host", () => {
+  const app = createApp({ INVITE_HOST: "invite.example.com" });
+  const fetchFrom = (url: string) => app.fetch(new Request(url));
+
+  it("serves invite pages only on the invite host", async () => {
+    expect((await fetchFrom("https://invite.example.com/i/HIMA-4PGK-Z8KY-B7YL-GHLU")).status).toBe(200);
+    expect((await fetchFrom("https://api.example.com/i/HIMA-4PGK-Z8KY-B7YL-GHLU")).status).toBe(404);
+  });
+
+  it("keeps the API off the invite host", async () => {
+    expect((await fetchFrom("https://invite.example.com/healthz")).status).toBe(404);
+    expect((await fetchFrom("https://invite.example.com/v1/friendships")).status).toBe(404);
+    expect((await fetchFrom("https://api.example.com/healthz")).status).toBe(200);
   });
 });

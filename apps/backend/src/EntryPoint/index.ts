@@ -4,7 +4,7 @@ import { dispatchNotifications } from "../Notification/Composition/Factory/dispa
 
 const apps = new WeakMap<BackendBindings, ReturnType<typeof createApp>>();
 
-/** Must match `triggers.crons` in wrangler.jsonc. */
+/** Must match `notificationDeliveryCron` in cloudflare.config.ts. */
 export const notificationDeliveryCron = "* * * * *";
 
 /** Notification delivery is the only scheduled task. */

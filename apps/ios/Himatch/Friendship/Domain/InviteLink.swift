@@ -1,14 +1,15 @@
 import Foundation
 
 /// Invite links shared with friends.
-/// `https://<API host>/i/<code>` opens a Worker page that hands the code to the app as `aimano://invite?code=<code>`.
+/// `https://<invite host>/i/<code>` opens a Worker page that hands the code to the app as `aimano://invite?code=<code>`.
 /// The page never resolves the code, so the link reveals no more than the code itself (ios-friendship 2.3).
 enum InviteLink {
     static let scheme = "aimano"
     private static let pathPrefix = "i"
 
-    /// Share URL base: the API host of this build. `nil` when the build has no backend (DEBUG demo).
-    static let shareBaseURL: URL? = try? AppConfiguration().apiBaseURL
+    /// Share URL base: the invite host of this build (`INVITE_BASE_URL`), apart from the API host.
+    /// `nil` when not configured (DEBUG demo, local builds without it): the message then carries only the code.
+    static let shareBaseURL: URL? = (try? AppConfiguration())?.inviteBaseURL
 
     /// The invite code carried by an opened URL: the app scheme, or the share link itself (for a future universal link).
     static func code(from url: URL) -> String? {

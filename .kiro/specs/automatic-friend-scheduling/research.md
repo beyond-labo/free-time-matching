@@ -25,7 +25,7 @@ kiro:
     - supabase/migrations/202610300001_automatic_scheduling.sql
     - apps/backend/src/Shared/Infrastructure/SupabaseRestClient.ts
     - apps/backend/src/EntryPoint/index.ts
-    - apps/backend/wrangler.jsonc
+    - apps/backend/cloudflare.config.ts
     - apps/backend/test/notification.worker.test.ts
     - apps/backend/test/supabase-rest-client.worker.test.ts
     - apps/ios/Himatch/App/Presentation/AppFeature.swift

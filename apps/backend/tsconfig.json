@@ -7,11 +7,14 @@
     "noEmit": true,
     "isolatedModules": true,
     "skipLibCheck": true,
-    "types": ["@cloudflare/vitest-plugin/types"]
+    "types": [
+      "@cloudflare/vitest-plugin/types"
+    ],
+    "allowImportingTsExtensions": true
   },
   "include": [
     "src/**/*.ts",
     "test/**/*.ts",
-    "worker-configuration.d.ts"
+    ".cloudflare/types"
   ]
 }

@@ -40,6 +40,7 @@ required=(
   SUPABASE_URL
   SUPABASE_PUBLISHABLE_KEY
   API_BASE_URL
+  INVITE_BASE_URL
 )
 
 for name in "${required[@]}"; do
@@ -73,7 +74,7 @@ if [[ ! "$APP_STORE_CONNECT_ISSUER_ID" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-f
   echo "APP_STORE_CONNECT_ISSUER_ID must be a UUID." >&2
   exit 1
 fi
-for name in SUPABASE_URL API_BASE_URL; do
+for name in SUPABASE_URL API_BASE_URL INVITE_BASE_URL; do
   if [[ ! "${!name}" =~ ^https://[^[:space:]]+$ ]]; then
     echo "${name} must be a non-empty HTTPS URL." >&2
     exit 1
@@ -181,6 +182,7 @@ xcodebuild archive \
   SUPABASE_URL="$SUPABASE_URL" \
   SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
   API_BASE_URL="$API_BASE_URL" \
+  INVITE_BASE_URL="$INVITE_BASE_URL" \
   HIMATCH_PROVISIONING_PROFILE_SPECIFIER="$profile_name" \
   HIMATCH_MARKETING_VERSION="$IOS_MARKETING_VERSION" \
   HIMATCH_CURRENT_PROJECT_VERSION="$IOS_BUILD_NUMBER"

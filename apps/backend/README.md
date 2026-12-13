@@ -54,13 +54,14 @@ pnpm --dir apps/backend test
 pnpm --dir apps/backend build
 ```
 
-`pnpm --dir apps/backend dev` は Wrangler のローカル開発サーバーを起動します。
-`types` は Wrangler が生成する `worker-configuration.d.ts` を更新します。
-`build` は `wrangler deploy --dry-run --outdir dist` の bundle 検査であり、Cloudflare へ deploy しません。
+`pnpm --dir apps/backend dev` は `cf dev` でローカル開発サーバーを起動します（`.dev.vars` を読みます）。
+`types` は `cf workers types` で `.cloudflare/types/index.d.ts`（Git 管理外）を生成します。
+`build` は `cf deploy --dry-run --mode staging` と `--mode prod` の検査であり、Cloudflare へ deploy しません。
+Cloudflare の設定の正本は `cloudflare.config.ts`、操作は `cf` です。Wrangler は使いません。
 
-`wrangler.jsonc` の `staging` と `production` は別のWorker名を持ちます。
-secretは`vars`へ書かず、GitHub Environmentで環境別に管理します。
-CDは公開Variableを`--var`、secretをephemeral runner上の`--secrets-file`として同じWorker versionへ渡します。
+`cloudflare.config.ts` の `staging` と `prod` モードは別のWorker名を持ちます。production のモード名は Vite の既定モードと衝突しないよう `prod` にしています。
+secretは設定に値を書かず（`bindings.secret()` で宣言だけする）、GitHub Environmentで環境別に管理します。
+CDは公開Variableを deploy step の環境変数として `cloudflare.config.ts` に読ませ、secretをephemeral runner上の`--secrets-file`として同じWorker versionへ渡します。
 配布後のhealth確認は次のコマンドで実行できます。
 
 ```sh
@@ -68,7 +69,8 @@ BACKEND_HEALTH_URL=https://api-staging.beyond-labo.com node scripts/backend/smok
 ```
 
 stagingは`api-staging.beyond-labo.com`、productionは`api.beyond-labo.com`をCustom Domainとして使います。
-`wrangler.jsonc`がCustom Domainと`workers_dev: false`を管理し、smokeは初回のDNS/TLS反映待ちを有限回再試行します。
+招待ページは別ホスト（staging `invite-staging.beyond-labo.com`、production `invite.beyond-labo.com`）で配信し、API のホストでは返しません。
+`cloudflare.config.ts`がCustom Domainと`workersDev: false`を管理し、smokeは初回のDNS/TLS反映待ちを有限回再試行します。
 
 Cloudflareへの配布経路、必要なvariables/secrets、rollbackは[Backend CI/CD運用手順](../../docs/operations/backend-ci-cd.md)、Supabase Projectとmigration運用は[Supabase Auth・Database CI/CD](../../docs/operations/supabase-auth.md)を参照してください。
 

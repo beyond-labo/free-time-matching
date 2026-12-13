@@ -66,6 +66,7 @@ STG のテストユーザー2人（A・B）を2台の Simulator で操作し、�
 - 受け取った人は、自分でアプリを探してインストールし、サインインしてプロフィールを登録し、「コードを受け取った」を探して24文字を入力する必要があります。
 - 入口ごとに共有する文面も違います。ホームと友達を招待するシートは定型文ですが、友達タブはコードだけです（`AppView.swift:407`）。
 - 対応（2026-12-13、`docs/qa-ux-audit`）：共有文を1つにまとめ、招待リンク `https://<API host>/i/<code>` を含めた。Worker の招待ページ（コードは照会しない）から URL スキーム `aimano` でアプリを開き、コード入りのシートで照会する。サインイン前に開いた場合はプロフィール登録の後に開く。Worker テスト66件と Swift Testing 339件が通り、Simulator（STG）でページ →「アプリで開く」→ 相手の照会まで確認した。残り：STG へのデプロイ（ページは未公開）、ユニバーサルリンク（Apple Developer で Associated Domains を有効化し profile を再生成）、アプリ未インストール時の入手先（App Store / TestFlight のリンク）。
+- 招待ホスト（同日）：招待ページは API と別ホスト（STG `invite-staging.beyond-labo.com`、本番 `invite.beyond-labo.com`）で配信し、共有文のリンクもそのホストにした（iOS `INVITE_BASE_URL`）。Backend の Cloudflare 操作は cf に移した。
 - Android（同日）：招待ページは Android の User-Agent に intent URL を返し、アプリがあれば起動、なければ Play ストアのページへ移る。Android アプリは `aimano://invite` を受けてコードを表示・コピーできる。Backend client と認証がないため、Android からの友達申請は未対応。Android はこの環境に JDK と Android SDK がなく、ビルドと単体テストは未実行。App Links は `assetlinks.json`（Play App Signing の証明書フィンガープリントが必要）待ち。
 
 **F3（P1）QR、貼り付けボタン、クリップボードからの候補がない**（コード）

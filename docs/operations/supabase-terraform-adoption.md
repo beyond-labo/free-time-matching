@@ -36,7 +36,7 @@ kiro:
 | DB schema、RLS、関数 | `supabase/migrations/` と Supabase CLI | Terraform へ移さない |
 | Auth 利用者、セッション、アプリデータ | 稼働 DB | Terraform 対象外 |
 | API key、DB password、Worker secret | 保護された secret 管理 | Git、PR、ログに値を書かない。Project resource の必須 `database_password` は例外的に安全な実行環境から渡し、state も機密として扱う |
-| Worker と binding | Wrangler | Terraform へ重複宣言しない |
+| Worker と binding | cf（`apps/backend/cloudflare.config.ts`） | Terraform へ重複宣言しない |
 
 Supabase の公式チュートリアルは、既存 Project の import ID に Project ref を使い、`supabase_project` に `organization_id`、`name`、`database_password`、`region` を指定する。`supabase_settings` は Project ref に対する部分更新で、指定した項目だけを管理できる。provider の対象 resource と属性は作業日に[公式リファレンス](https://supabase.com/docs/guides/deployment/terraform/reference)で再確認する。Project import と settings の更新を同じ初回 apply にまとめない。
 

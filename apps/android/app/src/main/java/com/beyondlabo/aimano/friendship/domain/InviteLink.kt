@@ -5,7 +5,7 @@ import java.net.URLDecoder
 
 /**
  * Invite links shared from either app.
- * `https://<API host>/i/<code>` opens a Worker page whose "アプリで開く" hands the code over as
+ * `https://<invite host>/i/<code>` opens a Worker page whose "アプリで開く" hands the code over as
  * `aimano://invite?code=<code>` (Android Chrome receives it through an intent URL with the same scheme).
  * The https form is accepted too, for when the app becomes a verified App Link handler.
  */

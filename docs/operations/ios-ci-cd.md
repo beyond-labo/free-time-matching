@@ -113,6 +113,7 @@ GitHub repositoryの`Settings`から`testflight` Environmentを作成します�
 | Variable | `SUPABASE_URL` |
 | Variable | `SUPABASE_PUBLISHABLE_KEY` |
 | Variable | `API_BASE_URL` |
+| Variable | `INVITE_BASE_URL`（招待ページのホスト。staging は `https://invite-staging.beyond-labo.com`） |
 | Secret | `IOS_DISTRIBUTION_CERTIFICATE_BASE64` |
 | Secret | `IOS_DISTRIBUTION_CERTIFICATE_PASSWORD` |
 | Secret | `IOS_PROVISIONING_PROFILE_BASE64` |
@@ -178,7 +179,7 @@ App Store Connectの名称保存、実環境の資格情報切替、TestFlight u
 - 証明書またはprofileが期限切れの場合は、再発行して対応するEnvironment secretsを同時に更新する。
 - API keyが漏えいした場合は、App Store Connectでrevokeし、新しいkeyとsecretへ置き換える。
 - Bundle IDまたはTeam IDが一致しない場合は、workflowを再試行せず、profileとGitHub variablesの組合せを直す。
-- runtime設定が不足している場合は、`testflight` Environmentの`SUPABASE_URL`、`SUPABASE_PUBLISHABLE_KEY`、`API_BASE_URL`を確認する。
+- runtime設定が不足している場合は、`testflight` Environmentの`SUPABASE_URL`、`SUPABASE_PUBLISHABLE_KEY`、`API_BASE_URL`、`INVITE_BASE_URL`を確認する。
 - upload後に不具合が見つかった場合は、TestFlightのtester groupからbuildを外し、新しいbuild numberで修正版を配布する。
 - App Store公開後の不具合はこのpipelineのrollback対象ではない。App Store Connectで販売停止またはphased releaseのpauseを判断する。
 

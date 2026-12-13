@@ -46,6 +46,8 @@ export interface BackendBindings extends NotificationBindings {
   readonly APPLE_KEY_ID?: string;
   readonly APPLE_PRIVATE_KEY?: string;
   readonly ACCOUNT_DELETION_STATUS_SECRET?: string;
+  /** Host that serves only the shared invite pages. Unset locally, where every host serves everything. */
+  readonly INVITE_HOST?: string;
 }
 
 export interface AppDependencies {
@@ -69,6 +71,15 @@ export const createApp = (
   injectedDependencies?: AppDependencies,
 ) => {
   const app = new Hono();
+  const inviteHost = bindings.INVITE_HOST?.toLowerCase();
+  if (inviteHost) {
+    // The invite host serves only invite pages, and the API host never serves them.
+    app.use("*", async (context, next) => {
+      const onInviteHost = new URL(context.req.url).hostname === inviteHost;
+      const invitePage = context.req.path.startsWith("/i/");
+      return onInviteHost === invitePage ? next() : context.notFound();
+    });
+  }
   app.use("*", async (context, next) => {
     if (!/^\/v1\/availability(?:\/|$)/.test(context.req.path)) return next();
     const requestId = crypto.randomUUID();

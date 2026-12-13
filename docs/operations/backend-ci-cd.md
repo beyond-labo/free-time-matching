@@ -4,8 +4,8 @@ BackendはTypeScriptとHonoで実装し、Cloudflare Workersへ配布します�
 この文書では、CloudflareとGitHubが未設定の状態から、stagingの初回配布とproductionの承認付き配布を動かすまでを順番に説明します。
 
 Terraformは環境別stateと将来の長寿命Cloudflare resourceを管理します。
-WranglerはWorkerのcode、version、deployment、binding、Custom Domainを管理します。
-Custom Domainに付随してCloudflareが自動作成するDNSレコードとTLS証明書もWrangler側の所有範囲とし、Terraformへ重複定義しません。
+cf（`apps/backend/cloudflare.config.ts`）はWorkerのcode、version、deployment、binding、Custom Domainを管理します。
+Custom Domainに付随してCloudflareが自動作成するDNSレコードとTLS証明書もcf側の所有範囲とし、Terraformへ重複定義しません。
 
 ## 最初に理解すること
 
@@ -27,12 +27,12 @@ Pull Request
        ├─ Worker型生成差分
        ├─ TypeScript型検査
        ├─ Workers Runtimeテスト
-       ├─ Wrangler dry-run
+       ├─ cf deploy --dry-run
        └─ Terraform fmt / init -backend=false / validate
 
 main push
   └─ staging
-       └─ Backend/Supabase verify → Terraform plan/apply → DB migration → Wrangler deploy → /healthz
+       └─ Backend/Supabase verify → Terraform plan/apply → DB migration → cf deploy → /healthz
 
 backend-vX.Y.Z tag または mainからの手動実行
   └─ production
@@ -42,7 +42,7 @@ backend-vX.Y.Z tag または mainからの手動実行
 Supabase Projectの作成、Apple provider、DB資格情報は[Supabase Auth・Database CI/CD](supabase-auth.md)を参照してください。
 stagingは`himatch-staging`、productionは`himatch-production`という別Projectを使い、Supabase Branchingで環境を切り替えません。
 
-Backend CIの`Build Worker bundle` stepは、[package.json](../../apps/backend/package.json)の`build` scriptを通じて`wrangler deploy --dry-run --outdir dist`を実行します。
+Backend CIの`Build Worker bundle` stepは、[package.json](../../apps/backend/package.json)の`build` scriptを通じて`cf deploy --dry-run --mode staging`と`--mode prod`を実行し、両環境の設定とbundleを検査します。
 
 Terraform stateはCloudflare R2へ保存します。
 stagingは`cloudflare/staging/terraform.tfstate`、productionは`cloudflare/production/terraform.tfstate`を使います。
@@ -50,7 +50,7 @@ Supabase Terraform の宣言のみの root は別 key `supabase/staging/terrafor
 R2 bucket自体は、そのbucketをbackendにするTerraform rootでは作成しません。
 
 現在のTerraform rootにはCloudflare resourceがないため、最初のplanが`No changes.`になるのは正常です。
-この段階のTerraformはprovider、remote state、環境分離を確立し、Worker本体は後続のWrangler deployが作成または更新します。
+この段階のTerraformはprovider、remote state、環境分離を確立し、Worker本体は後続のcf deployが作成または更新します。
 
 CloudflareはR2に対するTerraform S3 native lockfileの互換性を保証していません。
 初期構成では`use_lockfile`を有効にせず、GitHub Actionsの環境別`concurrency`でapplyを直列化します。
@@ -85,7 +85,7 @@ R2 S3 credentialとCloudflare API tokenは、どちらもCloudflareで発行し�
 | 種類 | 接続先 | 使用する処理 | 操作対象 | GitHubへ登録する名前 |
 | --- | --- | --- | --- | --- |
 | R2 S3 credential | R2のS3-compatible API | Terraform backend | R2 bucket内のTerraform state | `R2_STATE_ACCESS_KEY_ID`、`R2_STATE_SECRET_ACCESS_KEY` |
-| Cloudflare API token | Cloudflare API | Terraform provider、Wrangler | Cloudflare resource、Worker、Custom Domain | `CLOUDFLARE_API_TOKEN_READ`、`CLOUDFLARE_API_TOKEN_WRITE` |
+| Cloudflare API token | Cloudflare API | Terraform provider、cf | Cloudflare resource、Worker、Custom Domain | `CLOUDFLARE_API_TOKEN_READ`、`CLOUDFLARE_API_TOKEN_WRITE` |
 
 Terraformは、一回のplanまたはapplyで2種類の接続を使います。
 Terraform backendはR2 S3 credentialを使ってstateを読み書きし、Cloudflare providerはCloudflare API tokenを使って実際のCloudflare resourceを参照または変更します。
@@ -95,7 +95,7 @@ workflow内での使い分けは次のとおりです。
 1. `terraform init`では、R2 S3 credentialを使って対象環境のstateへ接続する。
 2. `terraform plan`では、R2 S3 credentialでstateを読み、read用Cloudflare API tokenでCloudflare resourceを参照する。
 3. `terraform apply`では、R2 S3 credentialでstateを読み書きし、write用Cloudflare API tokenでCloudflare resourceを変更する。
-4. `wrangler deploy`では、write用Cloudflare API tokenを使ってWorkerとCustom Domainを配布する。
+4. `cf deploy`では、write用Cloudflare API tokenを使ってWorkerとCustom Domainを配布する。
 
 R2 S3 credentialを3組に分ける目的は、state bucketと読み書き権限を環境ごとに隔離することです。
 
@@ -106,9 +106,9 @@ R2 S3 credentialを3組に分ける目的は、state bucketと読み書き権限
 Cloudflare API tokenを4個に分ける目的は、stagingとproductionのそれぞれで、参照権限と変更権限を分離することです。
 
 - staging Terraform plan用のread tokenを1個作成します。
-- staging Terraform applyとWrangler deploy用のwrite tokenを1個作成します。
+- staging Terraform applyとcf deploy用のwrite tokenを1個作成します。
 - production Terraform plan用のread tokenを1個作成します。
-- production Terraform applyとWrangler deploy用のwrite tokenを1個作成します。
+- production Terraform applyとcf deploy用のwrite tokenを1個作成します。
 
 現在のTerraform rootにはCloudflare resourceがないため、Cloudflare read tokenが参照する実resourceはまだありません。
 それでもplanとapplyの資格情報を分けておくと、将来resourceを追加したときに承認前のplanへ変更権限を渡さずに済みます。
@@ -150,26 +150,27 @@ Dashboard上部の検索から`Copy account ID`を実行しても同じ値を取
 その場合は、zoneをWorker配布accountへ移管するか、Workerをzone所有accountへ配布する構成へ変更するかを決定してから、repository設定を見直します。
 account間をまたぐ構成を推測で作成しません。
 
-#### `api-staging`と`api`の既存DNSレコードを確認する
+#### `api-staging`・`api`・`invite-staging`・`invite`の既存DNSレコードを確認する
 
 1. `beyond-labo.com`の左メニューから`DNS`、`Records`を開く。
 2. 検索欄へ`api-staging`を入力する。
 3. 名前が`api-staging.beyond-labo.com`のA、AAAA、CNAMEレコードがないことを確認する。
 4. 検索欄を`api`へ変更する。
 5. 名前が`api.beyond-labo.com`のA、AAAA、CNAMEレコードがないことを確認する。
+6. 同じように`invite-staging.beyond-labo.com`と`invite.beyond-labo.com`のレコードがないことを確認する。
 
 既存レコードがある場合は、用途と所有者を確認するまで削除しません。
 特に既存CNAMEはCustom Domainと競合し、同じ名前のAまたはAAAAとも併存できません。
 旧originから移行する場合は、停止手順と切替承認を別途用意してから既存レコードを削除します。
 
-正式な公開先は次の2つです。
+正式な公開先は次のとおりです。
 
-| Environment | Worker | Custom Domain |
-| --- | --- | --- |
-| staging | `himatch-backend-staging` | `api-staging.beyond-labo.com` |
-| production | `himatch-backend-production` | `api.beyond-labo.com` |
+| Environment | Worker | Custom Domain（API） | Custom Domain（招待ページ） |
+| --- | --- | --- | --- |
+| staging | `himatch-backend-staging` | `api-staging.beyond-labo.com` | `invite-staging.beyond-labo.com` |
+| production | `himatch-backend-production` | `api.beyond-labo.com` | `invite.beyond-labo.com` |
 
-[wrangler.jsonc](../../apps/backend/wrangler.jsonc)は各hostnameを`routes[].pattern`へ指定し、Worker自身をoriginにする`custom_domain: true`を設定しています。
+[cloudflare.config.ts](../../apps/backend/cloudflare.config.ts)は各hostnameを`domains`へ指定し、Worker自身をoriginにするCustom Domainとして接続します。各環境は API 用（`api-staging` / `api`）と招待ページ用（`invite-staging` / `invite`）の2つを持ち、Worker は `INVITE_HOST` のホストでは招待ページ（`/i/<code>`）だけを、API のホストでは招待ページ以外を返します。cfの環境は`--mode staging`と`--mode prod`で選びます。Viteの既定モード名と衝突するため、productionのモード名は`prod`です（`production`は拒否します）。
 通常のRouteを表す`/*`は付けません。
 正式なCustom Domainだけを公開するため、両環境の`workers_dev`は`false`です。
 
@@ -211,7 +212,7 @@ bucketの作成手順と命名制約は[Cloudflare R2のbucket作成手順](http
 ### 3. R2 S3 credentialを3組作成する
 
 TerraformはR2のS3-compatible APIを使ってstateを読み書きします。
-ここで作るAccess Key IDとSecret Access Keyは、Cloudflare providerやWranglerに使うAPI tokenとは別物です。
+ここで作るAccess Key IDとSecret Access Keyは、Cloudflare providerやcfに使うAPI tokenとは別物です。
 
 次の3組を作成します。
 
@@ -263,7 +264,7 @@ R2 tokenの作成と権限は[Cloudflare R2 API token手順](https://developers.
 ### 4. Cloudflare API tokenを4個作成する
 
 Terraform providerはCloudflare resourceの参照と変更にCloudflare API tokenを使います。
-WranglerはWorkerの作成と配布に同じ種類のtokenを使います。
+cfはWorkerの作成と配布に同じ種類のtokenを使います。
 Global API Keyは使用しません。
 
 次の4個を分けて作成します。
@@ -555,18 +556,18 @@ Actions画面でworkflowを開き、次の順序で成功することを確認�
 4. read tokenによるTerraform planが成功する。
 5. write tokenによるTerraform applyが成功する。
 6. staging Projectへのmigration dry-run、非対話適用、linked履歴表示が成功する。
-7. `wrangler deploy --env staging`がruntime variables/secretsを含めてWorkerとCustom Domainを作成または更新する。
+7. `cf deploy --mode staging`がruntime variables/secretsを含めてWorkerとCustom Domainを作成または更新する。
 8. `https://api-staging.beyond-labo.com/healthz`へのsmoke testが成功する。
 
 最初のTerraform planが`No changes.`でも正常です。
-現在のTerraform rootには実resourceがなく、続くWrangler deployがWorker本体とCustom Domainを作成します。
+現在のTerraform rootには実resourceがなく、続くcf deployがWorker本体とCustom Domainを作成します。
 
-#### WranglerによるCustom Domain作成を確認する
+#### cfによるCustom Domain作成を確認する
 
-Custom Domainの正本は[wrangler.jsonc](../../apps/backend/wrangler.jsonc)です。
-Cloudflare Dashboardの`Add`ボタンから同じhostnameを手動作成せず、最初の`wrangler deploy`に作成させます。
+Custom Domainの正本は[cloudflare.config.ts](../../apps/backend/cloudflare.config.ts)です。
+Cloudflare Dashboardの`Add`ボタンから同じhostnameを手動作成せず、最初の`cf deploy`に作成させます。
 
-`wrangler deploy`は次の処理を行います。
+`cf deploy`は次の処理を行います。
 
 1. `himatch-backend-staging`を作成または更新する。
 2. `api-staging.beyond-labo.com`をWorkerのCustom Domainとして接続する。
@@ -574,7 +575,7 @@ Cloudflare Dashboardの`Add`ボタンから同じhostnameを手動作成せず�
 4. Cloudflareがhostname用のTLS証明書を自動発行する。
 
 Dashboardで手動操作を行う場合の画面は、`Workers & Pages`、`himatch-backend-staging`、`Settings`、`Domains & Routes`、`Add`、`Custom Domain`です。
-入力値は`api-staging.beyond-labo.com`ですが、このrepositoryではWranglerを正本にするため、確認画面から保存しません。
+入力値は`api-staging.beyond-labo.com`ですが、このrepositoryでは`cloudflare.config.ts`と`cf deploy`を正本にするため、確認画面から保存しません。
 
 deploy後は次の順序で完了を確認します。
 
@@ -637,7 +638,7 @@ GitHubの`Actions`から`Backend CD (production)`を開き、次の順序で確�
 6. reviewerがpreflight要約、commit SHA、tagを確認して承認する。
 7. workflowがplanを再計算してTerraform applyを実行する。
 8. production ProjectへDB migrationを非対話で適用し、linked履歴を表示する。
-9. Wranglerがruntime variables/secretsを含めてWorkerとCustom Domainを作成または更新する。
+9. `cf deploy --mode prod`がruntime variables/secretsを含めてWorkerとCustom Domainを作成または更新する。
 10. `https://api.beyond-labo.com/healthz`のsmoke testが成功する。
 
 承認前のsaved planはproduction applyへ引き渡しません。
@@ -645,7 +646,7 @@ GitHubの`Actions`から`Backend CD (production)`を開き、次の順序で確�
 
 workflow成功後は`Workers & Pages`、`himatch-backend-production`、`Settings`、`Domains & Routes`を開き、`api.beyond-labo.com`がCustom Domainとして表示されることを確認します。
 続けて`beyond-labo.com`の`DNS`、`Records`でCloudflare管理の`api`レコードを確認し、`SSL/TLS`、`Edge Certificates`で証明書が`Active`であることを確認します。
-Dashboardから手動作成する画面の入力値は`api.beyond-labo.com`ですが、stagingと同様にWrangler deployを正本にします。
+Dashboardから手動作成する画面の入力値は`api.beyond-labo.com`ですが、stagingと同様にcf deployを正本にします。
 
 ```sh
 curl --fail-with-body \
@@ -658,7 +659,7 @@ GitHub Actionsから手動実行する場合は、workflow画面の`Run workflow
 ## 初回セットアップ完了チェックリスト
 
 - [ ] `beyond-labo.com`がWorker配布account内にあり、zoneと登録状態がActiveであることを確認した。
-- [ ] `api-staging`と`api`に競合するA、AAAA、CNAMEレコードがないことを確認した。
+- [ ] `api-staging`・`api`・`invite-staging`・`invite`に競合するA、AAAA、CNAMEレコードがないことを確認した。
 - [ ] privateなR2 bucketをstaging用とproduction用に1つずつ作成した。
 - [ ] staging read/write、production read-only、production read/writeのR2 credentialを作成した。
 - [ ] stagingとproductionのread token、write tokenを分離して作成した。
@@ -684,8 +685,11 @@ DB migration後にWorker deployまたはsmokeが失敗した場合、DBは適用
 deploy後のsmokeが失敗した場合は、該当workflowを失敗のまま保持し、直前の安定version IDへ戻します。
 
 ```sh
-pnpm --dir apps/backend exec wrangler rollback <VERSION_ID> --env staging
-pnpm --dir apps/backend exec wrangler rollback <VERSION_ID> --env production
+pnpm --dir apps/backend exec cf workers deployments list --worker himatch-backend-staging
+pnpm --dir apps/backend exec cf workers deployments create --worker himatch-backend-staging \
+  --strategy percentage --versions '[{"version_id":"<VERSION_ID>","percentage":100}]'
+pnpm --dir apps/backend exec cf workers deployments create --worker himatch-backend-production \
+  --strategy percentage --versions '[{"version_id":"<VERSION_ID>","percentage":100}]'
 ```
 
 rollbackを実行する端末では、対象環境のwrite tokenを`CLOUDFLARE_API_TOKEN`、account IDを`CLOUDFLARE_ACCOUNT_ID`へ一時的に設定します。
@@ -705,8 +709,8 @@ destructive変更はexpand / contractと後方互換期間を設けます。
 ## Terraform resourceを追加するとき
 
 現在のTerraform rootには、未決定のD1、KV、R2、Queue、DNS、WAFを宣言していません。
-長寿命resourceを追加する場合は、要件と所有者を確定し、TerraformまたはWranglerの一方だけで管理します。
-`api-staging.beyond-labo.com`と`api.beyond-labo.com`のCustom Domain、DNSレコード、Workers Route、TLS証明書はWrangler側の所有範囲です。
+長寿命resourceを追加する場合は、要件と所有者を確定し、Terraformまたはcfの一方だけで管理します。
+`api-staging`・`api`・`invite-staging`・`invite`（`beyond-labo.com`）のCustom Domain、DNSレコード、Workers Route、TLS証明書はcf側の所有範囲です。
 これらと同じresourceをTerraformへ追加しません。
 
 resource追加後は、Cloudflare API tokenのscope、planの出力、rollback時のデータ影響を再評価します。

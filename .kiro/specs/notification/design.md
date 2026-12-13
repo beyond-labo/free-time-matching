@@ -140,7 +140,7 @@ apps/ios/HimatchTests/Notification/NotificationTests.swift
 ### Modified Files
 
 - `apps/backend/src/Composition/createApp.ts` — 通知の route を `/v1` に載せ、`BackendBindings` の通知の束縛を新しい factory から取る。
-- `apps/backend/src/EntryPoint/index.ts`・`wrangler.jsonc` — cron を `* * * * *`（配送）と `*/15 * * * *`（自動提案の tick、削除まで）の2つにし、`controller.cron` で振り分ける。
+- `apps/backend/src/EntryPoint/index.ts`・`cloudflare.config.ts`（当時は `wrangler.jsonc`） — cron を `* * * * *`（配送）と `*/15 * * * *`（自動提案の tick、削除まで）の2つにし、`controller.cron` で振り分ける。
 - `apps/ios/Himatch/HimatchApp.swift` — `@UIApplicationDelegateAdaptor(NotificationAppDelegate.self)`。
 - `apps/ios/Himatch/App/Composition/AppRuntime.swift`・`AppCompositionRoot.swift` — `notificationEffects` を組み立て、`schedulingEffects` から通知の処理を外す。
 - `apps/ios/Himatch/App/Presentation/AppFeature.swift`・`AppView.swift` — 設定シートの通知の区分を差し替え、サインアウト・失効・切替・削除で停止する。開封の処理は ios-app-integration の対応表を使う。

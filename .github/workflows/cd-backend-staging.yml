@@ -148,6 +148,7 @@ jobs:
 
       - name: Deploy Worker to staging
         env:
+          CF_SEND_TELEMETRY: "false"
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_WRITE }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
@@ -204,14 +205,14 @@ jobs:
           } | with_entries(select(.value != null and .value != ""))' >"$secrets_file"
           chmod 600 "$secrets_file"
 
-          deployment_output="$RUNNER_TEMP/wrangler-staging-deploy.txt"
-          pnpm --dir apps/backend exec wrangler deploy --env staging \
-            --var "SUPABASE_URL:${SUPABASE_URL}" \
-            --var "SUPABASE_PUBLISHABLE_KEY:${SUPABASE_PUBLISHABLE_KEY}" \
-            --var "APPLE_CLIENT_ID:${APPLE_CLIENT_ID}" \
-            --secrets-file "$secrets_file" >"$deployment_output"
+          # Public settings (SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, APPLE_CLIENT_ID) come from this step's env
+          # through cloudflare.config.ts; secrets are uploaded with the new version.
+          deployment_output="$RUNNER_TEMP/cf-staging-deploy.txt"
+          pnpm --dir apps/backend exec cf deploy --mode staging \
+            --message "${GITHUB_SHA}" \
+            --secrets-file "$secrets_file" >"$deployment_output" 2>&1
           cat "$deployment_output"
-          deployment_id="$(sed -nE 's/.*(Current Version ID|Version ID):[[:space:]]*([^[:space:]]+).*/\2/p' "$deployment_output" | tail -n 1)"
+          deployment_id="$(grep -oiE 'version[^0-9a-f]{0,40}[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' "$deployment_output" | grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' | tail -n 1 || true)"
           {
             echo "### Staging deployment"
             echo "- Commit: \\`${GITHUB_SHA}\\`"

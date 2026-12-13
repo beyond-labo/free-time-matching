@@ -16,7 +16,7 @@ free-time-matching/
 │   │   ├── test/health.worker.test.ts
 │   │   ├── tsconfig.json
 │   │   ├── vitest.config.ts
-│   │   ├── wrangler.jsonc
+│   │   ├── cloudflare.config.ts
 │   │   └── worker-configuration.d.ts
 │   ├── ios/
 │   │   ├── Himatch.xcodeproj/
@@ -106,7 +106,7 @@ src/Hosting/
 HTTP ごとの追加階層は、複数の通信方式を区別する必要が出てから検討します。
 アプリ全体の起動と組み立ては `EntryPoint/` と `Composition/` が所有します。
 Backend の最小 Worker では `EntryPoint/index.ts` が module export、`Composition/createApp.ts` が Hono と route の登録、`Health/Presentation/healthRoute.ts` が health 応答を所有します。
-Cloudflare 型の生成物 `worker-configuration.d.ts` は Wrangler 設定から生成し、追跡対象にします。
+Cloudflare 型の生成物 `.cloudflare/types/index.d.ts` は `cf workers types` が `cloudflare.config.ts` から生成し、追跡しません（CI は型検査の前に生成します）。
 
 ### iOS の例
 

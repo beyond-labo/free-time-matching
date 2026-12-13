@@ -137,7 +137,7 @@ apps/ios/HimatchTests/InvitationHints/InvitationHintTests.swift
 
 - Backend
   - `apps/backend/src/Composition/createApp.ts` — ヒントの route を載せ、自動提案の依存と route を外す。
-  - `apps/backend/src/EntryPoint/index.ts`・`wrangler.jsonc` — 自動提案の tick と `*/15` の cron を外す（配送の毎分だけ残る）。
+  - `apps/backend/src/EntryPoint/index.ts`・`cloudflare.config.ts`（当時は `wrangler.jsonc`） — 自動提案の tick と `*/15` の cron を外す（配送の毎分だけ残る）。
   - `apps/backend/src/AutomaticScheduling/**`、`apps/backend/test/automatic-scheduling.worker.test.ts` — 削除。
 - iOS
   - `Hosting/Domain/TimeCandidatePolicy.swift` — `TimeCandidate.Kind.hint(friendID:)` と、ヒントを先頭に置く引数を加える。
