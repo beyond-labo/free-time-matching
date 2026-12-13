@@ -33,11 +33,13 @@ kiro:
 
 ## Introduction
 
-Backend の実装入口を pnpm workspace の `apps/backend` に置き、TypeScript と Hono で Cloudflare Workers Runtime 上の HTTP サーバーを実行可能にする。Pull Request では秘密情報なしの検証を行い、`main` から staging、タグまたは手動実行から承認済み production へ、Terraform と cf の責務を分離した配布経路を提供する。最初の公開契約は稼働確認に必要な `GET /healthz` だけとし、公開 hostname は `api-staging.beyond-labo.com`・`api.beyond-labo.com` と招待ページ用の `invite-staging.beyond-labo.com`・`invite.beyond-labo.com` の Custom Domain に固定する。
+2026-12-13 の全面置換により API と定期処理の実装言語を Rust とする。移行前の API サーバーは配布しない。Terraform の自動適用では保存済み plan を検査し、削除・置換、不完全な計画、未知の操作を拒否する。
+
+Backend の実装入口を pnpm workspace の `apps/backend` に置き、Rust/Wasm と TypeScript アダプター で Cloudflare Workers Runtime 上の HTTP サーバーを実行可能にする。Pull Request では秘密情報なしの検証を行い、`main` から staging、タグまたは手動実行から承認済み production へ、Terraform と cf の責務を分離した配布経路を提供する。最初の公開契約は稼働確認に必要な `GET /healthz` だけとし、公開 hostname は `api-staging.beyond-labo.com`・`api.beyond-labo.com` と招待ページ用の `invite-staging.beyond-labo.com`・`invite.beyond-labo.com` の Custom Domain に固定する。
 
 ## Boundary Context
 
-- **In scope**: `apps/backend` の pnpm package、TypeScript/Hono Worker、`GET /healthz` の JSON 契約、Workers Runtime テスト、型検査、bundle の dry-run、`infra/cloudflare` と `infra/supabase` の環境別 Terraform root/state scaffold、R2 S3 remote state の partial config、cf 管理の環境別 Custom Domain、Backend PR CI、Supabase migration/RLS CI、staging 自動配布、production 承認配布、smoke/rollback 手順、関連 README と検証。
+- **In scope**: `apps/backend` の pnpm package、Rust/Wasm Worker、`GET /healthz` の JSON 契約、Workers Runtime テスト、型検査、bundle の dry-run、`infra/cloudflare` と `infra/supabase` の環境別 Terraform root/state scaffold、R2 S3 remote state の partial config、cf 管理の環境別 Custom Domain、Backend PR CI、Supabase migration/RLS CI、staging 自動配布、production 承認配布、smoke/rollback 手順、関連 README と検証。
 - **Out of scope**: Cloudflare/Supabase account、R2 state bucket、GitHub Environment、branch protection、reviewer、secret の初期作成、実資格情報による Terraform apply/import/deploy、OpenAPI 自動生成・公開、認証・DB・業務 APIそのものの設計、remote preview、production gradual deployment。
 - **Adjacent expectations**: Backend は iOS/Android と独立してビルド・リリースし、公開契約は Backend が所有する。DB schema、RLS、関数、migration は Supabase CLI と `supabase/migrations/` が所有し、Supabase Terraform は Management API の設定を inventory/import 判断後にだけ管理する。Terraform は長寿命 resource と state、cf は Worker script/version/deploy/binding/Custom Domain と対応する自動 DNS/TLS を所有し、同一 resource を二重管理しない。
 
@@ -49,7 +51,7 @@ Backend の実装入口を pnpm workspace の `apps/backend` に置き、TypeScr
 
 #### Acceptance Criteria
 
-1. When `pnpm install --frozen-lockfile` がリポジトリルートで実行された, the Backend package shall `apps/backend` の TypeScript、Hono、Workers テスト依存を lockfile に従って解決できる
+1. When `pnpm install --frozen-lockfile` がリポジトリルートで実行された, the Backend package shall `apps/backend` の TypeScript、jose、cf、Workers テスト依存を lockfile に従って解決できる
 2. The Backend package shall `typecheck`、Workers Runtime test、`build` または cf dry-run を pnpm script として提供する
 3. If 型検査、テスト、bundle 検証のいずれかが失敗した, the Backend verification shall 非ゼロ終了する
 
@@ -59,8 +61,8 @@ Backend の実装入口を pnpm workspace の `apps/backend` に置き、TypeScr
 
 #### Acceptance Criteria
 
-1. When Worker module が Workers Runtime にロードされた, the Backend shall module entrypoint から Hono application を default export し、Node.js 専用 API を実行時に要求しない
-2. The Backend shall Hono と Cloudflare 固有型を `EntryPoint`、`Composition`、`Presentation` の外側へ漏らさず、将来の Domain / Application が HTTP framework に依存しない配置を維持する
+1. When Worker module が Workers Runtime にロードされた, the Backend shall module entrypoint から Rust の API と通知配送を呼ぶ Worker を default export し、Node.js 専用 API を実行時に要求しない
+2. The Backend shall Cloudflare と wasm-bindgen の型を host と Wasm 接続部に閉じ、各機能の処理が Workers の SDK に依存しない配置を維持する
 3. When `GET /healthz` を受信した, the Backend shall HTTP status `200` と `Content-Type: application/json` で、固定 JSON `{\"status\":\"ok\"}` を返す
 4. If `/healthz` 以外の未定義 route を受信した, the Backend shall HTTP status `404` を返す
 
@@ -72,7 +74,7 @@ Backend の実装入口を pnpm workspace の `apps/backend` に置き、TypeScr
 
 1. When Workers Runtime test が実行された, the Backend test shall `GET /healthz` の status、JSON content type、body の公開フィールドが契約どおりであることを検証する
 2. When Workers Runtime test が実行された, the Backend test shall 未定義 route の `404` と、health response に runtime binding、stack trace、環境変数などの内部情報が含まれないことを検証する
-3. The Backend verification shall TypeScript 型検査と cf の bundle dry-run を同一 package の pnpm 入口から再実行できる
+3. The Backend verification shall Cargo.lock に基づく Rust 単体検査・Wasm ビルド、TypeScript 型検査と cf の bundle dry-run を同一 package の pnpm 入口から再実行できる
 
 ### Requirement 4: 開発者向け境界の文書化
 
@@ -119,7 +121,7 @@ Backend の実装入口を pnpm workspace の `apps/backend` に置き、TypeScr
 2. When staging Terraform apply が成功した, the staging CD shall 隣接仕様で定義されたSupabase migrationを対象Projectへ適用してlinked履歴を確認した後、lockfile の cf を使って `cf deploy --mode staging` を実行し、`api-staging.beyond-labo.com`（API）と `invite-staging.beyond-labo.com`（招待ページ）の Custom Domain（`domains`、`workersDev: false`）を経由して `GET /healthz` smoke test を行う
 3. When staging の Custom Domain を初回作成または更新した, the staging CD shall `BACKEND_HEALTH_URL=https://api-staging.beyond-labo.com` を使い、5 秒 timeout、最大 12 回、5 秒間隔の有限 retry で DNS/TLS 証明書の反映を待機する
 4. If verify、Terraform plan/apply、Supabase migration、cf deploy、または有限 retry 後の smoke test が失敗した, the staging CD shall 後続の変更処理を実行せず non-zero で終了する
-5. While staging deployment runs overlap, the staging CD shall 同一 staging Worker を concurrency で直列化し、未開始の古い run を置換できる
+5. While staging deployment runs overlap, the staging CD shall 同一 staging Worker を concurrency で直列化し、未開始の古い run を置換できる。実行中の配布は新しい push で中断しない
 
 ### Requirement 8: production 承認配布
 

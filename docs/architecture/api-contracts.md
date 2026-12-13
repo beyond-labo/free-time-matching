@@ -1,5 +1,8 @@
 # API 契約
 
+2026-12-13 の Worker 置換後もクライアントの API 経路は維持する。本人 API の応答は失敗時も `Cache-Control: private, no-store`。認証後に JSON 本文を読み込む操作は 128 KiB を上限とし、超過時は HTTP 413（`payload_too_large`）を返す。JWT の有効期限は必須。STG の DEBUG ログインも同じ検証を受ける。
+
+
 第一段階の主フローは、お誘い（Hosting）と、それを後押しする [お誘いのヒント](../../.kiro/specs/invitation-hints/requirements.md) である。自動提案の API（`/v1/automatic-scheduling/*`）は 2026-12-06 に削除した。API は未公開のため、削除した経路に専用の終了応答は置かない。
 
 ## 所有者と生成方向

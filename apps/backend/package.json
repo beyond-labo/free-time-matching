@@ -3,14 +3,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "cf dev",
+    "dev": "pnpm run wasm && cf dev",
     "types": "cf workers types",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run && node --test ../../scripts/backend/smoke-health.test.mjs",
-    "build": "cf deploy --dry-run --mode staging && cf deploy --dry-run --mode prod"
+    "typecheck": "pnpm run wasm && cargo fmt --check && tsc --noEmit",
+    "test": "cargo test --locked --lib && pnpm run wasm && vitest run && node --test ../../scripts/backend/smoke-health.test.mjs",
+    "build": "pnpm run wasm && cf deploy --dry-run --mode staging && cf deploy --dry-run --mode prod",
+    "wasm": "bash scripts/build-wasm.sh"
   },
   "dependencies": {
-    "hono": "4.13.7",
     "jose": "6.1.3"
   },
   "devDependencies": {

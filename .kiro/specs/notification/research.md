@@ -20,7 +20,11 @@ kiro:
 
 # 通知の切り出しの調査
 
-## 現状（main bc2abe4 時点）
+## 現行の実装（2026-12-13）
+
+端末の登録・停止は `PUT /v1/notifications/device` に一本化した。Rust の `notification::scheduled` が毎分の配送を担当し、Worker のホストが APNs への署名と送信を行う。旧自動提案の端末 API と定期処理は削除済み。 公開 API と DB 契約は維持する。以下の旧実装の検証結果は Rust 版の配備や実機確認を示さない。
+
+## 切り出し前の構成（main bc2abe4 時点）
 
 - テーブル: `private.scheduling_notifications`（`proposal_id` か `hosting_id`、種類 proposal・confirmed・cancelled・invitation）、`scheduling_devices`（token 主キー、所有者、環境、有効）、`scheduling_deliveries`（通知×token で一意、pending・leased・sent・stopped、5分の lease）。[^migration-scheduling][^migration-invitation]
 - RPC: `automatic_scheduling_device`（本人の端末登録・停止、所有者の移転で前の所有者の配送を停止）、`automatic_scheduling_delivery_claim`・`_finish`（service role 専用）。配送の取り出しは自動提案の advisory lock（`scheduling_lock`）を使う。
@@ -86,6 +90,8 @@ kiro:
   - STG での2アカウントの受信、実機の開封、`supabase db lint`。配備の許可を得てから行う。
 
 ## 変更記録
+
+- 2026-12-13: 未リリース中に Backend を Rust へ置き換える依頼に合わせ、[実装](../../../apps/backend/src/notification.rs) と [ルーター](../../../apps/backend/src/router.rs) に設計と作業項目を同期した。本人の端末登録と定期実行専用の配送権限を分離する。配信前の一括検証、固定本文、再送、lease と識別子は維持し、APNs 通信を `host/apns.ts` に残した。実機配信の確認は別に扱う。
 
 - 2026-12-06: invitation-hints タスク4.1で自動提案を削除した。旧端末登録の経路（8.5）は約束どおり終わり、`hosting_invitation_notification.test.sql` から旧経路の3件を外した（13件 → 10件）。
 

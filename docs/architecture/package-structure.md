@@ -8,16 +8,16 @@ free-time-matching/
 │   ├── backend/
 │   │   ├── README.md
 │   │   ├── package.json
-│   │   ├── scripts/normalize-generated-types.mjs
-│   │   ├── src/
-│   │   │   ├── Composition/createApp.ts
-│   │   │   ├── EntryPoint/index.ts
-│   │   │   └── Health/Presentation/healthRoute.ts
+│   │   ├── scripts/build-wasm.sh
+│   │   ├── Cargo.toml
+│   │   ├── Cargo.lock
+│   │   ├── host/                     # Workers、暗号、fetch、招待ページ
+│   │   ├── src/                      # Rust の機能とルーター
 │   │   ├── test/health.worker.test.ts
 │   │   ├── tsconfig.json
 │   │   ├── vitest.config.ts
-│   │   ├── cloudflare.config.ts
-│   │   └── worker-configuration.d.ts
+│   │   ├── vite.config.mts
+│   │   └── cloudflare.config.ts
 │   ├── ios/
 │   │   ├── Himatch.xcodeproj/
 │   │   ├── Himatch/
@@ -78,34 +78,17 @@ Backendはprivate workspaceとして登録し、iOSとAndroidはNode packageに�
 
 ## 実装時の配置規則
 
-Backendは`src/<Feature>/<Layer>/`、iOSは`Himatch/<Feature>/<Layer>/`、Androidは`app/src/main/java/<package>/<feature>/<layer>/`とします。
+Backendは`src/<feature>.rs` と `host/`、iOSは`Himatch/<Feature>/<Layer>/`、Androidは`app/src/main/java/<package>/<feature>/<layer>/`とします。
 機能を束ねる中間ディレクトリは設けません。
-BackendとiOSの機能、層、役割のpackage名はPascalCase（UpperCamelCase）、AndroidのJava/Kotlin package名はlowercaseに統一します。
+Rust のモジュールは snake_case、iOSの機能、層、役割のpackage名はPascalCase（UpperCamelCase）、AndroidのJava/Kotlin package名はlowercaseに統一します。
 役割名は `UseCase`、`Port`、`Mapper` のように単数形にします。
 `apps/backend`、`apps/ios`、`apps/android`、`src`、`docs`などの配置用ディレクトリと、pnpmのpackage識別子`@himatch/backend`はこの規則の対象外です。
 必要な役割だけを層の下に置き、以下の例を一括生成しません。
 
 ### Backend の例
 
-```text
-src/Hosting/
-├── Domain/
-│   └── Model/
-├── Application/
-│   ├── UseCase/
-│   └── Port/
-├── Presentation/
-│   ├── Handler/
-│   ├── Schema/
-│   └── Mapper/
-└── Infrastructure/
-    └── Repository/
-```
-
-受信 HTTP の Handler と公開 DTO の変換は Presentation の責務です。
-HTTP ごとの追加階層は、複数の通信方式を区別する必要が出てから検討します。
-アプリ全体の起動と組み立ては `EntryPoint/` と `Composition/` が所有します。
-Backend の最小 Worker では `EntryPoint/index.ts` が module export、`Composition/createApp.ts` が Hono と route の登録、`Health/Presentation/healthRoute.ts` が health 応答を所有します。
+`src/hosting.rs` がお誘いの入力、RPC 呼び出し、公開する項目の選択を所有します。外部との接続は `host/` に集約します。[依存関係](technology.md)を参照してください。
+公開の招待ページ、`apple-app-site-association`、招待ホストと API ホストの振り分けは `host/invite.ts` が Wasm の手前で扱います。
 Cloudflare 型の生成物 `.cloudflare/types/index.d.ts` は `cf workers types` が `cloudflare.config.ts` から生成し、追跡しません（CI は型検査の前に生成します）。
 
 ### iOS の例

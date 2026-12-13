@@ -18,7 +18,7 @@ kiro:
 
 ## Introduction
 
-iOS初版でSign in with Appleから得たSupabaseセッションを検証し、本人のプロフィール管理とアプリ内アカウント削除を提供する。
+iOS初版でSign in with Appleから得たSupabaseセッションを検証し、本人のプロフィール管理とアプリ内アカウント削除を提供する。STG では [DEBUG 限定のテストアカウント](../ios-staging-test-accounts/requirements.md) にも同じ JWT 検証を適用する。
 
 ## Boundary Context
 
@@ -57,13 +57,13 @@ iOS初版でSign in with Appleから得たSupabaseセッションを検証し、
 
 #### Acceptance Criteria
 
-1. When freshなApple authorization codeと冪等キーを伴う削除要求を受けた, the Backend shall 現在のSupabase本人とApple credentialのsubjectが一致することを確認する
+1. When freshなApple authorization codeと冪等キーを伴う削除要求を受けた, the Backend shall 新規受付の前に Supabase の利用者 ID と検証済み JWT の subject が一致し、その利用者の Apple identity の subject が Apple credential の subject と一致することを確認する
 2. If 再認証が不正、期限切れ、または別人である, the Backend shall 削除受付へ進まず401または403を返す
 3. When 削除を受理した, the Backend shall Apple token失効、Supabase Auth userのhard delete、プロフィールのcascade deleteを実行する
 4. If 同じ冪等キーで削除要求を再送した, the Backend shall 重複処理せず同じ受付結果を返す
 5. If Apple失効または後続削除が失敗した, the Backend shall 受付記録をactionRequiredとして保持し、通常プロフィールAPIへのアクセスを拒否する
 6. The Backend shall opaqueな状況照会tokenでaccepted、processing、completed、actionRequiredを区別して取得できるようにし、生tokenは保存しない
-7. The Backend shall ユーザー向けアカウント処理ではSupabaseの特権secretとApple署名鍵を削除用Adapterだけへ注入し、通常プロフィール処理へ渡さない。自動照合・通知の特権RPCはAutomaticScheduling/Notificationの独立したサーバー処理へ限定し、iOSへsecretを渡さない
+7. The Backend shall ユーザー向けアカウント処理ではSupabaseの特権secretとApple署名鍵を削除用Adapterだけへ注入し、通常プロフィール処理へ渡さない。通知配送の特権 RPC は独立した定期処理に限定し、iOS へ secret を渡さない
 
 ### Requirement 4: データ保護と検証可能性
 

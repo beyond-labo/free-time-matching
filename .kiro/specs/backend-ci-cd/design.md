@@ -21,6 +21,19 @@ kiro:
     - .kiro/specs/backend-user-account-management/requirements.md
     - .kiro/specs/backend-ci-cd/requirements.md
     - .kiro/specs/backend-ci-cd/brief.md
+    - apps/backend/Cargo.toml
+    - apps/backend/Cargo.lock
+    - apps/backend/scripts/build-wasm.sh
+    - apps/backend/scripts/setup-rust.sh
+    - apps/backend/src/lib.rs
+    - apps/backend/src/wasm.rs
+    - apps/backend/src/router.rs
+    - apps/backend/host/index.ts
+    - apps/backend/host/io.ts
+    - apps/backend/test/runtime.worker.test.ts
+    - scripts/terraform/check-plan.mjs
+    - .github/workflows/cd-backend-staging.yml
+    - .github/workflows/cd-backend-production.yml
     - apps/backend/package.json
     - apps/backend/cloudflare.config.ts
     - docs/operations/backend-ci-cd.md
@@ -34,7 +47,11 @@ kiro:
 
 ## Overview
 
-本設計は、既存の TypeScript/Hono Cloudflare Worker に、秘密情報なしで実行できる Backend PR CI、Cloudflare と Supabase の環境別 Terraform scaffold、Supabase migration/RLS の local CI、`main` から staging への自動配布、タグまたは手動実行から production への承認配布を追加する。
+CI と各 CD の runner は `scripts/setup-rust.sh` で同じツールを導入する。cf はカスタムビルドを実行しないため、package script と CD が `scripts/build-wasm.sh` で Rust から Wasm を生成してから cf を呼び、wasm-bindgen の接続コードと一緒に配布する。生成物は Git に保存しない。外部 I/O はイベントごとに分け、退会時の本人と毎分の配送に必要な操作だけ特権を許す。Rust の入力・出力とエラーは機能ごとに検証する。
+
+staging と production は保存した plan の JSON を Node.js で検査する。削除、置換、未知の操作、未完了の計画を拒否し、原文をログに出さない。Rust 版の失敗時は旧 Worker version に戻す。DB の定義と API の URL は変更しない。
+
+本設計は、既存の Rust/Wasm Cloudflare Worker に、秘密情報なしで実行できる Backend PR CI、Cloudflare と Supabase の環境別 Terraform scaffold、Supabase migration/RLS の local CI、`main` から staging への自動配布、タグまたは手動実行から production への承認配布を追加する。
 公開 API の hostname は Cloudflare Workers Custom Domain の `api-staging.beyond-labo.com` と `api.beyond-labo.com` に固定し、Terraform と cf の所有境界を明示して環境別 state と credential を分離する。
 
 実 Cloudflare/Supabase account、R2 bucket、GitHub Environment、secret、required reviewer の bootstrap は外部運用の責務であり、今回のローカル完了条件には含めない。初期 Terraform root は provider/state/環境境界と検証可能な scaffold のみを持ち、未決定の Cloudflare/Supabase resource は宣言しない。
@@ -120,7 +137,7 @@ flowchart LR
 - **CI/CD orchestration**: GitHub Actions が検証順、Environment approval、Terraform/cf の起動を所有する。
 - **Terraform**: environment ごとの root/state と将来の長寿命 Cloudflare resource を所有する。初期 root は provider と state 境界だけで、未決定 resource を作らない。
 - **cf**: `apps/backend/cloudflare.config.ts` の environment 設定に基づき Worker code、version、deployment、binding、Custom Domain、対応する自動 DNS/TLS を唯一所有する。
-- **Runtime**: `EntryPoint → Composition → Health/Presentation` の既存境界を維持する。CI/CD は runtime code に credential を渡さない。
+- **Runtime**: Worker の入口 `host/index.ts` が招待ページを扱い、API は Wasm の `src/router.rs` へ渡す境界を維持する。CI/CD は runtime code に credential を渡さない。
 - **Recovery**: deploy smoke failure は自動データ操作をせず、安定 Worker version の rollback を運用者が実施する。Terraform stateやSupabase migrationのrollbackとは別扱いにし、DB変更開始後はlinked migration履歴を確認する。
 
 ### Terraform Boundary
@@ -206,7 +223,7 @@ Workflow は step の環境変数へ必要な値だけをマッピングし、so
 #### Staging (`.github/workflows/cd-backend-staging.yml`)
 
 - `push` on `main` のみを通常 trigger とする。Backend CI 相当の verify job を同じ SHA で先に実行する。
-- 初回のみ運用担当者がaccount/zone/DNSの手動preflightを完了する。その後、`environment: staging`、`concurrency: backend-staging`、cancel-in-progressを用いるworkflowがverify → `terraform plan` → `terraform apply` → Supabase migrationとlinked履歴確認 → `pnpm exec wrangler deploy --env staging` → `GET $BACKEND_HEALTH_URL/healthz`の順を固定する。
+- 初回のみ運用担当者がaccount/zone/DNSの手動preflightを完了する。その後、`environment: staging`、`concurrency: backend-staging`、`cancel-in-progress: false` を用いるworkflowがverify → `terraform plan` → `terraform apply` → Supabase migrationとlinked履歴確認 → `pnpm run wasm` と `pnpm exec cf deploy --mode staging` → `GET $BACKEND_HEALTH_URL/healthz`の順を固定する。
 - 初回 deploy では Custom Domain の DNS/TLS 自動作成が完了してから health が安定するため、smoke は 5 秒 timeout、12 回、5 秒間隔で有限 retry する。
 - plan/apply は `backend-staging` concurrency 下で直列化し、state と plan file は artifact にしない。smoke failure は job を失敗させ、後続の自動変更を止める。
 
@@ -227,7 +244,7 @@ deploy 後 smoke が失敗した場合、workflow は自動でSupabaseなどのD
 | Layer | Choice / Version | Role | Notes |
 |---|---|---|---|
 | Package | pnpm workspace | install/scripts | root lockfile を frozen install |
-| Runtime | TypeScript/Hono/Cloudflare Workers | Backend | existing `/healthz` contract |
+| Runtime | Rust/Wasm/Cloudflare Workers | Backend | existing `/healthz` contract |
 | CI/CD | GitHub Actions | verify/deploy orchestration | GitHub-hosted, SHA pin |
 | IaC | Terraform + Cloudflare provider | long-lived resource/state boundary | env root と lockfile を分離 |
 | State | Cloudflare R2 S3-compatible backend | remote state | bucket bootstrap 外部、partial config |
@@ -311,7 +328,7 @@ infra/supabase/
 
 ### Worker Runtime
 
-既存の `EntryPoint`、`Composition`、`Health/Presentation` の責務と `/healthz` の `200 application/json` 固定 payload を維持する。workflow は runtime の内部層へ CI/CD credential を渡さない。
+Worker の入口 `host/index.ts` と Wasm の `src/router.rs` の責務と `/healthz` の `200 application/json` 固定 payload を維持する。workflow は runtime の内部層へ CI/CD credential を渡さない。
 
 ## System Flows
 

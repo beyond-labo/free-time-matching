@@ -33,19 +33,19 @@ kiro:
   - _Depends: backend-hosting 4_
 
 - [x] 2. 配送の Worker と端末 API を通知のモジュールにする
-- [x] 2.1 配送の Worker を汎用の名前と本文の表へ移す
-  - `DeliverSchedulingNotifications`・`dispatchSchedulingNotifications` を `DeliverNotifications`・`dispatchNotifications` へ改め、新 RPC を使う。種類 `hosting_invitation` の固定本文と、APNs ペイロードの独自キー `kind`・`recipientId` を加え、未知の種類は送らない。
-  - 完了条件: Worker テストで、新 RPC 名、固定本文、独自キー、未知の種類を送らないこと、資格情報なしで取り出さないこと、ログにトークンの全体が出ないことが通る。
+- [x] 2.1 配送の制御と固定本文を Rust の通知モジュールに置く
+  - `src/notification.rs` が配送の取得・検証・結果の記録を行い、`host/apns.ts` が署名・送信する。種類 `hosting_invitation` の固定本文と独自キー `kind`・`recipientId` を使い、未知の種類は送らない。
+  - 完了条件: Rust と Worker のテストで、配送 RPC 名、固定本文、独自キー、未知の種類を送らないこと、資格情報なしで取り出さないこと、ログにトークンの全体が出ないことが通る。
   - _Requirements: 1.5, 4.1, 4.3, 4.4, 4.5, 5.1, 5.2, 5.3_
   - _Depends: 1.2_
 - [x] 2.2 端末 API を作る
-  - `PUT /v1/notifications/device` を Notification モジュールの route と Repository で作り、`createApp` に載せる。
-  - 完了条件: Worker テストで、入力の検証、認証、退会手続き中の 403、`no-store`、応答に他の機能の状態がないことが通る。
+  - `PUT /v1/notifications/device` を `src/router.rs` に登録し、`notification::handle` から本人 JWT を使って `notification_device` を呼ぶ。
+  - 完了条件: Rust と Worker のテストで、入力の検証、認証、退会手続き中の 403、`no-store`、応答に他の機能の状態がないことが通る。
   - _Requirements: 3.1, 3.6, 3.7_
   - _Depends: 1.1_
-- [x] 2.3 定期実行を配送（毎分）と自動提案の tick（15分）に分ける
-  - `wrangler.jsonc` の cron を2つにし、`scheduled()` が `controller.cron` で振り分ける。どちらかの失敗が他方を止めない。
-  - 完了条件: Worker テストで、振り分けと独立した失敗の扱いが通る。
+- [x] 2.3 定期実行を毎分の通知配送に限定する
+  - `wrangler.jsonc` と `host/index.ts` で `* * * * *` のみを受け付ける。移行中に分けていた自動提案の定期処理は invitation-hints タスク4.2で削除した。
+  - 完了条件: Worker のテストで、毎分の配送、未知の cron の拒否、配信に必要な設定がないときに取り出さないことを確認する。
   - _Requirements: 4.1, 2.1_
   - _Depends: 2.1_
 
@@ -68,11 +68,11 @@ kiro:
   - `HimatchApp` の AppDelegate、`AppRuntime`・`AppCompositionRoot` の組み立て、設定シートの区分の差し替え、サインアウト・失効・切替・削除の受付での `disable`、起動・サインイン・フォアグラウンドでの `synchronize`、開封の購読と `NotificationRouting`（`hosting_invitation` → お知らせ）を入れる。`schedulingEffects` から push の処理を外す。
   - 完了条件: Reducer テストで、4つの契機での停止、開封で受信者が違えば画面を開かないこと、受信者が一致すれば再取得してお知らせを開くことが通る。Simulator で `simctl push` の通知を開いてお知らせが開き、異常終了しないことを確かめる。
   - _Requirements: 6.4, 6.5, 6.6, 7.1, 7.2, 7.4_
-  - 残り: Simulator で `simctl push` の通知を開く確認。サインインが Sign in with Apple だけのため、本物のアカウントでサインインできる環境で行う（research.md）。
+  - 残り: Simulator で `simctl push` の通知を開く確認。[STG の DEBUG テストユーザー](../../../docs/operations/staging-test-accounts.md) を使える。実機の APNs 配信確認とは区別する。
   - _Depends: 3.3_
 
 - [x] 4. 移行の手順と文書を整え、通しで確認する
-  - 配備順（migration → Worker）とロールバックの条件を `docs/operations/` の手順に書き、`docs/architecture/api-contracts.md` に端末 API を加える。ローカル DB に migration を当てて全 pgTAP、Worker の typecheck とテスト、iOS のテストを流す。
+  - 配備順（migration → Worker）とロールバックの条件を `docs/operations/` の手順に書き、`docs/architecture/api-contracts.md` に端末 API を加える。ローカル DB に migration を当てて全 pgTAP、Rust の単体テスト、Wasm ビルド、ホストの型検査と Worker のテスト、iOS のテストを流す。
   - STG での2アカウントの受信と実機の開封は、配備の許可を得てから行い、未実施なら成功と記録しない。
   - 完了条件: 文書が更新され、ローカルの検証結果が research.md に記録されている。
   - _Requirements: 8.4_

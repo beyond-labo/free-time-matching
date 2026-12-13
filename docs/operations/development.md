@@ -28,9 +28,10 @@ schema変更は新しいmigrationとして追加し、適用済みmigrationを�
 
 ## Backend の build と test
 
-Node.js と pnpm を用意し、リポジトリルートで実行します。
+Node.js 24、pnpm 11.0.4 と rustup を用意し、リポジトリルートで実行します。
 
 ```sh
+bash apps/backend/scripts/setup-rust.sh
 pnpm install --frozen-lockfile
 pnpm --dir apps/backend types
 pnpm --dir apps/backend typecheck
@@ -39,8 +40,8 @@ pnpm --dir apps/backend build
 ```
 
 `types` は `cf workers types` で `apps/backend/.cloudflare/types/index.d.ts`（Git 管理外）を生成します。`typecheck` の前に実行します。
-`test` は Cloudflare Workers Runtime 相当で `GET /healthz` の status、JSON content type、固定 payload、内部情報非公開、未定義 route の 404 を確認します。
-`build` は `cf deploy --dry-run` を staging と prod の両モードで実行する bundle・設定の検査で、実 Cloudflare deploy は行いません。Cloudflare の操作は `cf`（`apps/backend` の devDependency）で行い、Wrangler は使いません。
+`test` は Rust 単体テストと Wasm のビルド後に Cloudflare Workers Runtime 相当で `GET /healthz` の status、JSON content type、固定 payload、内部情報非公開、未定義 route の 404 を確認します。
+`build` は Wasm をビルドしてから `cf deploy --dry-run` を staging と prod の両モードで実行する bundle・設定の検査で、実 Cloudflare deploy は行いません。Cloudflare の操作は `cf`（`apps/backend` の devDependency）で行い、Wrangler は使いません。
 
 Backend の現在の実装範囲はhealth、Supabase JWT検証、本人プロフィール、アカウント削除です。
 Terraform環境scaffoldとGitHub Actions CI/CDは実装済みですが、実apply/deployにはR2 bucket、Cloudflare token、GitHub Environmentの外部bootstrapが必要です。

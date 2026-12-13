@@ -9,6 +9,9 @@ sources:
     title: Backend 友達関係調査
 kiro:
   depends_on:
+    - apps/backend/src/router.rs
+    - apps/backend/host/io.ts
+    - apps/backend/src/friendship.rs
     - .kiro/specs/invitation-hints/design.md
     - .kiro/specs/notification/design.md
     - .kiro/specs/backend-safety/design.md
@@ -28,7 +31,7 @@ kiro:
 
 ## Overview
 
-Backend Friendship を友達コード、申請、成立済み関係の正本とする。HTTP 層は JWT の actor と入力を UseCase へ渡し、Supabase Repository は利用者 JWT 付き RPC を呼ぶ。RPC は `auth.uid()` を actor として複数行の遷移を原子的に実行する。iOS は FriendshipClient を介して snapshot を AppFeature へ投影する。
+Backend Friendship を友達コード、申請、成立済み関係の正本とする。Rust のルーターが検証済みの本人 ID と入力を `friendship::handle` に渡し、`Io` を通して利用者 JWT 付き RPC を呼ぶ。RPC は `auth.uid()` を actor として複数行の遷移を原子的に実行する。iOS は FriendshipClient を介して snapshot を AppFeature へ投影する。
 
 ## Goals / Non-Goals
 
@@ -61,29 +64,16 @@ Backend Friendship を友達コード、申請、成立済み関係の正本と�
 
 ## Architecture
 
-```mermaid
-graph LR
-    IOS[iOS Friendship Adapter] --> Routes[Friendship Routes]
-    Routes --> UseCase[Manage Friendships]
-    UseCase --> Repository[Friendship Repository]
-    Repository --> RPC[Supabase RPC]
-    RPC --> Tables[Friendship Tables]
-    RPC --> Profiles[User Profiles]
-```
-
-依存方向は Presentation → Application → Domain、Infrastructure → Application / Domain、Composition → 全境界とする。DB は API の内部実装であり iOS へ行型を公開しない。
+`src/router.rs` が本人認証後に `src/friendship.rs` を呼ぶ。コードの正規化、発行規則、操作の選択と公開項目の投影を Rust に置き、乱数生成・ハッシュ計算・ネットワーク要求は `Io` 経由で Worker ホストに委ねる。iOS へ DB の行型を公開しない。
 
 ## File Structure Plan
 
 ```text
-apps/backend/src/Friendship/
-├── Domain/Model/Friendship.ts
-├── Application/Port/FriendshipRepository.ts
-├── Application/UseCase/ManageFriendships.ts
-├── Infrastructure/Repository/SupabaseFriendshipRepository.ts
-└── Presentation/FriendshipRoutes.ts
-apps/backend/test/friendship.worker.test.ts
-supabase/migrations/*_friendship.sql
+apps/backend/src/router.rs
+apps/backend/src/friendship.rs
+apps/backend/host/io.ts
+apps/backend/test/runtime.worker.test.ts
+supabase/migrations/202609230001_friendship.sql
 supabase/tests/friendship.test.sql
 apps/ios/Himatch/Friendship/
 ├── Application/Port/FriendshipClient.swift
@@ -99,17 +89,18 @@ apps/ios/HimatchTests/Infrastructure/BackendAdapterTests.swift
 sequenceDiagram
     participant App as iOS App
     participant API as Friendship API
-    participant UseCase as Manage Friendships
+    participant UseCase as friendship.rs
     participant DB as Supabase RPC
     App->>API: GET friendships
     API->>UseCase: snapshot actor token
     UseCase->>DB: read snapshot
     alt active code absent
         UseCase->>UseCase: generate random code and hash
-        UseCase->>DB: rotate code
-        UseCase->>DB: read snapshot
+        UseCase->>DB: ensure_friend_invite_code
     end
-    DB-->>App: code friends incoming outgoing
+    DB-->>UseCase: snapshot
+    UseCase-->>API: project public fields
+    API-->>App: code friends incoming outgoing
 ```
 
 承認 RPC は pending/version/actor を検証し、申請更新と unordered pair の友達作成を一つのトランザクションで行う。
@@ -118,28 +109,17 @@ sequenceDiagram
 
 | Component | Domain/Layer | Intent | Req Coverage | Key Dependencies | Contracts |
 |---|---|---|---|---|---|
-| ManageFriendships | Application | 発行、解決、遷移、再送を調整 | 1.1-4.5 | Repository P0 | Service |
-| SupabaseFriendshipRepository | Infrastructure | RPC DTO と Domain を変換 | 1.1-4.5 | Supabase REST P0 | Service |
-| FriendshipRoutes | Presentation | JWT、HTTP schema、error envelope | 1.4, 2.1-4.5 | Auth P0 | API |
+| `friendship::handle` | Application | 発行、解決、遷移、再送を調整 | 1.1-4.5 | Io P0 | Service |
+| `friendship::snapshot` | Infrastructure | RPC DTO と Domain を変換 | 1.1-4.5 | Supabase REST P0 | Service |
+| `router.rs` | Presentation | JWT、HTTP schema、error envelope | 1.4, 2.1-4.5 | Auth P0 | API |
 | Friendship RPC | Data | actor 認可と原子的遷移 | 1.2, 2.2-4.5 | auth.uid P0 | State |
 | BackendFriendshipAdapter | iOS Infrastructure | API と iOS model を変換 | 5.1-5.6 | URLSession P0 | Service |
 
-### ManageFriendships
+### コードの発行と解決
 
-**Contracts**: Service [x] / API [ ] / Event [ ] / Batch [ ] / State [ ]
+- `friendship::handle` は `friendship_snapshot` に有効なコードがなければ `ensure_friend_invite_code` を呼ぶ。DB がロック取得後に再確認し、同時初回取得でコードが上書きされることを防ぐ。明示的な再発行時だけ `rotate_friend_invite_code` を使う。
+- コードは `HIMA-` に続けて英数字の候補32文字から選んだ4文字を4組、ハイフンで区切る。入力は前後の空白を取り大文字にし、SHA-256 を解決キーとする。
 
-```typescript
-interface FriendshipService {
-  snapshot(actorId: string, accessToken: string): Promise<FriendshipSnapshot>;
-  rotateCode(actorId: string, accessToken: string): Promise<FriendshipSnapshot>;
-  resolveCode(actorId: string, accessToken: string, code: string): Promise<FriendProfile>;
-  sendRequest(actorId: string, accessToken: string, input: SendRequestInput): Promise<FriendshipSnapshot>;
-  transitionRequest(actorId: string, accessToken: string, input: TransitionInput): Promise<FriendshipSnapshot>;
-  removeFriend(actorId: string, accessToken: string, input: RemoveFriendInput): Promise<FriendshipSnapshot>;
-}
-```
-
-- code は `HIMA-` と Crockford Base32 相当のランダム 16 文字で表現し、正規化後の SHA-256 を解決キーにする。
 - code の有効期限は発行から7日。snapshot は有効コードがなければ発行してから返す。
 - operation ID は各 mutation の idempotency key とし、operation kind と対象・expected version に拘束する。同一 actor / operation ID は advisory lock で直列化し、別対象への再利用を競合にする。version は optimistic concurrency token とする。
 
@@ -185,7 +165,7 @@ snapshot は `inviteCode`、`friends`、`incomingRequests`、`outgoingRequests` 
 - `invite_code_unavailable`: 404。コードの具体的理由を返さない。
 - `friendship_conflict`: 409。iOS は snapshot を再取得する。
 - `friendship_unavailable`: 404。当事者でない対象や存在しない対象を区別しない。
-- `invalid_friendship_request`: 400。UUID、version、code 形式の構文不正。
+- `invalid_friendship_request` は UUID・version、`invalid_invite_code` はコード形式の不正を400で返す。
 - 認証・削除中・一時障害は既存 envelope を再利用する。
 
 ## Testing Strategy
@@ -201,4 +181,4 @@ snapshot は `inviteCode`、`friends`、`incomingRequests`、`outgoingRequests` 
 - code plaintext は所有者への応答と入力時だけ扱い、ログ・error・他者 snapshot へ出さない。
 - code hash lookup、actor authorization、profile join は DB 関数内で行う。
 - API は request body の user ID を受け取らない。
-- Safety block が本番化された時点で resolve/send RPC の再検証を必須とする。
+- Safety のブロック条件が変わる場合は resolve/send RPC を再検証する。

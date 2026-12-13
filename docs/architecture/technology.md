@@ -11,19 +11,19 @@ Backend の内部型を共有せず、Backend 所有の OpenAPI を公開契約�
 
 | 項目 | 方針 | 現在の状態 |
 | --- | --- | --- |
-| Backend | TypeScript、Hono、Cloudflare Workers、Clean Architecture | `GET /healthz`に加え、Supabase JWT検証、プロフィール、アカウント削除を導入。実deployは外部設定待ち |
+| Backend | Rust/Wasm、Cloudflare Workers | TypeScript は Workers の接続・通信・暗号処理を担当。旧版の STG 検証と新しい版の配備を区別する |
 | iOS | Swift 6、SwiftUI、最低 iOS 17。TCA＋Clean Architecture。テストは Swift Testing | TCA 1.26.1、supabase-swift固定版、Appleのみの認証・プロフィール・削除境界を導入 |
 | Android | AGP 9.4.0、AGP内蔵Kotlin 2.2.10、Jetpack Compose、最低API 26。Clean Architecture | CI/CD用の最小アプリとJVM単体テストを導入。製品機能は未導入 |
 | パッケージ管理 | Backend はpnpm、iOSはSwift Package Manager、AndroidはGradle Wrapper | AndroidはGradle 9.6.0とCompose BOM 2026.08.00を固定 |
 | API | Backend の HTTP スキーマから OpenAPI を生成 | 未実装 |
 | 利用側 | 固定した契約からクライアントを生成 | 生成ツールは未選定 |
-| DB / Auth | Supabase Postgres / Auth | ユーザープロフィール、RLS、Apple認証セッション、アカウント削除に採用。その他の業務データは未確定 |
-| 非同期処理 | Outbox、SQS、通知 Worker を想定 | 実行基盤と配信保証は未設計 |
-| IaC | Terraform、Cloudflare provider、R2 remote state | staging/production別rootとpartial backendを導入。未決定のCloudflare resourceは未宣言 |
+| DB / Auth | Supabase Postgres / Auth | 本人 JWT、RLS、業務 RPC を使用 |
+| 非同期処理 | Worker Cron と APNs | 毎分の配送と DB のリースを使用 |
+| IaC | Terraform、Cloudflare と Supabase provider、R2 remote state | 環境別 root を用意。管理対象の resource 宣言は0件 |
 | CI/CD | GitHub Actions | iOS/AndroidのCI/CDに加え、Backend secretless CI、staging自動配布、production承認配布workflowを導入 |
 
-Backend は Hono、Cloudflare Workers Vitest plugin、`jose`を導入し、依存バージョンを`apps/backend/package.json`と`pnpm-lock.yaml`に固定します。
-Supabase access JWTはWorkerがJWKSで検証し、通常のプロフィール操作はpublishable keyと利用者JWTをPostgRESTへ渡してRLSを適用します。ユーザー向けアカウント処理の特権secretとApple署名鍵は削除Adapterへ隔離します。自動照合と通知配送は独立したサーバー処理でサービス専用RPCを呼び、通常の本人Repositoryへsecretを渡しません。`sb_secret_*`はJWTではないため`apikey`だけへ送り、利用者JWTのBearerとは区別します。
+Backend の Rust 依存は Cargo.lock、Workers アダプターの jose、Vitest、cf と Vite は pnpm-lock.yaml に固定します。
+Supabase access JWTはWorkerがJWKSで検証し、通常のプロフィール操作はpublishable keyと利用者JWTをPostgRESTへ渡してRLSを適用します。ユーザー向けアカウント処理の特権secretとApple署名鍵は削除Adapterへ隔離します。通知配送は独立したサーバー処理でサービス専用RPCを呼び、通常の本人Repositoryへsecretを渡しません。`sb_secret_*`はJWTではないため`apikey`だけへ送り、利用者JWTのBearerとは区別します。
 HTTP スキーマライブラリ、生成ツール、OpenAPI 公開は後続仕様で決めます。
 Workerのscript/version/deployment/bindingとCustom Domainはcf（`apps/backend/cloudflare.config.ts`）、将来の長寿命resourceとaccount/zone policyはTerraformを唯一の所有者とし、同じresourceを二重管理しません。
 `api-staging.beyond-labo.com`と`api.beyond-labo.com`に対応するDNS、Workers Route、Custom Domain、TLS証明書はTerraformへ重複定義しません。
@@ -34,7 +34,7 @@ TCA の採用方針と具体的なリリースバージョンの選定を分け�
 
 ## 層名と役割名
 
-層名は Backend と iOS ともに `Domain / Application / Presentation / Infrastructure` とします。
+層名は iOS では `Domain / Application / Presentation / Infrastructure` とします。
 依存の組み立ては `Composition` またはアプリ起動部分が所有します。
 
 | 名前 | 意味 | 使用方針 |
@@ -53,24 +53,9 @@ TCA の採用方針と具体的なリリースバージョンの選定を分け�
 
 ## Backend の配置と依存
 
-```text
-Presentation → Application → Domain
-Infrastructure → Application / Domain の Port
-Composition → 各実装を接続
-```
+2026-12-13 の置換で [Rust Worker](../../apps/backend/README.md) を採用しました。機能ごとの処理は単一の Rust モジュールにまとめ、処理の規模に合わせて入力の検査、業務判断、DB に渡す値と公開する値の変換を関数や型で分けます。層ごとに1個の型だけを置くディレクトリは作りません。
 
-受信 HTTP は各機能の `src/<Feature>/Presentation/` に置きます。
-ルート、Handler、公開スキーマ、レスポンス変換を機能内で所有します。
-全体の起動処理は機能のルート登録を組み立てるだけにし、業務判断を持ちません。
-HTTP が必要な最初の機能を実装するときにディレクトリを作成します。
-
-外部 API や DB への接続は `src/<Feature>/Infrastructure/` に置きます。
-複数機能で実際に利用する通信基盤のみ、全体の技術基盤へ抽出します。
-Domain と Application は HTTP スキーマ、DB レコード、外部 SDK を import しません。
-
-Clean Architecture の依存規則と、境界を越えるデータを内側に適した形式へ変換する考え方を適用しています。
-層名と配置の具体形は、このプロジェクトの決定です。
-[原典](https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html)
+`host/index.ts` → `src/wasm.rs` → `src/router.rs` → 各機能の順に呼び出し、外部操作は Rust の `Io` を介して `host/io.ts` に渡します。Workers の型や秘密値を業務処理に渡しません。機能は HTTP に返す項目を選び、DB の行全体をそのまま返しません。Supabase の RLS と RPC による本人確認・競合処理を維持します。
 
 ## iOS
 

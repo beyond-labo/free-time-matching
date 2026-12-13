@@ -15,6 +15,9 @@ sources:
     title: お誘いのヒントのプロトタイプ
 kiro:
   depends_on:
+    - apps/backend/src/hints.rs
+    - apps/backend/src/router.rs
+    - apps/backend/host/index.ts
     - .kiro/specs/invitation-hints/requirements.md
     - .kiro/specs/invitation-hints/research.md
     - .kiro/steering/product.md
@@ -32,7 +35,7 @@ kiro:
 
 ## Overview
 
-ホームの誘うカードに、ホストの暇と友達の暇が重なる時間を「合いそう」として示す。Backend の `InvitationHints` モジュールが、照合専用の DB 関数で重なりを計算し、本人宛ての投影だけを返す。iOS は既存の誘うカード、時間候補、お誘い作成画面を使い、ヒントは選択済みの初期値を作るだけにする。
+ホームの誘うカードに、ホストの暇と友達の暇が重なる時間を「合いそう」として示す。Backend の Rust モジュール `hints`が、照合専用の DB 関数で重なりを計算し、本人宛ての投影だけを返す。iOS は既存の誘うカード、時間候補、お誘い作成画面を使い、ヒントは選択済みの初期値を作るだけにする。
 同じ仕様の中で、暇の意味づけの確認を記録し、自動提案を DB・Worker・iOS から削除する。削除は notification と backend-safety の移行が適用済みであることを、migration の中で確かめてから行う。
 
 ### Goals
@@ -52,7 +55,7 @@ kiro:
 
 - 重なりの計算と投影の DB 関数 `public.invitation_hints()`、意味づけの確認 `public.availability_meaning_acknowledge()`、評価の集計表とビュー。
 - `user_profiles.availability_meaning_acknowledged_at` 列と、その初期値の規則。
-- Worker の `InvitationHints` モジュール（`GET /v1/invitation-hints`、`POST /v1/invitation-hints/acknowledgement`）と、旧自動提案 API の終了応答。
+- Worker の `hints` モジュール（`GET /v1/invitation-hints`、`POST /v1/invitation-hints/acknowledgement`）と、旧自動提案 API の撤去。
 - iOS の `InvitationHints` モジュール: ヒントの取得、誘うカードの「合いそう」の区分、時間候補へのヒントの追加、意味づけの説明（i ボタンのポップオーバーと1度だけの確認）、デモ。
 - 自動提案の削除（migration、Worker の `AutomaticScheduling` モジュール、iOS の `AutomaticScheduling` モジュールと関連の画面・状態・テスト）。
 
@@ -104,7 +107,7 @@ graph TB
 | Layer | Choice | Role |
 |---|---|---|
 | Data | Supabase Postgres、multirange | 重なりの計算、確認の列、評価の集計、自動提案の削除 |
-| Backend | Hono on Cloudflare Workers | ヒントと確認の API、旧 API の終了応答 |
+| Backend | Rust/Wasm on Cloudflare Workers | ヒントと確認の API、旧経路の 404 |
 | iOS | SwiftUI、TCA | 取得と状態、誘うカードと時間候補、説明、デモ |
 
 ## File Structure Plan
@@ -114,12 +117,8 @@ supabase/migrations/202612070004_invitation_hints.sql             # 確認の列
 supabase/migrations/202612070005_remove_automatic_scheduling.sql  # 前提の確認、ラッパーの撤去と改名の復元、自動提案の削除
 supabase/tests/invitation_hints.test.sql
 supabase/tests/remove_automatic_scheduling.test.sql
-apps/backend/src/InvitationHints/
-├── Domain/InvitationHint.ts
-├── Application/Port/InvitationHintRepository.ts
-├── Infrastructure/Repository/SupabaseInvitationHintRepository.ts
-└── Presentation/InvitationHintRoutes.ts       # ヒント・確認
-apps/backend/test/invitation-hints.worker.test.ts
+apps/backend/src/hints.rs                     # ヒント取得、確認、公開項目の検証と Rust 単体テスト
+apps/backend/test/runtime.worker.test.ts       # 認証と Worker の応答
 apps/ios/Himatch/InvitationHints/
 ├── Domain/Model/InvitationHint.swift          # InvitationHint、HintSnapshot
 ├── Domain/Policy/InvitationHintPolicy.swift   # 「合いそう」の3件、時間候補の2件
@@ -136,9 +135,8 @@ apps/ios/HimatchTests/InvitationHints/InvitationHintTests.swift
 ### Modified Files
 
 - Backend
-  - `apps/backend/src/Composition/createApp.ts` — ヒントの route を載せ、自動提案の依存と route を外す。
-  - `apps/backend/src/EntryPoint/index.ts`・`cloudflare.config.ts`（当時は `wrangler.jsonc`） — 自動提案の tick と `*/15` の cron を外す（配送の毎分だけ残る）。
-  - `apps/backend/src/AutomaticScheduling/**`、`apps/backend/test/automatic-scheduling.worker.test.ts` — 削除。
+  - `apps/backend/src/router.rs` は本人確認後に `hints::handle` を呼ぶ。旧自動提案の経路は登録しない。
+  - `apps/backend/host/index.ts`・`cloudflare.config.ts` の定期処理は毎分の通知配送だけにする。
 - iOS
   - `Hosting/Domain/TimeCandidatePolicy.swift` — `TimeCandidate.Kind.hint(friendID:)` と、ヒントを先頭に置く引数を加える。
   - `App/Presentation/Home/HomeSectionViews.swift`・`HomeDashboard.swift`・`HomeView.swift` — 「合いそう」の区分、提案の件数・予定・デモの除去。
@@ -174,11 +172,11 @@ sequenceDiagram
 |---|---|---|---|
 | 1.1–1.4 | 対象 | HintStore | `invitation_hints` |
 | 2.1–2.6 | 計算 | HintStore | `invitation_hints` |
-| 3.1–3.5 | 取得とプライバシー | HintStore、InvitationHintRoutes | `GET /v1/invitation-hints` |
+| 3.1–3.5 | 取得とプライバシー | HintStore、`hints::handle` | `GET /v1/invitation-hints` |
 | 4.1–4.9 | 表示 | MatchHintSection、InvitationHintPolicy、AppFeature | `HintSnapshot` |
 | 5.1–5.4 | ヒントからのお誘い | HomeInviteSelection、Composer、BackendHostingAdapter | `origin: "hint"` |
 | 6.1–6.6 | 意味づけ | AvailabilityMeaning・Prompt、InfoButton、HintStore | `availability_meaning_acknowledge` |
-| 7.1–7.6 | 自動提案の削除 | RemovalMigration、Worker、iOS | 削除 migration、終了応答 |
+| 7.1–7.6 | 自動提案の削除 | RemovalMigration、Worker、iOS | 削除 migration、旧経路の 404 |
 | 8.1–8.3 | 評価 | HintMetrics | `invitation_hint_daily`、`invitation_hint_metrics` |
 | 9.1–9.2 | デモ | HimatchPrototypeScenario | `#if DEBUG` |
 
@@ -233,7 +231,7 @@ public.availability_meaning_acknowledge() returns jsonb   -- {"acknowledged": tr
 
 ### Backend
 
-#### InvitationHintRoutes
+#### `hints::handle`
 
 | Method | Endpoint | Request | Response | Errors |
 |---|---|---|---|---|
@@ -243,14 +241,9 @@ public.availability_meaning_acknowledge() returns jsonb   -- {"acknowledged": tr
 - 全ての応答を `Cache-Control: private, no-store` で返し、ヒントの区間と友達の識別子をログに出さない（3.4）。
 - 旧自動提案の経路は消し、未定義の経路と同じ 404 を返す（7.5）。API は未公開のため専用の終了応答を置かない。旧 iOS の Adapter は 404 を「利用できません」として扱うため、異常終了しない。
 
-```typescript
-interface InvitationHint { friend: { id: string; nickname: string; iconKey: string }; start: string; end: string }
-interface InvitationHintSnapshot { acknowledged: boolean; hints: readonly InvitationHint[] }
-interface InvitationHintRepository {
-  load(actorId: string, token: string): Promise<InvitationHintSnapshot>;
-  acknowledge(actorId: string, token: string): Promise<{ acknowledged: true }>;
-}
-```
+- 取得時は本人 JWT で `invitation_hints` を1回だけ呼ぶ。日次集計があるため、新旧処理の比較で同じ要求を二重に送信しない。
+- `project` が名前付きの項目から `Snapshot`・`Hint`・`Friend` を組み立て、UUID と区間の順序を確認する。開始・終了は UTC のミリ秒表記にそろえる。未確認なのにヒントが含まれるなどの不正な応答は 503 とし、部分的な結果も返さない。
+- 確認は `availability_meaning_acknowledge` を本人の権限で呼び、`acknowledged` が true の場合だけ成功とする。
 
 ### iOS
 
@@ -329,7 +322,7 @@ enum InvitationHintPolicy {
   - 応答の項目に暇の一覧・カテゴリ・重ならない区間がない。暇・お誘い・友達が変わらない。
   - 既存の行は未確認、新しいプロフィールは確認済み、確認の冪等性。集計に個人の値がない。
 - SQL（`remove_automatic_scheduling.test.sql`）: 前提がなければ止まる。適用後に `scheduling_*` の表と関数がない。8つの関数が元の名前で動き、権限が元どおり。暇の加減算、お誘いの作成・返事・取消、申請・承認・解除の既存テストが通る。ブロックの拒否が続く。
-- Worker: 応答の形と `no-store`、ログに区間がない、旧経路が 404、cron が配送だけになる。
+- Rust（`src/hints.rs`）・Worker（`test/runtime.worker.test.ts`）: 応答の形と `no-store`、ログに区間がない、旧経路が 404、cron が配送だけになる。
 - iOS
   - `InvitationHintPolicy`: 3件・2件の上限、開始の順、終わったヒントの除外、承認済みでない相手の除外。
   - `TimeCandidatePolicy`: ヒントが先頭で既存の候補が残る。ヒントと同じ区間のあなたの暇は出ない。ヒントがなければ従来どおり。

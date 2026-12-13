@@ -50,7 +50,7 @@ Workers の `performance.now()` は本番 runtime で I/O のない CPU 処理�
 | --- | --- | --- |
 | 不要な直列処理 | Worker の新規登録は単一 DB 往復。iOS は PUT/DELETE の後に一覧 GET を直列実行 | iOS interval と Worker trace を request ID で対照し、後続 GET の遅延を測る。保存済み DTO とローカル一覧を安全に合成できる契約へ変更するまでは GET を省かない |
 | 重複認証 | iOS は保存前に SDK の現在 session を確認、Worker は署名と claims を検証、DB は利用者JWT/RLS を適用 | Auth SDK が期限切れで refresh する時と通常時を分けて測る。認可境界は削らない |
-| コールドスタート/JWKS | `createApp` は依存を初回要求時に構築し、JWKS は必要時 fetch | 初回・継続、JWKS fetch有無を Traces で比較 |
+| コールドスタート/JWKS | Wasm はモジュール初期化時に読み込み、JWT 検証器は環境ごとに遅延生成し、JWKS は必要時 fetch | 初回・継続、JWKS fetch有無を Traces で比較 |
 | 接続再利用 | iOS は `URLSession.shared`、Worker は標準 `fetch` を使用 | DNS/TCP/TLS の再使用率を `URLSessionTaskMetrics` と Workers fetch span で確認 |
 | リージョン | Worker の colo は trace 属性で観測可能、Supabase Project の実リージョンはこの調査では未確認 | colo と Project リージョンを同時に記録し、遠距離往復なら配置を検討 |
 | timeout/retry | iOS は `URLSession.shared` の既定値、WorkerのSupabase呼出しは単発 `fetch` | p95/p99 と失敗率を実測後に制限時間を設定。書込の自動再送はUUID再送契約の検証後に検討 |

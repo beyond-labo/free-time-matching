@@ -15,16 +15,15 @@ kiro:
     - .kiro/specs/invitation-hints/design.md
     - .kiro/specs/notification/design.md
     - .kiro/specs/backend-safety/design.md
-    - apps/backend/src/Availability/Presentation/AvailabilityRoutes.ts
-    - apps/backend/src/Availability/Infrastructure/Repository/SupabaseAvailabilityRepository.ts
+    - apps/backend/src/availability.rs
     - supabase/migrations/202609250001_availability.sql
     - supabase/tests/availability.test.sql
-    - apps/backend/test/availability.worker.test.ts
+    - apps/backend/test/runtime.worker.test.ts
 ---
 
 ## 第一段階での適用（2026-12-06 改訂）
 
-本人限定APIとRLS、旧shareOnHostingの入力互換性を維持する。ヒントの照合は invitation-hints の `public.invitation_hints()` が読み取りだけで行い、暇のAPIとテーブルは変えない。自動提案が加えた union・subtract のラッパーは invitation-hints の削除 migration で外し、元の関数へ戻す。
+本人限定APIとRLS、旧shareOnHostingの入力互換性を維持する。ヒントの照合は invitation-hints の `public.invitation_hints()` が暇を読み、該当時だけ日次集計を更新する。暇の変更は行わない。自動提案用のラッパーは削除済み。
 
 第一段階の方針は [ロードマップ](../../steering/roadmap.md) の「誘いの後押し」とし、自動提案（automatic-friend-scheduling）は置換済みである。新しい設計と実装計画は [お誘いのヒント](../invitation-hints/design.md)、[通知](../notification/design.md)、[Backend ブロック・通報](../backend-safety/design.md) を正本とする。既存タスクのチェックは記載された既存契約の証拠であり、ヒント・通知・安全の新しい達成を示さない。
 
@@ -40,7 +39,7 @@ kiro:
 - [ ] 2. create-only replay/conflict と同時性を永続化境界で補強する
   - 同じ actor・同じ UUID・同じ全 payload の再送を同じ DTO で返し、異なる payload を `availability_conflict` として既存行を変更せず返す。
   - 別 actor の UUID の存在を列挙せず、旧ID指定PUTで異なる UUID の時間重複は exclusion constraint の conflict として扱う。
-  - lookup と create の競合窓を実 Supabase で再現し、必要な場合は安全な SQL/RPC または error mapping を追加する。
+  - 同時作成と制約競合後の本人再照会を実 Supabase で再現し、必要な場合は安全な SQL/RPC または error mapping を追加する。
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6_
   - _Boundary: AvailabilityRepository, AvailabilityInfrastructure_
   - _Depends: 1_
@@ -60,7 +59,7 @@ kiro:
   - _Boundary: AvailabilityObservability, SharedErrorHandling_
 
 - [ ] 5. Backend API の実行証拠と未検証範囲を確定する
-  - route/auth tests、pgTAP、typecheck、build を実行し、テストごとの証明範囲を記録する。
+  - `src/availability.rs` の単体テスト、`test/runtime.worker.test.ts`、JWT テスト、pgTAP、typecheck、build を実行し、テストごとの証明範囲を記録する。
   - signed Supabase JWT、RLS、同時 replay/conflict、削除受付後停止を staging または許可された integration 環境で検証する。環境・secret が無い場合は未実施として記録する。
   - HTTP schema/OpenAPI 生成が導入済みかを確認し、未導入なら公開契約の生成・差分検査を後続作業として残す。
   - `backend-availability` の仕様文書、API 契約、必要な downstream iOS 仕様を同期し、OKF check と意味照合を通す。
@@ -68,7 +67,8 @@ kiro:
   - _Boundary: AvailabilityValidation, ContractIntegration_
   - _Depends: 1, 2, 3, 4_
 
-- [x] 6. 本人区間のOR統合と減算を追加する
+- [ ] 6. 本人区間のOR統合と減算を追加する
+  - 2026-12-13 に再評価。既存 RPC と pgTAP は後続操作後に保存済み結果を返す。要件8.4の最新一覧と API 契約の保存済み結果の差を解決し、Worker と DB の両方で再検証する。Rust のテストは再送が時刻制限で遮断されず同じ操作IDで RPC に届くことまでを確認する。
   - UTC半開区間と操作IDの専用API、所有者単位のDBトランザクション、連鎖する統合、複数枠の左右分割をWorker/DBテストで確認する。
   - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.7_
   - _Boundary: AvailabilityIntervalOperations, AvailabilityData_

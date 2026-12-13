@@ -9,6 +9,9 @@ sources:
     title: Backend 友達招待要件
 kiro:
   depends_on:
+    - apps/backend/src/router.rs
+    - apps/backend/host/io.ts
+    - apps/backend/src/hosting.rs
     - .kiro/specs/backend-hosting/requirements.md
     - .kiro/specs/backend-availability/design.md
     - .kiro/specs/backend-friendship/design.md
@@ -34,6 +37,8 @@ Hosting は募集と受信者別の回答を所有する。Worker は JWT を検
 - **Revalidation**: Availability RPC、Friendship の成立条件、iOS受信箱の契約、通知の依頼の契約、ブロックのガードのエラー、ヒントの origin の値が変わった場合。
 
 ## API and Data Flow
+
+`apps/backend/src/router.rs` が JWT 検証とステータス選択を担当する。`src/hosting.rs` は候補時間・招待先・操作ID・回答を検証し、`Io` を介して本人 JWT 付きで `hosting_create`、`hosting_snapshot`、`hosting_get`、`hosting_respond`、`hosting_cancel` を呼ぶ。公開項目だけを組み直し、受信者の `myInvitation` がある場合は他の参加者を応答へ含めない。入力制約違反は400、権限のない対象は404、更新競合は409とする。
 
 - `POST /v1/hostings` は `{ start, end, mode, area?, category?, targets: [{type:"friend",id}], availabilityMetadata: {category,visibility}, origin?: "hint", operationId }` を受ける。`origin` がなければ通常のお誘い（`manual`）とし、`hint` 以外の値は入力エラーにする（Requirement 8.1、8.3）。返却は `{ hosting }` で、募集ID、状態、候補区間、versionを含む。回答期限は候補開始時刻 `start` から導く。本人暇の更新結果は別レスポンスへ含めず、iOS が作成成功後に暇一覧を再取得する。
 - `GET /v1/hostings` と `GET /v1/hostings/{id}` は本人の役割に応じた投影を返す。ホスト向けは参加OK回答だけ、受信者向けは本人の回答だけを含む。
@@ -62,7 +67,7 @@ Hosting は募集と受信者別の回答を所有する。Worker は JWT を検
 
 ## Testing
 
-- Worker: JSON/時刻/target検証、role別投影、認証失敗、競合と依存障害。
+- Rust 単体（`src/hosting.rs`）と Worker 結合（`test/runtime.worker.test.ts`）で JSON/時刻/target検証、role別投影、認証失敗、競合と依存障害。
 - DB: 原子的作成、別actor拒否、友達全員への保存、辞退秘匿、部分回答、操作ID再送、version競合、取消と削除guard。招待ごとに `notification_request` が呼ばれ通知が1件できること、ホストへの通知なし、再送で重複しないこと、お誘いの削除で未配信が止まること。`origin` の保存と再送の比較、役割別の投影に `origin` が出ないこと。
 - Worker: `origin` の入力検証（省略・`hint`・不正な値）。
 - Staging: 配備後に独立した2アカウントで送信・受信・回答を確認し、未実施なら成功と記録しない。

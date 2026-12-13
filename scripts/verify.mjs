@@ -8,6 +8,7 @@ const ignored = new Set([".git", ".agents", ".codex", ".kiro", ".terraform", "no
 function* filesIn(directory) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     if (ignored.has(entry.name)) continue;
+    if (directory === join(root, "apps/backend") && ["target","generated","dist",".wrangler",".cloudflare"].includes(entry.name)) continue;
     const path = join(directory, entry.name);
     if (entry.isDirectory()) yield* filesIn(path);
     else if (entry.isFile()) yield path;
@@ -45,11 +46,12 @@ assert.ok(statSync(join(root, "apps/backend")).isDirectory());
 
 const backendPackage = readJSON("apps/backend/package.json");
 const requiredBackendScripts = {
-  dev: "cf dev",
+  dev: "pnpm run wasm && cf dev",
   types: "cf workers types",
-  typecheck: "tsc --noEmit",
-  test: "vitest run && node --test ../../scripts/backend/smoke-health.test.mjs",
-  build: "cf deploy --dry-run --mode staging && cf deploy --dry-run --mode prod",
+  wasm: "bash scripts/build-wasm.sh",
+  typecheck: "pnpm run wasm && cargo fmt --check && tsc --noEmit",
+  test: "cargo test --locked --lib && pnpm run wasm && vitest run && node --test ../../scripts/backend/smoke-health.test.mjs",
+  build: "pnpm run wasm && cf deploy --dry-run --mode staging && cf deploy --dry-run --mode prod",
 };
 for (const [name, command] of Object.entries(requiredBackendScripts)) {
   assert.equal(
@@ -58,20 +60,33 @@ for (const [name, command] of Object.entries(requiredBackendScripts)) {
     `Backend script がありません、または契約と異なります: ${name}`,
   );
 }
-assert.equal(backendPackage.dependencies?.hono, "4.13.7");
+assert.equal(backendPackage.dependencies?.jose, "6.1.3");
 assert.equal(backendPackage.devDependencies?.["@cloudflare/vitest-plugin"], "1.11.3");
 assert.equal(backendPackage.devDependencies?.cf, "1.1.0");
 assert.equal(backendPackage.devDependencies?.typescript, "7.0.2");
 assert.equal(backendPackage.devDependencies?.wrangler, undefined, "Cloudflare の操作は cf に統一します");
 const requiredBackendFiles = [
   "apps/backend/README.md",
-  "apps/backend/src/EntryPoint/index.ts",
-  "apps/backend/src/Composition/createApp.ts",
-  "apps/backend/src/Friendship/Application/UseCase/ManageFriendships.ts",
-  "apps/backend/src/Friendship/Infrastructure/Repository/SupabaseFriendshipRepository.ts",
-  "apps/backend/src/Friendship/Presentation/FriendshipRoutes.ts",
-  "apps/backend/src/Health/Presentation/healthRoute.ts",
-  "apps/backend/test/friendship.worker.test.ts",
+  "apps/backend/Cargo.toml",
+  "apps/backend/Cargo.lock",
+  "apps/backend/scripts/setup-rust.sh",
+  "apps/backend/scripts/build-wasm.sh",
+  "apps/backend/host/index.ts",
+  "apps/backend/host/io.ts",
+  "apps/backend/host/invite.ts",
+  "apps/backend/src/lib.rs",
+  "apps/backend/src/router.rs",
+  "apps/backend/src/wasm.rs",
+  "apps/backend/src/profile.rs",
+  "apps/backend/src/availability.rs",
+  "apps/backend/src/hosting.rs",
+  "apps/backend/src/friendship.rs",
+  "apps/backend/src/hints.rs",
+  "apps/backend/src/notification.rs",
+  "apps/backend/src/safety.rs",
+  "apps/backend/src/deletion.rs",
+  "apps/backend/test/runtime.worker.test.ts",
+  "apps/backend/test/invite-link.worker.test.ts",
   "apps/backend/test/health.worker.test.ts",
   "apps/backend/tsconfig.json",
   "apps/backend/vitest.config.ts",
@@ -124,7 +139,7 @@ for (const path of filesIn(migrationRoot)) {
 assert.ok(!existsSync(join(root, "apps/backend/wrangler.jsonc")), "Worker 設定の正本は cloudflare.config.ts です");
 const backendCloudflareConfig = readFileSync(join(root, "apps/backend/cloudflare.config.ts"), "utf8");
 for (const pattern of [
-  /from "\.\/src\/EntryPoint\/index\.ts" with \{ type: "cf-worker" \}/,
+  /from "\.\/host\/index\.ts" with \{ type: "cf-worker" \}/,
   /compatibilityDate = "2026-09-20"/,
   /notificationDeliveryCron = "\* \* \* \* \*"/,
   /staging: \{\s*name: "himatch-backend-staging",\s*apiHost: "api-staging\.beyond-labo\.com",\s*inviteHost: "invite-staging\.beyond-labo\.com",/,
@@ -135,8 +150,9 @@ for (const pattern of [
 ]) {
   assert.match(backendCloudflareConfig, pattern, `cloudflare.config.ts が契約と異なります: ${pattern}`);
 }
-const backendEntryPoint = readFileSync(join(root, "apps/backend/src/EntryPoint/index.ts"), "utf8");
-assert.match(backendEntryPoint, /notificationDeliveryCron = "\* \* \* \* \*"/);
+const backendEntryPoint = readFileSync(join(root, "apps/backend/host/index.ts"), "utf8");
+assert.match(backendEntryPoint, /controller\.cron !== "\* \* \* \* \*"/, "cron は cloudflare.config.ts と揃えます");
+assert.match(backendEntryPoint, /handleInviteRequest\(request, env\.INVITE_HOST\)/);
 
 const terraformEnvironments = ["staging", "production"];
 for (const environment of terraformEnvironments) {
@@ -233,6 +249,15 @@ assert.match(backendProductionCD, /supabase db push --linked --skip-vault --yes/
 assert.match(backendProductionCD, /supabase migration list --linked/);
 assert.match(backendProductionCD, /cf deploy --mode prod/);
 assert.doesNotMatch(backendProductionCD, /wrangler/);
+for (const workflow of [backendCI,backendStagingCD,backendProductionCD]) {
+  assert.ok(workflow.includes("bash apps/backend/scripts/setup-rust.sh"));
+}
+for (const cd of [backendStagingCD,backendProductionCD]) {
+  const check = cd.indexOf("scripts/terraform/check-plan.mjs");
+  assert.ok(check >= 0 && check < cd.indexOf("terraform apply -lock=false"));
+  const wasm = cd.indexOf("pnpm --dir apps/backend run wasm");
+  assert.ok(wasm >= 0 && wasm < cd.indexOf("exec cf deploy"), "cf deploy の前に Wasm を生成します");
+}
 assert.match(backendProductionCD, /--secrets-file/);
 assert.match(backendProductionCD, /BACKEND_HEALTH_MAX_ATTEMPTS/);
 assert.ok(

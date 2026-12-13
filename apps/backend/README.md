@@ -1,7 +1,13 @@
 # Backend
 
-TypeScript/Hono の Cloudflare Workers を独立した private workspace として管理します。
-公開ヘルス契約に加え、Supabase Auth のアクセストークンで保護した本人プロフィールとアカウント削除 API を提供します。
+Cloudflare Workers で Rust を WebAssembly として実行します。HTTP の判定と業務処理は [ルーター](src/router.rs) と機能別の Rust モジュールが担当します。TypeScript は [Workers の入口](host/index.ts) と [外部 I/O](host/io.ts) を担当し、Web Crypto・jose・fetch に接続します。移行前のサーバーや試作用の分岐はありません。
+
+| 機能 | 実装 |
+| --- | --- |
+| プロフィール・退会 | [profile.rs](src/profile.rs)・[deletion.rs](src/deletion.rs) |
+| 友達・安全対策 | [friendship.rs](src/friendship.rs)・[safety.rs](src/safety.rs) |
+| 暇・お誘い・ヒント | [availability.rs](src/availability.rs)・[hosting.rs](src/hosting.rs)・[hints.rs](src/hints.rs) |
+| 通知端末・毎分の配送 | [notification.rs](src/notification.rs) |
 
 ## 認証とAPI
 
@@ -29,7 +35,7 @@ Pull Requestでは一時Postgresへmigrationを初期適用し、staging／produ
 | Variable | `SUPABASE_URL` | Supabase project URL |
 | Variable | `SUPABASE_PUBLISHABLE_KEY` | 通常のAuth/Data API呼出し |
 | Variable | `APPLE_CLIENT_ID` | native App ID / token audience |
-| Secret | `SUPABASE_SECRET_KEY` | 削除用Auth Adminと、独立した自動照合・通知配送のサービス専用RPC |
+| Secret | `SUPABASE_SECRET_KEY` | 削除用 Auth Admin と通知配送のサービス専用 RPC |
 | Secret | `APPLE_TEAM_ID` | Apple client secretのissuer |
 | Secret | `APPLE_KEY_ID` | Apple client secretのkey id |
 | Secret | `APPLE_PRIVATE_KEY` | Apple client secret署名鍵 |
@@ -44,9 +50,10 @@ Apple credentialとのsubject一致を確認した後だけ、削除adapterがAp
 
 ## 開発コマンド
 
-リポジトリルートで依存を解決してから、Backend の package script を実行します。
+Node.js 24、pnpm 11.0.4 と rustup を用意します。初回はセットアップで Rust 1.100.1、wasm32-unknown-unknown と wasm-bindgen-cli 0.2.105 を用意します。
 
 ```sh
+bash apps/backend/scripts/setup-rust.sh
 pnpm install --frozen-lockfile
 pnpm --dir apps/backend types
 pnpm --dir apps/backend typecheck
@@ -54,14 +61,14 @@ pnpm --dir apps/backend test
 pnpm --dir apps/backend build
 ```
 
-`pnpm --dir apps/backend dev` は `cf dev` でローカル開発サーバーを起動します（`.dev.vars` を読みます）。
+`pnpm --dir apps/backend dev` は Wasm を生成してから `cf dev` でローカル開発サーバーを起動します（`.dev.vars` を読みます）。
 `types` は `cf workers types` で `.cloudflare/types/index.d.ts`（Git 管理外）を生成します。
-`build` は `cf deploy --dry-run --mode staging` と `--mode prod` の検査であり、Cloudflare へ deploy しません。
+`build` は Wasm を生成し、`cf deploy --dry-run --mode staging` と `--mode prod` で検査します。Cloudflare へ deploy しません。
 Cloudflare の設定の正本は `cloudflare.config.ts`、操作は `cf` です。Wrangler は使いません。
 
 `cloudflare.config.ts` の `staging` と `prod` モードは別のWorker名を持ちます。production のモード名は Vite の既定モードと衝突しないよう `prod` にしています。
-secretは設定に値を書かず（`bindings.secret()` で宣言だけする）、GitHub Environmentで環境別に管理します。
-CDは公開Variableを deploy step の環境変数として `cloudflare.config.ts` に読ませ、secretをephemeral runner上の`--secrets-file`として同じWorker versionへ渡します。
+secretは設定ファイルへ書かず、GitHub Environmentで環境別に管理します。
+CDは Wasm を生成してから、公開Variableを deploy step の環境変数として `cloudflare.config.ts` に読ませ、secretをephemeral runner上の`--secrets-file`として同じWorker versionへ渡します。
 配布後のhealth確認は次のコマンドで実行できます。
 
 ```sh
@@ -69,17 +76,23 @@ BACKEND_HEALTH_URL=https://api-staging.beyond-labo.com node scripts/backend/smok
 ```
 
 stagingは`api-staging.beyond-labo.com`、productionは`api.beyond-labo.com`をCustom Domainとして使います。
-招待ページは別ホスト（staging `invite-staging.beyond-labo.com`、production `invite.beyond-labo.com`）で配信し、API のホストでは返しません。
+招待ページ（[host/invite.ts](host/invite.ts)）は別ホスト（staging `invite-staging.beyond-labo.com`、production `invite.beyond-labo.com`）で配信し、API のホストでは返しません。招待ホストは iOS のユニバーサルリンク用の `apple-app-site-association` も返します。
 `cloudflare.config.ts`がCustom Domainと`workersDev: false`を管理し、smokeは初回のDNS/TLS反映待ちを有限回再試行します。
 
 Cloudflareへの配布経路、必要なvariables/secrets、rollbackは[Backend CI/CD運用手順](../../docs/operations/backend-ci-cd.md)、Supabase Projectとmigration運用は[Supabase Auth・Database CI/CD](../../docs/operations/supabase-auth.md)を参照してください。
 
 ## 現在の範囲
 
-- 実装済み: Workers module entrypoint、Hono の route composition、`GET /healthz`、Workers Runtime 契約テスト、secretless Backend／Supabase CI、Terraform環境scaffold、環境別Custom Domain、DB migrationを先行するstaging/production配布workflow。
-- 外部bootstrap後に実行可能: R2 remote state、staging自動deploy、production承認deploy。
-- 実装済み（認証・ユーザー最小範囲）: Supabase JWT検証、本人プロフィール、RLS migration、Apple再認証を伴う同期アカウント削除、opaque tokenによる削除状況照会。
-- 実装済み: JWT認証、本人プロフィール、友達コード・申請・相互承認・解除、アカウント削除受付。
-- 未実装（後続範囲）: OpenAPI生成、暇・募集等の業務API、非同期削除Queue、実Cloudflare/Supabase resourceのbootstrap。
+- 本人向け API は [ルーター](src/router.rs) が振り分けます。公開の招待ページとホストの振り分けは [Worker の入口](host/index.ts) が Wasm の手前で扱います。定期処理は通知配送だけです。
+- staging の配備と認証なしの確認は[配備記録](../../.kiro/specs/invitation-hints/research.md)を参照してください。2アカウントの確認は置換前の版によるものです。Rust 版は別に検証します。
+- Terraform の Cloudflare・Supabase 各環境には管理リソースの宣言がありません。所有範囲は[段階導入手順](../../docs/operations/terraform-adoption.md)を参照してください。
+- OpenAPI の自動生成は未実装です。
+- 開発サーバー、テスト、ビルド、CD の deploy は [同じスクリプト](scripts/build-wasm.sh) で Cargo.lock から Wasm と接続コードを生成します。生成先の `generated/` は Git 管理外です。
+- Rust の単体テストと、署名付き JWT と模擬通信を使った [Workers 結合テスト](test/runtime.worker.test.ts) を実行します。実際の APNs・Apple・Supabase・STG の検証は別途行います。
+- 公開前の変更として、本文を読む API は 128 KiB を超えると 413 を返し、JWT には期限を必須とします。退会時は Supabase の本人 ID と Apple の識別子をそれぞれ照合します。
 
-[技術方針](../../docs/architecture/technology.md)と[配置規則](../../docs/architecture/package-structure.md)に従い、機能が増えたときだけ Domain / Application / Infrastructure を追加します。
+変更履歴（2026-12-13） Cloudflare の操作を Wrangler から `cf` へ移し、招待ページを専用ホストで配信するようにしました。
+
+変更履歴（2026-12-13） 未リリース中の置換依頼により Rust/Wasm に切り替え、旧 Hono 経路を廃止しました。
+
+変更履歴（2026-12-12） [Worker の入口](host/index.ts) と実装済みのルート、STG 配備記録に合わせて対応範囲を更新しました。

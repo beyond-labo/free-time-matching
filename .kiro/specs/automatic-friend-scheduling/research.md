@@ -19,28 +19,22 @@ sources:
 kiro:
   depends_on:
     - .kiro/specs/automatic-friend-scheduling/requirements.md
-    - apps/backend/src/Composition/createApp.ts
-    - apps/backend/src/Hosting/Domain/Hosting.ts
     - apps/ios/Himatch/App/Composition/AppRuntime.swift
     - supabase/migrations/202610300001_automatic_scheduling.sql
-    - apps/backend/src/Shared/Infrastructure/SupabaseRestClient.ts
-    - apps/backend/src/EntryPoint/index.ts
     - apps/backend/cloudflare.config.ts
-    - apps/backend/test/notification.worker.test.ts
     - apps/backend/test/supabase-rest-client.worker.test.ts
     - apps/ios/Himatch/App/Presentation/AppFeature.swift
     - apps/ios/Himatch/App/Presentation/AppView.swift
     - apps/ios/Himatch/Himatch.entitlements
-    - apps/backend/src/Notification/Application/Port/NotificationDeliveryPort.ts
-    - apps/backend/src/Notification/Application/UseCase/DeliverNotifications.ts
-    - apps/backend/src/Notification/Composition/Factory/dispatchNotifications.ts
-    - apps/backend/src/Notification/Domain/Model/Notification.ts
-    - apps/backend/src/Notification/Infrastructure/Adapter/ApnsNotificationAdapter.ts
-    - apps/backend/src/Notification/Infrastructure/Repository/SupabaseNotificationDeliveryRepository.ts
     - apps/ios/Himatch/Notification/Infrastructure/Adapter/PushRegistrationAdapter.swift
+    - apps/backend/src/notification.rs
+    - apps/backend/host/apns.ts
+    - apps/backend/host/supabase.ts
 ---
 
 # 調査と決定
+
+2026-12-13: 廃止済みの自動提案の記録。旧 Worker の配置は過去の調査時点のもの。現行の配送は [通知設計](../notification/design.md) を参照。
 
 > この仕様は 2026-12-06 のユーザーの決定で置き換えられた（deprecated）。お誘いのヒントは [invitation-hints](../invitation-hints/requirements.md)、通知は [notification](../notification/requirements.md)、ブロック・通報は [backend-safety](../backend-safety/requirements.md) を現行の正本とする。自動提案のデータと実装は invitation-hints の移行で削除する。以下は置換前の記録として残す。
 

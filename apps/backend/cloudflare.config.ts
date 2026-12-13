@@ -1,5 +1,5 @@
 import { bindings, defineConfig, triggers } from "cf/config";
-import * as entrypoint from "./src/EntryPoint/index.ts" with { type: "cf-worker" };
+import * as entrypoint from "./host/index.ts" with { type: "cf-worker" };
 
 /**
  * Cloudflare configuration for `cf` (the source of truth for Worker names, domains, crons and bindings).
@@ -20,7 +20,7 @@ const compatibilityDate = "2026-09-20";
 /** The config is evaluated in Node.js; the Worker's own types do not include Node globals. */
 const processEnv: Record<string, string | undefined> =
   (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
-/** Must match `notificationDeliveryCron` in src/EntryPoint/index.ts. */
+/** Must match the cron that `scheduled` accepts in host/index.ts. */
 const notificationDeliveryCron = "* * * * *";
 
 interface DeployTarget {

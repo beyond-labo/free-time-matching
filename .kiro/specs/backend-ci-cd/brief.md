@@ -1,7 +1,7 @@
 ---
 type: Brief
 title: "Backend CI/CD 構成案"
-description: "Cloudflare Workers、Supabase Terraform scaffold、TypeScript/Hono Backend の検証・環境分離・配布境界"
+description: "Cloudflare Workers、Supabase Terraform scaffold、Rust/Wasm Backend の検証・環境分離・配布境界"
 status: stable
 sources:
   - id: local-technology-policy
@@ -68,14 +68,13 @@ kiro:
 
 ## Problem
 
-Backend は private pnpm workspace の TypeScript/Hono Worker として実装され、Cloudflare と Supabase の環境別 Terraform root、migration/RLS 検証、Backend CI/CD が配置されている。
-既存方針は Backend、iOS、Android の独立リリース、Backend 所有の OpenAPI、Clean Architecture の依存方向を要求しているため、Cloudflare 固有型や Hono を Domain / Application へ流入させずに実行可能な検証・配布経路を作る必要がある。[^local-technology-policy][^local-api-contract-policy]
+Backend は private pnpm workspace の Rust/Wasm Worker として実装され、Cloudflare と Supabase の環境別 Terraform root、migration/RLS 検証、Backend CI/CD が配置されている。
+既存方針は Backend、iOS、Android の独立リリース、Backend 所有の OpenAPI、Clean Architecture の依存方向を要求しているため、Cloudflare 固有型や wasm-bindgen を Domain / Application へ流入させずに実行可能な検証・配布経路を作る必要がある。[^local-technology-policy][^local-api-contract-policy]
 
 ## Current State
 
 - GitHub Actions は repository 検査、iOS CI / TestFlight 配布、Android CI / Google Play internal 配布を所有している。
-- `apps/backend/package.json` には依存、script、TypeScript 設定がない。
-- `apps/backend/openapi/openapi.yaml`、Wrangler 設定、Cloudflare resource、Backend workflow は存在しない。
+- `apps/backend` に Rust の API 実装と TypeScript アダプター、Wrangler と pnpm の設定がある。OpenAPI の生成は未導入。
 - Supabase の staging / production Terraform root は provider、partial backend、version constraint、空の `main.tf` に限定され、既存 Project の resource/import はまだ宣言していない。
 - Supabase DB schema、RLS、migration は Terraform ではなく `supabase/migrations/` と Supabase CLI が所有する。
 - 公開 API は `beyond-labo.com` 配下の Cloudflare Workers Custom Domain で提供する。
@@ -87,7 +86,7 @@ Backend は private pnpm workspace の TypeScript/Hono Worker として実装さ
 - `main` の検証済み commit を staging へ自動配布し、smoke test で到達性と最低限の契約を確認できる。
 - production は専用 GitHub Environment の保護を通過した tag または手動実行だけが変更でき、配布 commit と Cloudflare の version を追跡できる。
 - staging と production の Worker、bindings、runtime secrets、観測データを分離する。
-- Hono / Cloudflare の依存範囲と、機能ごとの Clean Architecture の境界を両立する。
+- Rust/Wasm / Cloudflare の依存範囲と、機能ごとの Clean Architecture の境界を両立する。
 - Supabase Terraform は secretless な `fmt`、`init -backend=false`、`validate` のみを CI で行い、Project の apply/import は棚卸しと承認後の別工程にする。
 
 ## Approach
@@ -110,17 +109,12 @@ Worker が API の origin であるため、通常の Workers Route ではなく
 正式な Custom Domain へ移行した後は `workers_dev: false` とし、意図しない `workers.dev` 二重公開を防ぐ。
 Cloudflare が Custom Domain に対応する DNS レコードと TLS 証明書を自動作成するため、Wrangler が Custom Domain、DNS、証明書の一連の設定を所有し、Terraform は同じ DNS、Route、Custom Domain resource を定義しない。[^cloudflare-custom-domains]
 
-Hono は受信 HTTP と route composition に限定する。
-Cloudflare bindings は `wrangler types --env-interface CloudflareBindings` で生成し、EntryPoint、Composition、Infrastructure の adapter からだけ参照する。
-Hono は `c.env` に typed bindings を渡せるため、`process.env` を前提にしない。[^hono-cloudflare-workers]
-
-HTTP schema は Presentation が所有し、`@hono/zod-openapi` を第一候補として request validation と OpenAPI 生成元を同一にする。
-生成した `apps/backend/openapi/openapi.yaml` を commit し、CI で再生成差分を検出する。[^hono-zod-openapi][^local-api-contract-policy]
+Rust は API の判定と出力を所有する。Cloudflare の binding を参照する処理は `host/` に置く。OpenAPI の生成方法は別途決定する。
 
 ### 初期段階で採用しない案
 
 - Cloudflare Workers Builds を deploy の正本にしない。GitHub Actions と deploy trigger / status が二重化するため。
-- Terraform から Hono bundle / Worker version を upload しない。Worker script を Terraform と Wrangler の双方が管理する状態を避けるため。
+- Terraform から Wasm bundle / Worker version を upload しない。Worker script を Terraform と Wrangler の双方が管理する状態を避けるため。
 - pull request ごとの remote preview deploy を必須にしない。version preview URL は有用だが公開 URL になり、現時点では preview URL の log を利用できないため、秘密を持たない専用 test bindings と access policy が決まってから追加する。[^cloudflare-preview-urls]
 - production の gradual deployment を初期要件にしない。複数 version が同時稼働して version skew が発生し得るため、公開 API と永続化の後方互換規則、観測指標、停止条件が揃ってから導入する。[^cloudflare-versions]
 - D1、Durable Objects、KV、R2、DynamoDB のいずれかを CI/CD の都合だけで採用しない。
@@ -132,23 +126,23 @@ flowchart LR
     PR[Pull request] --> CI[Backend CI<br/>no secrets]
     CI --> Static[lint / typecheck]
     CI --> Runtime[Workers runtime tests]
-    CI --> Contract[OpenAPI regenerate + diff]
+    CI --> Contract[Rust unit tests]
     CI --> Bundle[wrangler deploy --dry-run]
 
     Main[main push] --> Gate[同じ Backend verify]
     Gate --> Staging[GitHub Environment: staging]
     Staging --> TFStage[Terraform plan / apply staging]
-    TFStage --> StageDeploy[Wrangler deploy staging]
+    TFStage --> StageDB[DB migration] --> StageDeploy[Wrangler deploy staging]
     StageDeploy --> StageWorker[Cloudflare Worker staging<br/>api-staging.beyond-labo.com]
-    StageWorker --> StageSmoke[有限 retry health / contract smoke]
+    StageWorker --> StageSmoke[有限 retry health smoke]
 
     Tag[backend-vX.Y.Z or manual] --> ProdGate[同じ Backend verify]
     ProdGate --> TFProd[read-only Terraform plan production]
     TFProd --> Approval[GitHub Environment: production]
     Approval --> TFApply[plan 再計算 / Terraform apply production]
-    TFApply --> ProdDeploy[Wrangler deploy production]
+    TFApply --> ProdDB[DB migration] --> ProdDeploy[Wrangler deploy production]
     ProdDeploy --> ProdWorker[Cloudflare Worker production<br/>api.beyond-labo.com]
-    ProdWorker --> ProdSmoke[有限 retry health / contract smoke]
+    ProdWorker --> ProdSmoke[有限 retry health smoke]
 ```
 
 ### Terraform boundary
@@ -178,7 +172,7 @@ Cloudflare provider と Terraform の version は制約を定義し、`.terrafor
 
 | 所有者 | 管理対象 | 管理しない対象 |
 | --- | --- | --- |
-| Terraform | D1 / KV / R2 / Queue 等の長寿命 resource、Access / WAF / rate limit 等の account・zone policy、Wrangler の Custom Domain と競合しない DNS | Hono bundle、Worker version、deployment、`api-staging` / `api` の DNS、Route、Custom Domain |
+| Terraform | D1 / KV / R2 / Queue 等の長寿命 resource、Access / WAF / rate limit 等の account・zone policy、Wrangler の Custom Domain と競合しない DNS | Wasm bundle、Worker version、deployment、`api-staging` / `api` の DNS、Route、Custom Domain |
 | Wrangler | Worker code、version、deployment、bindings、Custom Domain、対応 DNS / TLS 証明書、trigger、Worker 観測設定 | Terraform state を持つ長寿命 resource の作成・削除 |
 | GitHub Actions | 検証順、Environment approval、Terraform / Wrangler の起動 | Cloudflare resource の手動複製 |
 
@@ -188,29 +182,7 @@ Terraform output から Wrangler が必要とする非機密 resource identifier
 
 ### Runtime boundary
 
-```text
-apps/backend/
-├── src/
-│   ├── EntryPoint/
-│   │   └── index.ts                 # Worker module export
-│   ├── Composition/
-│   │   └── Factory/                 # Hono app と各 adapter の組み立て
-│   └── <Feature>/
-│       ├── Domain/                  # Hono / Cloudflare import 禁止
-│       ├── Application/             # Hono / Cloudflare import 禁止
-│       ├── Presentation/            # route、schema、handler、mapper
-│       └── Infrastructure/          # binding / 外部 API adapter
-├── openapi/openapi.yaml             # HTTP schema からの生成物
-├── test/                            # feature boundary / Worker integration test
-├── worker-configuration.d.ts        # Wrangler 設定からの生成物
-├── wrangler.jsonc                   # Worker、bindings、環境、観測設定の正本
-├── vitest.config.ts
-└── tsconfig.json
-```
-
-Hono の app object と Cloudflare Worker の module export を分ける。
-これにより Presentation の request test は Hono app に直接行い、bindings を含む integration test は Workers runtime で行える。
-Cloudflare は Workers 向け unit test に Vitest integration、複数 Worker や production build を通す integration test に `createTestHarness()` を推奨している。[^cloudflare-testing]
+`apps/backend/src/router.rs` が受信操作を機能別の Rust モジュールに振り分ける。Wasm と Workers の接続は `src/wasm.rs` と `host/index.ts` が担い、JWT 検証と外部通信はイベント単位の `host/io.ts` に限定する。通常の API は退会や通知用の管理権限を使用できない。
 
 ## Pipeline Proposal
 
@@ -219,16 +191,7 @@ Cloudflare は Workers 向け unit test に Vitest integration、複数 Worker �
 候補ファイルは `.github/workflows/ci-backend.yml`。
 required check の常時生成を優先し、初期段階では `paths` filter を付けず、すべての pull request、`main` push、手動実行で起動する。
 
-検証順は次とする。
-
-1. commit SHA で固定した checkout action、固定 Node.js / pnpm、`pnpm install --frozen-lockfile`。
-2. format / lint、`tsc --noEmit`。
-3. Domain / Application の unit test、Hono route test、Workers Vitest integration test。
-4. `wrangler types` を再生成し、生成物に差分がないことを確認。
-5. OpenAPI を再生成し、commit 済み契約に差分がないことを確認。
-6. base branch の OpenAPI と比較し、破壊的変更候補を報告。意味上の互換性は review と contract test で補う。
-7. `wrangler deploy --dry-run --outdir ...` で production 相当 bundle を作り、entry point、compatibility date、bindings、bundle size を検査。
-8. `terraform fmt -check`、`terraform init -backend=false`、`terraform validate` と静的 security scan を実行する。
+Node.js、pnpm、Rust と wasm-bindgen を固定し、依存をインストールする。Wrangler 型差分、Rust 整形、TypeScript 型検査、Rust 単体、Wasm を読み込む Workers 結合テスト、Wrangler dry-run、Terraform 計画の拒否条件と4構成の静的検証を行う。OpenAPI の自動生成は未実装。
 
 外部 fork を含む PR CI は `contents: read` のみとし、Cloudflare API token、remote state credential、runtime secret、GitHub Environment を参照しない。
 credential が必要な `terraform plan` は trusted branch / protected Environment でのみ実行する。
@@ -236,7 +199,7 @@ credential が必要な `terraform plan` は trusted branch / protected Environm
 ### 2. Staging CD
 
 `main` push を trigger とし、Backend CI と同じ verify を成功させてから `staging` Environment に進み、その資格情報で staging state に対する Terraform plan / apply を行う。
-lockfile に固定した Wrangler で `wrangler deploy --env staging` を実行し、`https://api-staging.beyond-labo.com/healthz` と代表的な read-only contract を smoke test する。
+lockfile に固定した Wrangler で `wrangler deploy --env staging` を実行し、`https://api-staging.beyond-labo.com/healthz`  を smoke test する。
 Custom Domain の DNS レコードと TLS 証明書は Cloudflare が自動作成するため、初回 deploy 直後は反映待ちとして扱う。
 smoke は 5 秒 timeout、最大 12 回、5 秒間隔の有限 retry とし、最終的に失敗した場合だけ job を失敗させる。
 同一 staging Worker への deploy は `concurrency` で直列化し、新しい main commit が来た場合は未開始 run を置き換える。
@@ -259,7 +222,7 @@ Cloudflare の rollback は以前の Worker version を即時に 100% traffic �
 | 対象 | 正本 | 方針 |
 | --- | --- | --- |
 | Worker name、entry point、compatibility date、非機密 bindings、Custom Domain、`workers_dev` | `apps/backend/wrangler.jsonc` | review 可能にし、Dashboard の手編集を通常経路にしない |
-| Wrangler / Hono / TypeScript / test tool version | `apps/backend/package.json` と `pnpm-lock.yaml` | CI で固定版を使用する |
+| Wrangler / TypeScript / test tool version | `apps/backend/package.json` と `pnpm-lock.yaml` | CI で固定版を使用する |
 | Cloudflare account ID / API token | GitHub Environment `staging` / `production-plan` / `production` | 初回発行時は Workers product-level Admin、通常運用は product-level Editor とし、`beyond-labo.com` だけに Zone > Workers Routes > Edit を追加する。Custom Domain は per-Worker role 非対応であり、DNS Write は不要とする |
 | Custom Domain health URL | `staging` / `production` の GitHub Environment `vars` | staging は `https://api-staging.beyond-labo.com`、production は `https://api.beyond-labo.com`。`production-plan` には登録しない |
 | application runtime secret | Cloudflare Worker secret、環境別 | 値を repository と `wrangler.jsonc` に保存しない。GitHub から毎 deploy で再注入しない |
@@ -302,7 +265,7 @@ GitHub は public repository の self-hosted runner を原則使用しないこ�
 
 ### In
 
-- TypeScript / Hono / Cloudflare Workers の runtime boundary。
+- TypeScript / Rust/Wasm / Cloudflare Workers の runtime boundary。
 - Backend CI の検証ゲート。
 - staging 自動配布と production 保護配布。
 - Wrangler environment、deploy credentials、runtime secrets の所有境界。
@@ -320,7 +283,7 @@ GitHub は public repository の self-hosted runner を原則使用しないこ�
 
 ## Boundary Candidates
 
-- `backend-runtime`: Hono app、Worker EntryPoint、bindings adapter、health endpoint。
+- `backend-runtime`: Rust API、Worker EntryPoint、bindings adapter、health endpoint。
 - `backend-ci`: 静的検査、Worker test、OpenAPI / type generation、dry-run bundle。
 - `backend-infrastructure`: `infra/cloudflare/`、環境別 state、long-lived Cloudflare resource。
 - `backend-deployment`: staging / production workflow、Environment、smoke、rollback runbook。
@@ -341,7 +304,7 @@ GitHub は public repository の self-hosted runner を原則使用しないこ�
 - repository の GitHub Actions / branch protection 方針。
 - `docs/architecture/technology.md` の Backend 層と依存規則。
 - `docs/architecture/api-contracts.md` の OpenAPI 所有・生成方向・互換性方針。
-- Cloudflare Workers / Wrangler / Hono の runtime contract。
+- Cloudflare Workers / Wrangler / Rust の runtime contract。
 
 ### Downstream
 
@@ -359,33 +322,20 @@ GitHub は public repository の self-hosted runner を原則使用しないこ�
 ## Constraints
 
 - Backend、iOS、Android を独立して build / release できること。
-- Domain / Application は Hono、Cloudflare SDK、HTTP schema、DB record に依存しないこと。
+- Domain / Application は wasm-bindgen、Cloudflare SDK、HTTP schema、DB record に依存しないこと。
 - OpenAPI は Backend の HTTP schema から決定的に生成し、生成物を commit すること。
 - PR CI は deploy credential と runtime secret を持たないこと。
 - production deploy は protected Environment を経由し、実行 commit と Worker version を追跡できること。
 - Terraform と Wrangler が同じ Cloudflare resource を管理しないこと。
 - Terraform state / plan / credential を repository と公開 artifact に保存しないこと。
 - storage migration は Worker version rollback で戻らないことを前提に設計すること。
-- action、Node.js、pnpm、Wrangler、Hono、test tool、compatibility date は実装時に固定し、定期更新を独立した変更として検証すること。
+- action、Node.js、pnpm、Wrangler、wasm-bindgen、test tool、compatibility date は実装時に固定し、定期更新を独立した変更として検証すること。
 
-## Open Decisions Before Requirements
+## 残る運用判断
 
-1. Cloudflare の初回 bootstrap credential、GitHub Environment、state backend、課金 plan。
-   `beyond-labo.com` zone は Worker を配布する Cloudflare account 内に存在し、Active であることを初回 preflight で確認する。
-   異なる account にある場合は、zone の移管または Worker を zone 所有 account に配置する方針を決めるまで実装を進めない。
-2. remote state backend。暗号化、locking、versioning、環境別 access control を満たすものから選ぶ。
-3. Terraform と Wrangler 間で非機密 resource identifier を渡す契約。
-4. production Environment の reviewer と緊急 apply / deploy 権限。
-5. 最初の feature が必要とする永続化、整合性、region / data residency。
-6. 認証 provider と Cloudflare 上での token 検証方式。
-7. OpenAPI 互換性 tool とサポート対象 version の期間。
-8. logs / traces の sampling、retention、alert threshold、個人情報分類。
-
-## Recommended Next Step
-
-この brief を入力に `$kiro-spec-quick backend-ci-cd` で requirements、design、tasks を生成する。
-実装順は `infra/cloudflare/` の state / provider 基盤、runtime の最小 `/healthz`、CI、Custom Domain の preflight と staging infrastructure / deploy、production infrastructure / deploy、OpenAPI 生成・互換性 gate とする。
-Cloudflare account、state backend、bootstrap credential の作成は repository 内の通常 apply と分けて runbook 化する。
+- R2 バックエンドのロックと復旧手順の検証、各環境の権限の定期確認。
+- ログとトレースの保持期間、OpenAPI 生成と互換性検査の導入時期。
+- Rust 版の STG 配備時はヘルスチェックに加え、2アカウントでの認証、ヒント、招待と参加OKを再検証する。実機での通知確認を区別する。
 
 [^local-technology-policy]: [技術方針](../../../docs/architecture/technology.md)
 [^local-api-contract-policy]: [API 契約](../../../docs/architecture/api-contracts.md)

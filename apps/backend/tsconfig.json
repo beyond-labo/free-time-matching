@@ -13,7 +13,7 @@
     "allowImportingTsExtensions": true
   },
   "include": [
-    "src/**/*.ts",
+    "host/**/*.ts",
     "test/**/*.ts",
     ".cloudflare/types"
   ]

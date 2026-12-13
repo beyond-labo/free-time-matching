@@ -17,7 +17,7 @@ kiro:
   depends_on:
     - apps/ios/Himatch/App/Composition/AppCompositionRoot.swift
     - apps/ios/Himatch/App/Domain/HimatchClient.swift
-    - apps/backend/src/Composition/createApp.ts
+    - apps/backend/src/router.rs
     - supabase/migrations/202609210001_auth_profile_and_deletion.sql
 ---
 
@@ -25,16 +25,11 @@ kiro:
 
 ## Summary
 
-- **Feature**: backend-friendship
-- **Discovery Scope**: Complex Integration
-- **Key Findings**:
-  - Release は `HimatchClient.productionPlaceholder` を使い、`AppSnapshot.empty()` が空文字・期限切れコードを返す。
-  - 既存 `ios-friendship` は Backend API・DB を明示的に対象外としており、UI の局所修正だけでは複数利用者の関係を作れない。
-  - 既存 Backend は JWT 検証、利用者 JWT 付き Supabase REST、RLS を採用している。
+認証済みの本人が友達コードと一覧を取得し、申請から承認・解除まで同じ公開契約を利用する。Rust が入力と応答を扱い、友達関係の遷移は既存の Supabase RPC が確定する。
 
 ## Research Log
 
-### 未発行の再現箇所
+### 未発行の再現箇所（旧版、2026-09-23 に置換済み）
 
 - **Sources Consulted**: `AppCompositionRoot.swift`、`HimatchClient.swift`、`AppView.swift`。
 - **Findings**: Release の `load` は常に `.empty()`、code は `""` と `.distantPast`。画面は code object の存在だけを見ているため空欄を表示する。
@@ -42,7 +37,7 @@ kiro:
 
 ### Backend の認証・保存境界
 
-- **Sources Consulted**: `createApp.ts`、`SupabaseProfileRepository.ts`、既存 migration。
+- **Sources Consulted**: `src/router.rs`、`src/friendship.rs`、`host/io.ts`、既存 migration。
 - **Findings**: actor は検証済み JWT subject から取得し、通常操作は publishable key と利用者 access token で RLS を通す。複数行の友達承認は直接 REST の逐次操作では原子性を保証できない。
 - **Implications**: 友達遷移は actor を内部確定する transactional RPC に置く。
 
@@ -97,8 +92,10 @@ kiro:
 
 ## Change Log
 
-- 2026-12-13: [ios-friendship](../ios-friendship/requirements.md) 2.5（招待リンク）の受け口として、公開 HTML ページ `GET /i/{code}` を設計の HTTP API に加えて実装した（`InviteLinkPage.ts`）。コードを照会しないため、Requirement 1・2 の秘匿の意味は変わらず、要件の承認は維持する。STG への反映はデプロイ後。ユニバーサルリンク用の `apple-app-site-association` は、iOS の Associated Domains を有効にするときに同じ Worker で配信する。
+- 2026-12-13: Rust 置換依頼に基づき [friendship.rs](../../../apps/backend/src/friendship.rs) に合わせて初回発行、再発行、ハッシュによる解決、公開 DTO とテストの配置を同期した。友達成立のトランザクションは既存の RPC が所有する。
+- 2026-12-13: [ios-friendship](../ios-friendship/requirements.md) 2.5（招待リンク）の受け口として、公開 HTML ページ `GET /i/{code}` を設計の HTTP API に加えて実装した（現在は [host/invite.ts](../../../apps/backend/host/invite.ts)、Rust 置換後も Worker の入口で Wasm の手前に置く）。コードを照会しないため、Requirement 1・2 の秘匿の意味は変わらず、要件の承認は維持する。STG への反映はデプロイ後。
 - 2026-12-13: Android でも招待リンクから開けるよう、Android の User-Agent には intent URL を返すようにした。Android の App Links（検証済み https リンク）は、Play App Signing の証明書フィンガープリントが決まった時点で `/.well-known/assetlinks.json` を同じ Worker で配信する。秘匿の意味は変わらず、要件の承認は維持する。
+
 - 2026-12-06: 設計とタスクの自動提案の記述を、[invitation-hints](../invitation-hints/design.md)・[notification](../notification/design.md)・[backend-safety](../backend-safety/design.md) の設計へ同期した。冒頭の第一段階での適用を改め、本文の自動提案の前提を外した。ブロックの判定は backend-safety のガードへ移る。完了済みタスクの意味は変わらない。
 - 2026-12-06: ユーザーの決定（自動提案をお誘いのヒントに置き換え、通知とブロック・通報を独立させる。[roadmap](../../steering/roadmap.md)）に合わせて要件を同期した。根拠と新しい正本は [invitation-hints](../invitation-hints/requirements.md)、[notification](../notification/requirements.md)、[backend-safety](../backend-safety/requirements.md)。ユーザーが同期の内容を承認した。設計とタスクの自動提案の記述は未同期で、次の設計工程で扱う。
 
@@ -106,7 +103,7 @@ kiro:
 - 2026-09-23: Backend は Worker test 28 件、health smoke 3 件、Wrangler dry-run build、iOS は署名検査 13 件と Swift Testing 33 件、repository verify を実行し成功。STG への deploy と複数実アカウント smoke は本作業では未実施。
 - 2026-09-23: 実装依頼と最新 `origin/main` のコード調査を根拠に、`Production Placeholder` を Backend Friendship へ置換し、初回は STG に接続する設計を追加。独立レビューに基づき operation target binding、pair lock、非当事者エラー統一、active tombstone と単調 version を追加。
 
-## 2026-10-30 第一段階への同期
+## 2026-10-30 第一段階への同期（置換済み。現行は [お誘いのヒント](../invitation-hints/design.md)）
 
 ユーザーの自動提案・双方OKによる確定への変更に基づき、友達承認APIの意味を変えず、自動提案の許可はAutomaticSchedulingが別に保存する。解除・再追加で許可を復活させない。追加migrationのwrapper/hookにより関係変更と提案確定の順序を揃える。ブロック状態の相手との新規申請・手動招待を拒否する。
 新機能と関連受け入れ条件は [自動予定成立仕様](../automatic-friend-scheduling/requirements.md) を参照する。既存完了を新機能の証拠に流用せず、実装・検証証拠は同仕様のresearchへまとめる。

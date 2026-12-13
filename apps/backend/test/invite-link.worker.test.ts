@@ -1,6 +1,6 @@
 import { exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { createApp } from "../src/Composition/createApp";
+import { handleInviteRequest } from "../host/invite";
 
 const fetchPage = (path: string, userAgent?: string) =>
   exports.default.fetch(new Request(`https://example.com${path}`, userAgent ? { headers: { "User-Agent": userAgent } } : {}));
@@ -48,27 +48,33 @@ describe("GET /i/:code", () => {
 });
 
 describe("invite host", () => {
-  const app = createApp({ INVITE_HOST: "invite.example.com" });
-  const fetchFrom = (url: string) => app.fetch(new Request(url));
+  const inviteHost = "invite.example.com";
+  const route = (url: string) => handleInviteRequest(new Request(url), inviteHost);
 
-  it("serves invite pages only on the invite host", async () => {
-    expect((await fetchFrom("https://invite.example.com/i/HIMA-4PGK-Z8KY-B7YL-GHLU")).status).toBe(200);
-    expect((await fetchFrom("https://api.example.com/i/HIMA-4PGK-Z8KY-B7YL-GHLU")).status).toBe(404);
+  it("serves invite pages only on the invite host", () => {
+    expect(route("https://invite.example.com/i/HIMA-4PGK-Z8KY-B7YL-GHLU")?.status).toBe(200);
+    expect(route("https://api.example.com/i/HIMA-4PGK-Z8KY-B7YL-GHLU")?.status).toBe(404);
   });
 
-  it("keeps the API off the invite host", async () => {
-    expect((await fetchFrom("https://invite.example.com/healthz")).status).toBe(404);
-    expect((await fetchFrom("https://invite.example.com/v1/friendships")).status).toBe(404);
-    expect((await fetchFrom("https://api.example.com/healthz")).status).toBe(200);
+  it("keeps the API off the invite host and leaves API requests to the router", () => {
+    expect(route("https://invite.example.com/healthz")?.status).toBe(404);
+    expect(route("https://invite.example.com/v1/friendships")?.status).toBe(404);
+    expect(route("https://api.example.com/healthz")).toBeUndefined();
+    expect(route("https://api.example.com/v1/friendships")).toBeUndefined();
   });
 
   it("serves the apple-app-site-association for /i/* only on the invite host", async () => {
-    const response = await fetchFrom("https://invite.example.com/.well-known/apple-app-site-association");
+    const response = route("https://invite.example.com/.well-known/apple-app-site-association")!;
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("application/json");
     expect(await response.json()).toEqual({
       applinks: { details: [{ appIDs: ["3AR6NX434Z.com.beyond-labo.aimano"], components: [{ "/": "/i/*" }] }] },
     });
-    expect((await fetchFrom("https://api.example.com/.well-known/apple-app-site-association")).status).toBe(404);
+    expect(route("https://api.example.com/.well-known/apple-app-site-association")?.status).toBe(404);
+  });
+
+  it("serves both from one host when no invite host is configured", () => {
+    expect(handleInviteRequest(new Request("https://example.com/i/HIMA-4PGK-Z8KY-B7YL-GHLU"), undefined)?.status).toBe(200);
+    expect(handleInviteRequest(new Request("https://example.com/healthz"), undefined)).toBeUndefined();
   });
 });

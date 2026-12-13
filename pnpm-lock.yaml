@@ -10,9 +10,6 @@ importers:
 
   apps/backend:
     dependencies:
-      hono:
-        specifier: 4.13.7
-        version: 4.13.7
       jose:
         specifier: 6.1.3
         version: 6.1.3
@@ -777,10 +774,6 @@ packages:
     resolution: {integrity: sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw==}
     engines: {node: ^8.16.0 || ^10.6.0 || >=11.0.0}
     os: [darwin]
-
-  hono@4.13.7:
-    resolution: {integrity: sha512-c8/gF9ac8Y78/agExVocyLevgR+JlpNB444Py0FSX8pJoPdYUfUzRcXtYEYGwt6l19qIlVZPN5Mfsw9jFShmQQ==}
-    engines: {node: '>=16.9.0'}
 
   jose@6.1.3:
     resolution: {integrity: sha512-0TpaTfihd4QMNwrz/ob2Bp7X04yuxJkjRGi4aKmOqwhov54i6u79oCv7T+C7lo70MKH6BesI3vscD1yb/yzKXQ==}
@@ -1611,8 +1604,6 @@ snapshots:
 
   fsevents@2.3.3:
     optional: true
-
-  hono@4.13.7: {}
 
   jose@6.1.3: {}
 

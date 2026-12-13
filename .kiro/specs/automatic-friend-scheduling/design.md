@@ -74,8 +74,8 @@ graph LR
 | apps/backend/src/Notification/Application/Port, Application/UseCase | 配送とPushのポート、lease済み配送の結果処理 |
 | apps/backend/src/Notification/Infrastructure/Adapter, Infrastructure/Repository | APNs署名送信・outbox RPC |
 | apps/backend/src/Notification/Composition/Factory | 環境設定の検証と配送依存の組立 |
-| apps/backend/src/Composition/createApp.ts | 新APIの依存注入 |
-| apps/backend/src/EntryPoint/index.ts, apps/backend/cloudflare.config.ts | scheduledと通知dispatch、環境別cron |
+| apps/backend/src/router.rs | 新APIの振り分け（Rust 置換後） |
+| apps/backend/host/index.ts, apps/backend/cloudflare.config.ts | scheduledと通知dispatch、環境別cron |
 | supabase/migrations/202610300001_automatic_scheduling.sql | 新規テーブル・RPC・wrapper・trigger、既存データ維持 |
 | supabase/tests/automatic_scheduling.test.sql | 実DBの認可・頻度・確定・安全・並行条件 |
 | apps/ios/Himatch/AutomaticScheduling | Domain/Model、Application/Port・UseCase、Infrastructure/Adapter、Presentation/Reducer・View |
