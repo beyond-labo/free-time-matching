@@ -17,6 +17,7 @@
 | [開発手順](operations/development.md) | ローカルでの構成確認と実装開始手順 |
 | [Supabase Auth・Database CI/CD](operations/supabase-auth.md) | Project作成、Apple認証、migration、GitHub設定、staging／production運用 |
 | [STG のテストユーザー](operations/staging-test-accounts.md) | DEBUG ビルドのテストユーザーの用意、2台の Simulator での確認、管理 |
+| [使用感と価値までの導線の課題（2026-12-13）](testing/qa-ux-audit-2026-12-13.md) | STG の2アカウントで洗い出した、起動から参加OKまでの課題と優先度 |
 | [CI/CD](operations/ci-cd.md) | ワークフロー一覧と共通の保護方針 |
 | [Backend CI/CD](operations/backend-ci-cd.md) | Cloudflare、Terraform、staging、productionの運用手順 |
 | [iOS CI/CD](operations/ios-ci-cd.md) | 署名とTestFlight配布の運用手順 |
