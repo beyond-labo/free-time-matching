@@ -81,6 +81,8 @@ apps/ios/HimatchTests/Friendship/
 - `FriendshipClient`: snapshot、resolveCode、sendRequest、accept、reject、cancel、remove、rotateCode。実 Backend 操作は access token を明示的に受け取る。
 - 変更入力は operationID と expectedVersion を持つ。
 - `FriendshipError`: unavailableCode、conflict、permissionLost、transport。コードの詳細理由は外へ出さない。
+- `InviteLink`: 共有文と招待リンクを作り、開いた URL からコードを読む。共有文はホーム・友達タブ・友達を招待シートで同じにし、リンク `https://<invite host>/i/<code>` とコードを含む。招待ホストは API と別で、ビルド設定 `INVITE_BASE_URL`（`AppConfiguration.inviteBaseURL`、未設定ならリンクなしでコードだけ）から取る。リンクは [backend-friendship](../backend-friendship/design.md) の招待ページを開き、ページが `aimano://invite?code=<code>` でアプリへ渡す。アプリは URL スキーム `aimano`（`Config/Himatch-Info.plist`）を登録し、`AppFeature.inviteLinkOpened` で受ける。メイン画面ならコード入りの友達を招待シートを開いて照会し、それ以前なら `pendingInviteCode` に保持してメイン画面に入った時点（プロフィール読込・登録の後）で開く。照会後の確認と申請は手入力と同じ（2.2）。ユニバーサルリンクは Associated Domains（`Himatch.entitlements` の `applinks:invite.beyond-labo.com`・`applinks:invite-staging.beyond-labo.com`）で受け、招待ホストが `apple-app-site-association` を配信する。アプリがあれば https のリンクがページを経ずに開き、`onOpenURL` で同じ `inviteLinkOpened` に届く（`InviteLink.code(from:)` は https のリンクも読む）。アプリがなければ招待ページが受け皿になる。
+- `InviteCodePolicy`: コード入力を送信前に正規化する。全角を半角に、大文字に、「ー」「－」などのダッシュ類をハイフンに揃え、届いた文面から `HIMA-XXXX-XXXX-XXXX-XXXX`（接頭辞なしの16文字も可）を取り出す。読み取れない入力は通信せず、書式を確かめる案内を出す。書式の案内は相手の存在や状態を含まないため、2.3 の共通エラーと両立する。入力欄は英数字キーボード・大文字・自動修正なしとし、入力中の文字は書き換えない（日本語入力の変換を壊さないため）。照会・申請の失敗はコード入力のシート内に表示し、シートと入力を残す。
 
 FriendProfile の delegate は `invite(friendID)`、`report(target)`、`block(userID)` と DEBUG Prototype 専用の `openPlan(planID)`。他機能の View や Adapter を import しない。
 `FriendPlanProjection` は旧HostingのDEBUG fixture用として維持する。Friendshipはお誘いと予定の正本を持たず、確認・取消は Hosting へ委譲する。
@@ -90,7 +92,7 @@ FriendProfile の delegate は `invite(friendID)`、`report(target)`、`block(us
 | Requirement | Components | Validation |
 |---|---|---|
 | 1.1-1.5 | FriendsListFeature | state / conflict tests |
-| 2.1-2.4 | AddFriendFeature, InviteCode | privacy / reducer tests |
+| 2.1-2.5 | AddFriendFeature, InviteCode, InviteLink | privacy / reducer / link tests |
 | 3.1-3.5 | FriendProfileFeature | delegate / permission tests |
 | 4.1-4.3 | Repository, docs handoff | idempotency / review |
 | 5.1-5.7 | BackendFriendshipAdapter, AppFeature, Composition | adapter / reducer / integration tests |

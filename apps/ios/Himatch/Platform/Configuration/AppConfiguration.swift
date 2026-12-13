@@ -4,6 +4,8 @@ struct AppConfiguration: Equatable, Sendable {
     let supabaseURL: URL
     let supabasePublishableKey: String
     let apiBaseURL: URL
+    /// Host of the shared invite pages (`<base>/i/<code>`), apart from the API host. `nil` when not configured.
+    let inviteBaseURL: URL?
 
     init(bundle: Bundle = .main) throws {
         try self.init(values: bundle.infoDictionary ?? [:])
@@ -13,6 +15,7 @@ struct AppConfiguration: Equatable, Sendable {
         supabaseURL = try Self.url(key: "SUPABASE_URL", values: values)
         supabasePublishableKey = try Self.string(key: "SUPABASE_PUBLISHABLE_KEY", values: values)
         apiBaseURL = try Self.url(key: "API_BASE_URL", values: values)
+        inviteBaseURL = try? Self.url(key: "INVITE_BASE_URL", values: values)
     }
 
     private static func string(key: String, values: [String: Any]) throws -> String {

@@ -1,5 +1,6 @@
 import { initSync, handle, scheduled } from "../generated/backend.js";
 import module from "../generated/backend_bg.wasm";
+import { handleInviteRequest } from "./invite";
 import { createIo, type Bindings } from "./io";
 
 initSync({ module });
@@ -10,6 +11,8 @@ const unavailable = () => Response.json({
 
 export default {
   async fetch(request: Request, env: Bindings): Promise<Response> {
+    const invite = handleInviteRequest(request, env.INVITE_HOST);
+    if (invite) return request.method === "HEAD" ? new Response(null, invite) : invite;
     const path = new URL(request.url).pathname;
     const start = performance.now();
     let response: Response;

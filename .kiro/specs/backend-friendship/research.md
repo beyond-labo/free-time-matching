@@ -93,6 +93,8 @@ kiro:
 ## Change Log
 
 - 2026-12-13: Rust 置換依頼に基づき [friendship.rs](../../../apps/backend/src/friendship.rs) に合わせて初回発行、再発行、ハッシュによる解決、公開 DTO とテストの配置を同期した。友達成立のトランザクションは既存の RPC が所有する。
+- 2026-12-13: [ios-friendship](../ios-friendship/requirements.md) 2.5（招待リンク）の受け口として、公開 HTML ページ `GET /i/{code}` を設計の HTTP API に加えて実装した（現在は [host/invite.ts](../../../apps/backend/host/invite.ts)、Rust 置換後も Worker の入口で Wasm の手前に置く）。コードを照会しないため、Requirement 1・2 の秘匿の意味は変わらず、要件の承認は維持する。STG への反映はデプロイ後。
+- 2026-12-13: Android でも招待リンクから開けるよう、Android の User-Agent には intent URL を返すようにした。Android の App Links（検証済み https リンク）は、Play App Signing の証明書フィンガープリントが決まった時点で `/.well-known/assetlinks.json` を同じ Worker で配信する。秘匿の意味は変わらず、要件の承認は維持する。
 
 - 2026-12-06: 設計とタスクの自動提案の記述を、[invitation-hints](../invitation-hints/design.md)・[notification](../notification/design.md)・[backend-safety](../backend-safety/design.md) の設計へ同期した。冒頭の第一段階での適用を改め、本文の自動提案の前提を外した。ブロックの判定は backend-safety のガードへ移る。完了済みタスクの意味は変わらない。
 - 2026-12-06: ユーザーの決定（自動提案をお誘いのヒントに置き換え、通知とブロック・通報を独立させる。[roadmap](../../steering/roadmap.md)）に合わせて要件を同期した。根拠と新しい正本は [invitation-hints](../invitation-hints/requirements.md)、[notification](../notification/requirements.md)、[backend-safety](../backend-safety/requirements.md)。ユーザーが同期の内容を承認した。設計とタスクの自動提案の記述は未同期で、次の設計工程で扱う。
@@ -105,3 +107,5 @@ kiro:
 
 ユーザーの自動提案・双方OKによる確定への変更に基づき、友達承認APIの意味を変えず、自動提案の許可はAutomaticSchedulingが別に保存する。解除・再追加で許可を復活させない。追加migrationのwrapper/hookにより関係変更と提案確定の順序を揃える。ブロック状態の相手との新規申請・手動招待を拒否する。
 新機能と関連受け入れ条件は [自動予定成立仕様](../automatic-friend-scheduling/requirements.md) を参照する。既存完了を新機能の証拠に流用せず、実装・検証証拠は同仕様のresearchへまとめる。
+- 2026-12-13: 招待ページを API と同じホストに置くと公開ページと API の境界が混ざるため、専用ホスト `invite-staging` / `invite`（`beyond-labo.com`）に分け、Worker がホストで振り分けるようにした（利用者の指摘）。返す内容と秘匿の意味は変わらず、要件の承認は維持する。
+- 2026-12-13: iOS のユニバーサルリンク用に、招待ホストで `apple-app-site-association` を配信するようにした。要件の承認は維持する。

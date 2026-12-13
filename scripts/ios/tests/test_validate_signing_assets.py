@@ -25,6 +25,7 @@ class SigningAssetValidationTests(unittest.TestCase):
         "SUPABASE_URL": "https://example.supabase.co",
         "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_test",
         "API_BASE_URL": "https://api-staging.example.com",
+        "INVITE_BASE_URL": "https://invite-staging.example.com",
     }
 
     @classmethod

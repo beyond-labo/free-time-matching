@@ -61,13 +61,14 @@ pnpm --dir apps/backend test
 pnpm --dir apps/backend build
 ```
 
-`pnpm --dir apps/backend dev` は Wrangler のローカル開発サーバーを起動します。
-`types` は Wrangler が生成する `worker-configuration.d.ts` を更新します。
-`build` は `wrangler deploy --dry-run --outdir dist` の bundle 検査であり、Cloudflare へ deploy しません。
+`pnpm --dir apps/backend dev` は Wasm を生成してから `cf dev` でローカル開発サーバーを起動します（`.dev.vars` を読みます）。
+`types` は `cf workers types` で `.cloudflare/types/index.d.ts`（Git 管理外）を生成します。
+`build` は Wasm を生成し、`cf deploy --dry-run --mode staging` と `--mode prod` で検査します。Cloudflare へ deploy しません。
+Cloudflare の設定の正本は `cloudflare.config.ts`、操作は `cf` です。Wrangler は使いません。
 
-`wrangler.jsonc` の `staging` と `production` は別のWorker名を持ちます。
-secretは`vars`へ書かず、GitHub Environmentで環境別に管理します。
-CDは公開Variableを`--var`、secretをephemeral runner上の`--secrets-file`として同じWorker versionへ渡します。
+`cloudflare.config.ts` の `staging` と `prod` モードは別のWorker名を持ちます。production のモード名は Vite の既定モードと衝突しないよう `prod` にしています。
+secretは設定ファイルへ書かず、GitHub Environmentで環境別に管理します。
+CDは Wasm を生成してから、公開Variableを deploy step の環境変数として `cloudflare.config.ts` に読ませ、secretをephemeral runner上の`--secrets-file`として同じWorker versionへ渡します。
 配布後のhealth確認は次のコマンドで実行できます。
 
 ```sh
@@ -75,19 +76,22 @@ BACKEND_HEALTH_URL=https://api-staging.beyond-labo.com node scripts/backend/smok
 ```
 
 stagingは`api-staging.beyond-labo.com`、productionは`api.beyond-labo.com`をCustom Domainとして使います。
-`wrangler.jsonc`がCustom Domainと`workers_dev: false`を管理し、smokeは初回のDNS/TLS反映待ちを有限回再試行します。
+招待ページ（[host/invite.ts](host/invite.ts)）は別ホスト（staging `invite-staging.beyond-labo.com`、production `invite.beyond-labo.com`）で配信し、API のホストでは返しません。招待ホストは iOS のユニバーサルリンク用の `apple-app-site-association` も返します。
+`cloudflare.config.ts`がCustom Domainと`workersDev: false`を管理し、smokeは初回のDNS/TLS反映待ちを有限回再試行します。
 
 Cloudflareへの配布経路、必要なvariables/secrets、rollbackは[Backend CI/CD運用手順](../../docs/operations/backend-ci-cd.md)、Supabase Projectとmigration運用は[Supabase Auth・Database CI/CD](../../docs/operations/supabase-auth.md)を参照してください。
 
 ## 現在の範囲
 
-- 本人向け API は [ルーター](src/router.rs) が振り分けます。定期処理は通知配送だけです。
+- 本人向け API は [ルーター](src/router.rs) が振り分けます。公開の招待ページとホストの振り分けは [Worker の入口](host/index.ts) が Wasm の手前で扱います。定期処理は通知配送だけです。
 - staging の配備と認証なしの確認は[配備記録](../../.kiro/specs/invitation-hints/research.md)を参照してください。2アカウントの確認は置換前の版によるものです。Rust 版は別に検証します。
 - Terraform の Cloudflare・Supabase 各環境には管理リソースの宣言がありません。所有範囲は[段階導入手順](../../docs/operations/terraform-adoption.md)を参照してください。
 - OpenAPI の自動生成は未実装です。
-- Wrangler のカスタムビルドとテストは [同じスクリプト](scripts/build-wasm.sh) で Cargo.lock から Wasm と接続コードを生成します。生成先の `generated/` は Git 管理外です。
+- 開発サーバー、テスト、ビルド、CD の deploy は [同じスクリプト](scripts/build-wasm.sh) で Cargo.lock から Wasm と接続コードを生成します。生成先の `generated/` は Git 管理外です。
 - Rust の単体テストと、署名付き JWT と模擬通信を使った [Workers 結合テスト](test/runtime.worker.test.ts) を実行します。実際の APNs・Apple・Supabase・STG の検証は別途行います。
 - 公開前の変更として、本文を読む API は 128 KiB を超えると 413 を返し、JWT には期限を必須とします。退会時は Supabase の本人 ID と Apple の識別子をそれぞれ照合します。
+
+変更履歴（2026-12-13） Cloudflare の操作を Wrangler から `cf` へ移し、招待ページを専用ホストで配信するようにしました。
 
 変更履歴（2026-12-13） 未リリース中の置換依頼により Rust/Wasm に切り替え、旧 Hono 経路を廃止しました。
 

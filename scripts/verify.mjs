@@ -8,7 +8,7 @@ const ignored = new Set([".git", ".agents", ".codex", ".kiro", ".terraform", "no
 function* filesIn(directory) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     if (ignored.has(entry.name)) continue;
-    if (directory === join(root, "apps/backend") && ["target","generated","dist",".wrangler"].includes(entry.name)) continue;
+    if (directory === join(root, "apps/backend") && ["target","generated","dist",".wrangler",".cloudflare"].includes(entry.name)) continue;
     const path = join(directory, entry.name);
     if (entry.isDirectory()) yield* filesIn(path);
     else if (entry.isFile()) yield path;
@@ -46,12 +46,12 @@ assert.ok(statSync(join(root, "apps/backend")).isDirectory());
 
 const backendPackage = readJSON("apps/backend/package.json");
 const requiredBackendScripts = {
-  dev: "wrangler dev",
-  types: "wrangler types && node scripts/normalize-generated-types.mjs",
+  dev: "pnpm run wasm && cf dev",
+  types: "cf workers types",
   wasm: "bash scripts/build-wasm.sh",
   typecheck: "pnpm run wasm && cargo fmt --check && tsc --noEmit",
   test: "cargo test --locked --lib && pnpm run wasm && vitest run && node --test ../../scripts/backend/smoke-health.test.mjs",
-  build: "wrangler deploy --dry-run --outdir dist",
+  build: "pnpm run wasm && cf deploy --dry-run --mode staging && cf deploy --dry-run --mode prod",
 };
 for (const [name, command] of Object.entries(requiredBackendScripts)) {
   assert.equal(
@@ -61,18 +61,19 @@ for (const [name, command] of Object.entries(requiredBackendScripts)) {
   );
 }
 assert.equal(backendPackage.dependencies?.jose, "6.1.3");
-assert.equal(backendPackage.devDependencies?.["@cloudflare/vitest-plugin"], "1.1.13");
+assert.equal(backendPackage.devDependencies?.["@cloudflare/vitest-plugin"], "1.11.3");
+assert.equal(backendPackage.devDependencies?.cf, "1.1.0");
 assert.equal(backendPackage.devDependencies?.typescript, "7.0.2");
-assert.equal(backendPackage.devDependencies?.wrangler, "4.135.0");
+assert.equal(backendPackage.devDependencies?.wrangler, undefined, "Cloudflare の操作は cf に統一します");
 const requiredBackendFiles = [
   "apps/backend/README.md",
-  "apps/backend/scripts/normalize-generated-types.mjs",
   "apps/backend/Cargo.toml",
   "apps/backend/Cargo.lock",
   "apps/backend/scripts/setup-rust.sh",
   "apps/backend/scripts/build-wasm.sh",
   "apps/backend/host/index.ts",
   "apps/backend/host/io.ts",
+  "apps/backend/host/invite.ts",
   "apps/backend/src/lib.rs",
   "apps/backend/src/router.rs",
   "apps/backend/src/wasm.rs",
@@ -85,11 +86,12 @@ const requiredBackendFiles = [
   "apps/backend/src/safety.rs",
   "apps/backend/src/deletion.rs",
   "apps/backend/test/runtime.worker.test.ts",
+  "apps/backend/test/invite-link.worker.test.ts",
   "apps/backend/test/health.worker.test.ts",
   "apps/backend/tsconfig.json",
   "apps/backend/vitest.config.ts",
-  "apps/backend/wrangler.jsonc",
-  "apps/backend/worker-configuration.d.ts",
+  "apps/backend/cloudflare.config.ts",
+  "apps/backend/vite.config.mts",
   "scripts/backend/smoke-health.mjs",
   "scripts/backend/smoke-health.test.mjs",
   "scripts/terraform/init-r2-backend.sh",
@@ -134,35 +136,23 @@ for (const path of filesIn(migrationRoot)) {
     );
   }
 }
-const backendWrangler = readFileSync(join(root, "apps/backend/wrangler.jsonc"), "utf8");
-const backendWranglerConfig = JSON.parse(backendWrangler);
-assert.equal(backendWranglerConfig.main, "host/index.ts");
-assert.equal(backendWranglerConfig.build.command, "bash scripts/build-wasm.sh");
-assert.match(backendWrangler, /"staging"\s*:\s*\{/);
-assert.match(backendWrangler, /"name"\s*:\s*"himatch-backend-staging"/);
-assert.match(backendWrangler, /"production"\s*:\s*\{/);
-assert.match(backendWrangler, /"name"\s*:\s*"himatch-backend-production"/);
-assert.match(backendWrangler, /"workers_dev"\s*:\s*false/);
-assert.match(backendWrangler, /"pattern"\s*:\s*"api-staging\.beyond-labo\.com"/);
-assert.match(backendWrangler, /"pattern"\s*:\s*"api\.beyond-labo\.com"/);
-assert.equal(
-  (backendWrangler.match(/"custom_domain"\s*:\s*true/g) ?? []).length,
-  2,
-  "stagingとproductionのCustom DomainをWranglerだけで定義してください",
-);
-assert.equal(backendWranglerConfig.workers_dev, false);
-assert.deepEqual(backendWranglerConfig.env.staging, {
-  name: "himatch-backend-staging",
-  triggers: { crons: ["* * * * *"] },
-  workers_dev: false,
-  routes: [{ pattern: "api-staging.beyond-labo.com", custom_domain: true }],
-});
-assert.deepEqual(backendWranglerConfig.env.production, {
-  name: "himatch-backend-production",
-  triggers: { crons: ["* * * * *"] },
-  workers_dev: false,
-  routes: [{ pattern: "api.beyond-labo.com", custom_domain: true }],
-});
+assert.ok(!existsSync(join(root, "apps/backend/wrangler.jsonc")), "Worker 設定の正本は cloudflare.config.ts です");
+const backendCloudflareConfig = readFileSync(join(root, "apps/backend/cloudflare.config.ts"), "utf8");
+for (const pattern of [
+  /from "\.\/host\/index\.ts" with \{ type: "cf-worker" \}/,
+  /compatibilityDate = "2026-09-20"/,
+  /notificationDeliveryCron = "\* \* \* \* \*"/,
+  /staging: \{\s*name: "himatch-backend-staging",\s*apiHost: "api-staging\.beyond-labo\.com",\s*inviteHost: "invite-staging\.beyond-labo\.com",/,
+  /prod: \{\s*name: "himatch-backend-production",\s*apiHost: "api\.beyond-labo\.com",\s*inviteHost: "invite\.beyond-labo\.com",/,
+  /workersDev: false/,
+  /domains: \[target\.apiHost, target\.inviteHost\]/,
+  /ctx\.mode === "production"/,
+]) {
+  assert.match(backendCloudflareConfig, pattern, `cloudflare.config.ts が契約と異なります: ${pattern}`);
+}
+const backendEntryPoint = readFileSync(join(root, "apps/backend/host/index.ts"), "utf8");
+assert.match(backendEntryPoint, /controller\.cron !== "\* \* \* \* \*"/, "cron は cloudflare.config.ts と揃えます");
+assert.match(backendEntryPoint, /handleInviteRequest\(request, env\.INVITE_HOST\)/);
 
 const terraformEnvironments = ["staging", "production"];
 for (const environment of terraformEnvironments) {
@@ -214,7 +204,8 @@ assert.match(backendStagingCD, /verify-supabase/);
 assert.match(backendStagingCD, /supabase db push --linked --dry-run --skip-vault/);
 assert.match(backendStagingCD, /supabase db push --linked --skip-vault --yes/);
 assert.match(backendStagingCD, /supabase migration list --linked/);
-assert.match(backendStagingCD, /wrangler deploy --env staging/);
+assert.match(backendStagingCD, /cf deploy --mode staging/);
+assert.doesNotMatch(backendStagingCD, /wrangler/);
 assert.match(backendStagingCD, /--secrets-file/);
 assert.match(backendStagingCD, /SUPABASE_URL/);
 assert.match(backendStagingCD, /smoke-health\.mjs/);
@@ -256,13 +247,16 @@ assert.match(backendProductionCD, /terraform plan -lock=false -detailed-exitcode
 assert.match(backendProductionCD, /supabase db push --linked --dry-run --skip-vault/);
 assert.match(backendProductionCD, /supabase db push --linked --skip-vault --yes/);
 assert.match(backendProductionCD, /supabase migration list --linked/);
-assert.match(backendProductionCD, /wrangler deploy --env production/);
+assert.match(backendProductionCD, /cf deploy --mode prod/);
+assert.doesNotMatch(backendProductionCD, /wrangler/);
 for (const workflow of [backendCI,backendStagingCD,backendProductionCD]) {
   assert.ok(workflow.includes("bash apps/backend/scripts/setup-rust.sh"));
 }
 for (const cd of [backendStagingCD,backendProductionCD]) {
   const check = cd.indexOf("scripts/terraform/check-plan.mjs");
   assert.ok(check >= 0 && check < cd.indexOf("terraform apply -lock=false"));
+  const wasm = cd.indexOf("pnpm --dir apps/backend run wasm");
+  assert.ok(wasm >= 0 && wasm < cd.indexOf("exec cf deploy"), "cf deploy の前に Wasm を生成します");
 }
 assert.match(backendProductionCD, /--secrets-file/);
 assert.match(backendProductionCD, /BACKEND_HEALTH_MAX_ATTEMPTS/);
@@ -318,7 +312,7 @@ for (const terraformRoot of [
     assert.doesNotMatch(
       terraformSource,
       /cloudflare_(record|dns_record|workers_route|workers_custom_domain)/,
-      "DNS、Route、Custom DomainはWranglerだけで管理してください",
+      "DNS、Route、Custom Domainはcfだけで管理してください",
     );
   }
 }
@@ -399,7 +393,7 @@ assert.ok(
   "iOS testとreleaseはpreflightで確定したcommitをcheckoutしてください",
 );
 const iosRelease = readFileSync(join(root, "scripts/ios/release.sh"), "utf8");
-for (const setting of ["SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "API_BASE_URL"]) {
+for (const setting of ["SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "API_BASE_URL", "INVITE_BASE_URL"]) {
   assert.match(iosRelease, new RegExp(`\\b${setting}\\b`), `iOS release scriptに${setting}がありません`);
 }
 

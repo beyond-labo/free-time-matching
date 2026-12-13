@@ -21,7 +21,7 @@ kiro:
     - .kiro/specs/automatic-friend-scheduling/requirements.md
     - apps/ios/Himatch/App/Composition/AppRuntime.swift
     - supabase/migrations/202610300001_automatic_scheduling.sql
-    - apps/backend/wrangler.jsonc
+    - apps/backend/cloudflare.config.ts
     - apps/backend/test/supabase-rest-client.worker.test.ts
     - apps/ios/Himatch/App/Presentation/AppFeature.swift
     - apps/ios/Himatch/App/Presentation/AppView.swift

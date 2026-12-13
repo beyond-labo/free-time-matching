@@ -136,7 +136,7 @@ apps/ios/HimatchTests/InvitationHints/InvitationHintTests.swift
 
 - Backend
   - `apps/backend/src/router.rs` は本人確認後に `hints::handle` を呼ぶ。旧自動提案の経路は登録しない。
-  - `apps/backend/host/index.ts`・`wrangler.jsonc` の定期処理は毎分の通知配送だけにする。
+  - `apps/backend/host/index.ts`・`cloudflare.config.ts` の定期処理は毎分の通知配送だけにする。
 - iOS
   - `Hosting/Domain/TimeCandidatePolicy.swift` — `TimeCandidate.Kind.hint(friendID:)` と、ヒントを先頭に置く引数を加える。
   - `App/Presentation/Home/HomeSectionViews.swift`・`HomeDashboard.swift`・`HomeView.swift` — 「合いそう」の区分、提案の件数・予定・デモの除去。

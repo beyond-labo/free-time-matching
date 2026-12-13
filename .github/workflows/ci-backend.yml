@@ -46,11 +46,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Disable cf telemetry
+        run: echo "CF_SEND_TELEMETRY=false" >>"$GITHUB_ENV"
+
       - name: Generate backend Worker types
         run: pnpm --dir apps/backend run types
-
-      - name: Check generated Worker types
-        run: git diff --exit-code -- apps/backend/worker-configuration.d.ts
 
       - name: Typecheck backend
         run: pnpm --dir apps/backend run typecheck

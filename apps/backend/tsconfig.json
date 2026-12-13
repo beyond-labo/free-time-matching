@@ -9,11 +9,12 @@
     "skipLibCheck": true,
     "types": [
       "@cloudflare/vitest-plugin/types"
-    ]
+    ],
+    "allowImportingTsExtensions": true
   },
   "include": [
     "host/**/*.ts",
     "test/**/*.ts",
-    "worker-configuration.d.ts"
+    ".cloudflare/types"
   ]
 }

@@ -1,3 +1,10 @@
 /target/
 /generated/
-/.wrangler/
+# local Cloudflare state and secrets
+.wrangler
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
+.cloudflare/
+node_modules/

@@ -39,9 +39,9 @@ pnpm --dir apps/backend test
 pnpm --dir apps/backend build
 ```
 
-`types` は Wrangler が `apps/backend/worker-configuration.d.ts` を生成します。
+`types` は `cf workers types` で `apps/backend/.cloudflare/types/index.d.ts`（Git 管理外）を生成します。`typecheck` の前に実行します。
 `test` は Rust 単体テストと Wasm のビルド後に Cloudflare Workers Runtime 相当で `GET /healthz` の status、JSON content type、固定 payload、内部情報非公開、未定義 route の 404 を確認します。
-`build` は `wrangler deploy --dry-run --outdir dist` の bundle 検査で、実 Cloudflare deploy は行いません。
+`build` は Wasm をビルドしてから `cf deploy --dry-run` を staging と prod の両モードで実行する bundle・設定の検査で、実 Cloudflare deploy は行いません。Cloudflare の操作は `cf`（`apps/backend` の devDependency）で行い、Wrangler は使いません。
 
 Backend の現在の実装範囲はhealth、Supabase JWT検証、本人プロフィール、アカウント削除です。
 Terraform環境scaffoldとGitHub Actions CI/CDは実装済みですが、実apply/deployにはR2 bucket、Cloudflare token、GitHub Environmentの外部bootstrapが必要です。
@@ -102,13 +102,16 @@ TCA 1.26.1とsupabase-swiftの解決結果を固定し、認証・プロフィ�
 cp apps/ios/Config/Local.xcconfig.example apps/ios/Config/Local.xcconfig
 ```
 
-コピー後の`Local.xcconfig`で、次の3項目を使用するstaging環境の値へ置き換えます。
+コピー後の`Local.xcconfig`で、次の4項目を使用するstaging環境の値へ置き換えます。
 
 ```text
 SUPABASE_URL = https:/$()/your-staging-project-ref.supabase.co
 SUPABASE_PUBLISHABLE_KEY = sb_publishable_replace_me
 API_BASE_URL = https:/$()/your-staging-api.example.com
+INVITE_BASE_URL = https:/$()/invite-staging.beyond-labo.com
 ```
+
+`INVITE_BASE_URL`は共有する招待リンクのホストで、APIのホストとは分けています。空にすると共有文はコードだけになります。
 
 2台のSimulatorで利用者間の流れを確かめる場合は、STGのテストユーザーの2項目も設定します（[STGのテストユーザー](staging-test-accounts.md)）。
 `Debug.xcconfig`がこのファイルを任意読込し、`Config/Himatch-Info.plist`のbuild setting参照へ値を渡します。

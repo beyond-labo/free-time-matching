@@ -56,6 +56,8 @@ struct AppFeature {
         var notificationSettings = NotificationSettingsFeature.State()
         /// An opened notification that arrived before the signed-in main screen was ready.
         var pendingOpenedNotification: OpenedNotification?
+        /// An invite link opened before the main screen; kept through sign-up so a new user lands on it (F2).
+        var pendingInviteCode: String?
         @Presents var availabilityEditor: AvailabilityEditorFeature.State?
         var calendarPresented = false
         var hostingLoadError = false
@@ -72,6 +74,8 @@ struct AppFeature {
         var inboxPresented = false
         var addFriendPresented = false
         var inviteCodeInput = ""
+        /// Shown inside the add-friend sheet, so a failure keeps the sheet and what was typed.
+        var inviteCodeError: String?
         var friendCandidate: FriendProfile?
         var friendshipOperationID: UUID?
         var friendshipOperationKey: String?
@@ -191,6 +195,8 @@ struct AppFeature {
         case notificationOpened(OpenedNotification)
         case notificationSettings(NotificationSettingsFeature.Action)
         case showAddFriend(Bool)
+        /// An invite link (`aimano://invite?code=` or the shared https link) was opened.
+        case inviteLinkOpened(URL)
         case inviteCodeChanged(String)
         case reloadFriendships
         case friendshipsLoaded(FriendshipSnapshot, userID: String)
@@ -533,7 +539,8 @@ struct AppFeature {
                               .send(.safety(.activate(owner))),
                               .send(.notificationSettings(.appeared(owner: owner))),
                               .run { _ in await notificationEffects.synchronize(owner) },
-                              opened.map { .send(.notificationOpened($0)) } ?? .none)
+                              opened.map { .send(.notificationOpened($0)) } ?? .none,
+                              presentPendingInviteCode(&state))
 
             case .reloadAvailability:
                 guard !state.isDemo, let session = state.authenticationSession else { return .none }
@@ -684,7 +691,9 @@ struct AppFeature {
                         .send(.safety(.activate(FirstMatchLocalStore.demoAccountKey)))
                     )
                 }
-                return state.authenticationSession == nil ? .none : .send(.reloadFriendships)
+                return state.authenticationSession == nil
+                    ? .none
+                    : .merge(.send(.reloadFriendships), presentPendingInviteCode(&state))
 
             case let .profileSaveFailed(message):
                 state.isLoading = false
@@ -1178,11 +1187,18 @@ struct AppFeature {
                 if !presented {
                     state.friendCandidate = nil
                     state.inviteCodeInput = ""
+                    state.inviteCodeError = nil
                 }
                 return .none
 
+            case let .inviteLinkOpened(url):
+                guard let code = InviteLink.code(from: url) else { return .none }
+                state.pendingInviteCode = code
+                return presentPendingInviteCode(&state)
+
             case let .inviteCodeChanged(value):
                 state.inviteCodeInput = value
+                state.inviteCodeError = nil
                 state.friendCandidate = nil
                 return .none
 
@@ -1251,7 +1267,11 @@ struct AppFeature {
                     state.alertMessage = "DEBUGデモでは共有済みの友達データを利用してください。"
                     return .none
                 }
-                let code = state.inviteCodeInput
+                guard let code = InviteCodePolicy.normalized(state.inviteCodeInput) else {
+                    state.inviteCodeError = Self.inviteCodeFormatMessage
+                    return .none
+                }
+                state.inviteCodeError = nil
                 state.isLoading = true
                 return .run { send in
                     do {
@@ -1283,9 +1303,9 @@ struct AppFeature {
             case .sendFriendRequest:
                 guard state.friendCandidate != nil,
                       let session = state.authenticationSession,
-                      !state.isDemo
+                      !state.isDemo,
+                      let code = InviteCodePolicy.normalized(state.inviteCodeInput)
                 else { return .none }
-                let code = state.inviteCodeInput
                 let operationID = state.operationID(forFriendshipKey: "send:\(code)")
                 state.isLoading = true
                 return .run { send in
@@ -1413,6 +1433,7 @@ struct AppFeature {
                 state.snapshot?.apply(friendship)
                 state.friendCandidate = nil
                 state.inviteCodeInput = ""
+                state.inviteCodeError = nil
                 state.addFriendPresented = false
                 state.isLoading = false
                 state.clearFriendshipOperation()
@@ -1421,7 +1442,11 @@ struct AppFeature {
             case let .friendshipMutationFailed(message, reload, userID):
                 guard state.authenticationSession?.userID == userID else { return .none }
                 state.isLoading = false
-                state.alertMessage = message
+                if state.addFriendPresented {
+                    state.inviteCodeError = message
+                } else {
+                    state.alertMessage = message
+                }
                 if reload { state.clearFriendshipOperation() }
                 return reload ? .send(.reloadFriendships) : .none
 
@@ -1639,6 +1664,19 @@ struct AppFeature {
         )
     }
 
+    /// Opens the add-friend sheet with a code from an invite link and looks it up, once the main screen is shown.
+    /// The user still confirms the profile before sending a request (ios-friendship 2.2).
+    private func presentPendingInviteCode(_ state: inout State) -> Effect<Action> {
+        guard state.route == .main, !state.isDemo, state.authenticationSession != nil,
+              let code = state.pendingInviteCode else { return .none }
+        state.pendingInviteCode = nil
+        state.addFriendPresented = true
+        state.inviteCodeInput = code
+        state.inviteCodeError = nil
+        state.friendCandidate = nil
+        return .send(.resolveInviteCode)
+    }
+
     /// Clears everything that belongs to the signed-in account (or the demo) at an account boundary,
     /// and invalidates in-flight results by advancing the revisions (requirement 11).
     private func resetAccountScopedState(_ state: inout State) {
@@ -1659,6 +1697,7 @@ struct AppFeature {
         state.addFriendPresented = false
         state.friendCandidate = nil
         state.inviteCodeInput = ""
+        state.inviteCodeError = nil
         state.safety = .init()
         state.homeTimeline.selection = nil
         state.homeInvite = HomeInviteSelection()
@@ -1679,6 +1718,7 @@ struct AppFeature {
     }
 
     /// Placeholder id for validating a not-yet-created selection.
+    static let inviteCodeFormatMessage = "HIMA- から始まるコードを確かめてください。"
     private static let selectionCandidateID = UUID(uuidString: "00000000-0000-0000-0000-00000000C0DE")!
 
     private func loadProfile(session: AuthenticationSession) -> Effect<Action> {

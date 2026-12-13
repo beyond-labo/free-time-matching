@@ -3,7 +3,9 @@
 ## 現在の境界
 
 `apps/android`はCI/CD経路を実行可能にする最小Jetpack Composeアプリです。
-`MainActivity`、最小Composable、JVM単体テストだけを持ち、製品機能、Backend client、DI frameworkはまだ実装しません。
+`MainActivity`、最小Composable、JVM単体テストと、招待リンクの受け口だけを持ち、Backend client、認証、DI frameworkはまだ実装しません。
+
+招待リンクは`friendship/domain`の`InviteLink`と`InviteCodePolicy`（iOSと同じ正規化規則）で読み、`MainActivity`（`singleTop`）が`aimano://invite?code=<code>`の`ACTION_VIEW`を受けてコードを表示し、コピーできるようにします。Backend clientと認証がないため、友達申請はまだできません。https の招待リンクをアプリで直接開く App Links は、Play App Signing の証明書フィンガープリントを使う`assetlinks.json`の配信後に`autoVerify`付きのintent filterを足します。
 
 ## 採用方針
 

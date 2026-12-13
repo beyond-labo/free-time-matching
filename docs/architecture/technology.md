@@ -22,10 +22,10 @@ Backend の内部型を共有せず、Backend 所有の OpenAPI を公開契約�
 | IaC | Terraform、Cloudflare と Supabase provider、R2 remote state | 環境別 root を用意。管理対象の resource 宣言は0件 |
 | CI/CD | GitHub Actions | iOS/AndroidのCI/CDに加え、Backend secretless CI、staging自動配布、production承認配布workflowを導入 |
 
-Backend の Rust 依存は Cargo.lock、Workers アダプターの jose、Vitest、Wrangler は pnpm-lock.yaml に固定します。
+Backend の Rust 依存は Cargo.lock、Workers アダプターの jose、Vitest、cf と Vite は pnpm-lock.yaml に固定します。
 Supabase access JWTはWorkerがJWKSで検証し、通常のプロフィール操作はpublishable keyと利用者JWTをPostgRESTへ渡してRLSを適用します。ユーザー向けアカウント処理の特権secretとApple署名鍵は削除Adapterへ隔離します。通知配送は独立したサーバー処理でサービス専用RPCを呼び、通常の本人Repositoryへsecretを渡しません。`sb_secret_*`はJWTではないため`apikey`だけへ送り、利用者JWTのBearerとは区別します。
 HTTP スキーマライブラリ、生成ツール、OpenAPI 公開は後続仕様で決めます。
-Workerのscript/version/deployment/bindingとCustom DomainはWrangler、将来の長寿命resourceとaccount/zone policyはTerraformを唯一の所有者とし、同じresourceを二重管理しません。
+Workerのscript/version/deployment/bindingとCustom Domainはcf（`apps/backend/cloudflare.config.ts`）、将来の長寿命resourceとaccount/zone policyはTerraformを唯一の所有者とし、同じresourceを二重管理しません。
 `api-staging.beyond-labo.com`と`api.beyond-labo.com`に対応するDNS、Workers Route、Custom Domain、TLS証明書はTerraformへ重複定義しません。
 初期Terraform scaffoldはstateと所有境界だけを確定し、D1/KV/R2/Queue/DNS/WAFを推測して作成しません。
 TCA の採用方針と具体的なリリースバージョンの選定を分けます。

@@ -1,7 +1,7 @@
 # Cloudflare Terraform
 
 このディレクトリは、Cloudflare の長寿命インフラと Terraform state の境界だけを管理します。
-Worker のscript、version、deployment、binding、Custom Domainは`apps/backend`のWranglerが所有し、同じCloudflare resourceをTerraformで重複管理しません。
+Worker のscript、version、deployment、binding、Custom Domainは`apps/backend`のcf（`cloudflare.config.ts`）が所有し、同じCloudflare resourceをTerraformで重複管理しません。
 
 ## 環境と state
 
@@ -39,8 +39,8 @@ Cloudflare R2 に対する Terraform S3 backend の native lockfile 互換性は
 ## 所有境界
 
 - Terraform: 将来確定した長寿命Cloudflare resource、account/zone policy、remote state
-- Wrangler: Workerのcode/version/deployment/binding、`api-staging.beyond-labo.com`と`api.beyond-labo.com`のCustom Domain
-- Cloudflare: WranglerのCustom Domain作成に伴うDNSレコードとTLS証明書を自動作成
+- cf: Workerのcode/version/deployment/binding、`api-staging`・`api`・`invite-staging`・`invite`（`beyond-labo.com`）のCustom Domain
+- Cloudflare: cfのCustom Domain作成に伴うDNSレコードとTLS証明書を自動作成
 - 未決定のD1、KV、R2、Queue、WAFはこのscaffoldでは宣言しない
 
 Custom Domainに対応するDNS、Workers Route、Custom Domain resource、TLS証明書をTerraformへ追加しません。

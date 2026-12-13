@@ -34,6 +34,15 @@ struct ProfileBoundaryTests {
 
         #expect(configuration.supabaseURL.absoluteString == "https://project.supabase.co")
         #expect(configuration.supabasePublishableKey == "sb_publishable_test")
+        #expect(configuration.inviteBaseURL == nil)
+        let withInvite = try AppConfiguration(values: [
+            "SUPABASE_URL": "https://project.supabase.co",
+            "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_test",
+            "API_BASE_URL": "https://api.example.com/",
+            "INVITE_BASE_URL": "https://invite.example.com",
+        ])
+        #expect(withInvite.inviteBaseURL?.absoluteString == "https://invite.example.com")
+        #expect(withInvite.apiBaseURL.absoluteString == "https://api.example.com/")
         #expect(throws: AppConfigurationError.missing("SUPABASE_URL")) {
             try AppConfiguration(values: [
                 "SUPABASE_URL": "$(SUPABASE_URL)",

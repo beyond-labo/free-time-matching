@@ -31,6 +31,7 @@ struct AppView: View {
         }
         .tint(HimatchColor.accent)
         .task { store.send(.task) }
+        .onOpenURL { store.send(.inviteLinkOpened($0)) }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { store.send(.systemActionsForeground) }
         }
@@ -404,7 +405,7 @@ private struct FriendsView: View {
                                 .foregroundStyle(.secondary)
                         }
                         .accessibilityElement(children: .combine)
-                        ShareLink(item: code.value) {
+                        ShareLink(item: InviteLink.shareMessage(code: code.value)) {
                             Label("コードを共有", systemImage: "square.and.arrow.up")
                         }
                         .simultaneousGesture(TapGesture().onEnded { store.send(.inviteCodeShared) })
@@ -593,7 +594,7 @@ private struct AddFriendView: View {
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .center)
                             .padding(.vertical, HimatchSpacing.xs)
-                        ShareLink(item: "\(HimatchApp.displayName)で友達になろう！ 招待コード：\(code.value)") {
+                        ShareLink(item: InviteLink.shareMessage(code: code.value)) {
                             Label("コードを送る", systemImage: "square.and.arrow.up")
                         }
                         .simultaneousGesture(TapGesture().onEnded { store.send(.inviteCodeShared) })
@@ -601,18 +602,28 @@ private struct AddFriendView: View {
                     } header: {
                         Text("あなたの招待コード")
                     } footer: {
-                        Text("LINE などで送り、相手のアプリで入力してもらいます。相手から申請が届いたら、承認すると友達になります。有効期限: \(code.expiresAt.formatted(date: .abbreviated, time: .omitted))")
+                        Text("LINE などで送ると、相手はリンクを開いて申請できます。届いた申請を承認すると友達になります。有効期限: \(code.expiresAt.formatted(date: .abbreviated, time: .omitted))")
                     }
                 }
                 Section {
-                    TextField("HIMA-ABCD-EFGH-JKMP-QRST", text: Binding(get: { store.inviteCodeInput }, set: { store.send(.inviteCodeChanged($0.uppercased())) }))
+                    TextField("HIMA-XXXX-XXXX-XXXX-XXXX", text: Binding(get: { store.inviteCodeInput }, set: { store.send(.inviteCodeChanged($0)) }))
+                        .keyboardType(.asciiCapable)
                         .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                        .submitLabel(.go)
+                        .onSubmit { if !store.inviteCodeInput.isEmpty { store.send(.resolveInviteCode) } }
                         .font(.body.monospaced())
                         .frame(minHeight: HimatchMetrics.minTapTarget)
+                        .accessibilityLabel("相手の招待コード")
+                    if let error = store.inviteCodeError {
+                        Label(error, systemImage: "exclamationmark.circle")
+                            .font(HimatchFont.supporting)
+                            .foregroundStyle(.red)
+                    }
                 } header: {
                     Text("相手からコードをもらった場合")
                 } footer: {
-                    Text("無効・期限切れ・ブロックなどの違いは表示しません。知らない人を名前で検索する機能はありません。")
+                    Text("届いたメッセージをそのまま貼り付けても読み取れます。")
                 }
                 Section {
                     Button("プロフィールを確認") {

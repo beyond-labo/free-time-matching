@@ -3,6 +3,8 @@
 SUPABASE_URL = https:/$()/your-staging-project-ref.supabase.co
 SUPABASE_PUBLISHABLE_KEY = sb_publishable_replace_me
 API_BASE_URL = https:/$()/your-staging-api.example.com
+// Shared invite links: https://invite-staging.beyond-labo.com for STG. Leave empty to share the code only.
+INVITE_BASE_URL = https:/$()/invite-staging.beyond-labo.com
 
 // DEBUG only: STG test users for the sign-in screen (docs/operations/staging-test-accounts.md).
 // Leave both empty to hide the test-user buttons. Space-separated emails, one shared password.

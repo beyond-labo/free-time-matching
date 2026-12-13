@@ -8,16 +8,16 @@ free-time-matching/
 │   ├── backend/
 │   │   ├── README.md
 │   │   ├── package.json
-│   │   ├── scripts/normalize-generated-types.mjs
+│   │   ├── scripts/build-wasm.sh
 │   │   ├── Cargo.toml
 │   │   ├── Cargo.lock
-│   │   ├── host/                     # Workers、暗号、fetch
+│   │   ├── host/                     # Workers、暗号、fetch、招待ページ
 │   │   ├── src/                      # Rust の機能とルーター
 │   │   ├── test/health.worker.test.ts
 │   │   ├── tsconfig.json
 │   │   ├── vitest.config.ts
-│   │   ├── wrangler.jsonc
-│   │   └── worker-configuration.d.ts
+│   │   ├── vite.config.mts
+│   │   └── cloudflare.config.ts
 │   ├── ios/
 │   │   ├── Himatch.xcodeproj/
 │   │   ├── Himatch/
@@ -88,6 +88,8 @@ Rust のモジュールは snake_case、iOSの機能、層、役割のpackage名
 ### Backend の例
 
 `src/hosting.rs` がお誘いの入力、RPC 呼び出し、公開する項目の選択を所有します。外部との接続は `host/` に集約します。[依存関係](technology.md)を参照してください。
+公開の招待ページ、`apple-app-site-association`、招待ホストと API ホストの振り分けは `host/invite.ts` が Wasm の手前で扱います。
+Cloudflare 型の生成物 `.cloudflare/types/index.d.ts` は `cf workers types` が `cloudflare.config.ts` から生成し、追跡しません（CI は型検査の前に生成します）。
 
 ### iOS の例
 

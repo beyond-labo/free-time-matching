@@ -16,6 +16,8 @@ export interface Bindings {
   APNS_KEY_ID?: string;
   APNS_PRIVATE_KEY?: string;
   APNS_TOPIC?: string;
+  /** The host that serves only shared invite pages (`cloudflare.config.ts`); unset locally and in tests. */
+  INVITE_HOST?: string;
 }
 
 const verifiers = new WeakMap<Bindings, SupabaseJwtVerifier>();

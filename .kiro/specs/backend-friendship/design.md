@@ -133,6 +133,9 @@ sequenceDiagram
 | POST | `/v1/friendship-requests` | `{ code, operationId }` | snapshot | 404, 409 |
 | POST | `/v1/friendship-requests/{id}/{accept|reject|cancel}` | `{ operationId, expectedVersion }` | snapshot | 404, 409 |
 | DELETE | `/v1/friendships/{friendId}` | `{ operationId, expectedVersion }` | snapshot | 404, 409 |
+| GET | `/i/{code}` | なし（公開） | HTML 招待ページ | 404 書式不正 |
+
+`/i/{code}` は [ios-friendship](../ios-friendship/requirements.md) 2.5 の招待リンクの受け口で、書式だけを確かめ、コードを照会しない。所有者や有効性は返さず、アプリへ渡すボタンと、手入力用のコードを表示する。ボタンは iOS などでは `aimano://invite?code=<code>`、User-Agent が Android のときは同じスキームの intent URL（`package=com.beyondlabo.aimano`）にし、Android Chrome ではアプリ未インストールなら Play ストアのページへ移る。User-Agent で本文が変わるため `Vary: User-Agent` を付ける。招待ページは API と別のホスト（staging `invite-staging.beyond-labo.com`、production `invite.beyond-labo.com`）で配信する。Worker は binding `INVITE_HOST` のホストでは `/i/` 以外を、API のホストでは `/i/` を 404 にする（`INVITE_HOST` のないローカルとテストではどちらも返す）。招待ホストは `/.well-known/apple-app-site-association` も返し、`3AR6NX434Z.com.beyond-labo.aimano` に `/i/*` を割り当てる（iOS のユニバーサルリンク）。ホストと Custom Domain は [backend-ci-cd](../backend-ci-cd/design.md) の `cloudflare.config.ts` が持つ。`Cache-Control: no-store`、`noindex`、`Referrer-Policy: no-referrer`、スクリプトを許さない CSP を付ける。
 
 snapshot は `inviteCode`、`friends`、`incomingRequests`、`outgoingRequests` を持つ。profile は `userId`、`nickname`、`presetIconKey` のみ。公開 error envelope は既存 `{ error: { code, message, fields? } }` を維持する。
 

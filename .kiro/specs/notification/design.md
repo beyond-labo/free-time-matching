@@ -143,7 +143,7 @@ apps/ios/HimatchTests/Notification/NotificationTests.swift
 ### Modified Files
 
 - `apps/backend/src/router.rs` で端末 API に本人の認証を適用する。
-- `apps/backend/host/index.ts`・`wrangler.jsonc` では毎分の配送だけを受け付ける。自動提案の定期実行は invitation-hints の移行で削除した。
+- `apps/backend/host/index.ts`・`cloudflare.config.ts` では毎分の配送だけを受け付ける。自動提案の定期実行は invitation-hints の移行で削除した。
 - `apps/ios/Himatch/HimatchApp.swift` — `@UIApplicationDelegateAdaptor(NotificationAppDelegate.self)`。
 - `apps/ios/Himatch/App/Composition/AppRuntime.swift`・`AppCompositionRoot.swift` — `notificationEffects` を組み立て、`schedulingEffects` から通知の処理を外す。
 - `apps/ios/Himatch/App/Presentation/AppFeature.swift`・`AppView.swift` — 設定シートの通知の区分を差し替え、サインアウト・失効・切替・削除で停止する。開封の処理は ios-app-integration の対応表を使う。

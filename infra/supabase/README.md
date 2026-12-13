@@ -9,8 +9,8 @@
 | Project と Management API の設定、将来の Branch 等 | 対象を棚卸し・import した後の Terraform |
 | DB schema、RLS、関数、migration | `supabase/migrations/` と Supabase CLI |
 | Auth 利用者・セッション、アプリデータ | Supabase の稼働 DB。Terraform 管理対象外 |
-| Worker、binding、Custom Domain | `apps/backend/wrangler.jsonc` と Wrangler |
-| Worker 用 secret、Apple credential | GitHub Environment と Wrangler secret。Terraform に値を渡さない |
+| Worker、binding、Custom Domain | `apps/backend/cloudflare.config.ts` と cf |
+| Worker 用 secret、Apple credential | GitHub Environment と Worker secret（`cf deploy --secrets-file`）。Terraform に値を渡さない |
 
 Supabase provider が扱える resource は Project、Settings、Branch、API key、Edge Function 等に限られます。API key や Edge Function secret は state に値が残り得るため、当面は Terraform へ取り込みません。既存の Project と Auth provider 設定は Dashboard 側の実態を確認してから、管理するフィールドだけを明示します。
 

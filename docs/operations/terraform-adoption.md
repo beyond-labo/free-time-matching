@@ -39,8 +39,8 @@ Supabase の既存 Project を実際に管理対象へ移す際のコマンド�
 
 | 資産 | 現在確認できる管理者 | Terraform への移行 |
 | --- | --- | --- |
-| staging / production Worker、version、binding、Custom Domain | Wrangler (`apps/backend/wrangler.jsonc`) | 現行 CD では移さない。Cloudflare provider に対応 resource があっても二重管理しない |
-| Custom Domain が伴う DNS/TLS | Cloudflare と Wrangler | 移さない |
+| staging / production Worker、version、binding、Custom Domain | cf (`apps/backend/cloudflare.config.ts`) | 現行 CD では移さない。Cloudflare provider に対応 resource があっても二重管理しない |
+| Custom Domain が伴う DNS/TLS | Cloudflare と cf | 移さない |
 | R2 state bucket と R2 API credential | 手動 bootstrap と GitHub Environment | bucket を自分自身の backend root に取り込まない。将来は別 bootstrap root が必要 |
 | その他の Cloudflare DNS・WAF・KV・Queue 等 | 実アカウント未棚卸し | ID と所有者、provider 対応、更新時の影響を確認して候補化 |
 | Supabase staging / production Project、Auth 設定 | Dashboard と GitHub Environment | Management API 対応の設定だけを staging から import 候補化 |
@@ -73,7 +73,7 @@ R2 S3 backend の lockfile 互換性は現環境で未検証。現行 workflow �
 
 ## 復旧
 
-Worker のコード配布は Wrangler の version rollback を使い、Terraform state を巻き戻さない。Terraform 管理の設定変更は前値を確認して新しい plan/apply で戻す。state の事故はバックアップを隔離して復旧手順を検証するまで apply を止める。`state rm` は管理解除のみで実資産は残るが、その後の二重管理を防ぐため所有者の引継ぎを同時に記録する。Supabase DB migration は Terraform の復旧対象ではなく、別の前方互換 migration とデータ復旧手順を用いる。
+Worker のコード配布は cf の deployment 作成（以前の version への切り戻し）を使い、Terraform state を巻き戻さない。Terraform 管理の設定変更は前値を確認して新しい plan/apply で戻す。state の事故はバックアップを隔離して復旧手順を検証するまで apply を止める。`state rm` は管理解除のみで実資産は残るが、その後の二重管理を防ぐため所有者の引継ぎを同時に記録する。Supabase DB migration は Terraform の復旧対象ではなく、別の前方互換 migration とデータ復旧手順を用いる。
 
 ## 変更履歴
 
