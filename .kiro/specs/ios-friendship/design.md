@@ -104,6 +104,7 @@ docs/operations/ios-first-release-readiness.md  # 友達グラフの申告の引
 - 申請・承認・拒否・取消・解除は operation ID を持つ。承認・拒否・取消・解除は expectedVersion も持つ。同じ操作（種類・対象・version）の再試行は同じ operation ID を使い、成功か競合で破棄する。
 - 処理中は操作ボタンを無効にし、同時に進む友達の通信は1つにする（`CancelID.friendship`）。応答は要求時の利用者 ID を照合し、別のセッションの応答は捨てる。
 - メイン画面に入ったとき（プロフィール読込・登録の後）に `load` を呼ぶ。有効なコードがなければ Backend が発行して返す。
+- 前面復帰・ホーム表示・友達タブへの切替では `autoReloadFriendships` で取り直す。送信中は行わず、失敗してもアラートを出さない。きっかけと失敗時の扱いは [ios-first-match-flow の設計](../ios-first-match-flow/design.md) に従う。友達タブは引き下げでも更新できる。
 - 招待コードの無効化は再発行（`rotateCode`）で行う。Backend は以前のコードの失効と新しいコードの発行を同じトランザクションで行う（backend-friendship 1.2）。コードを持たない状態にする単独の操作は設けない。
 
 ### 失敗の扱い
