@@ -257,6 +257,10 @@ for (const cd of [backendStagingCD,backendProductionCD]) {
   assert.ok(check >= 0 && check < cd.indexOf("terraform apply -lock=false"));
   const wasm = cd.indexOf("pnpm --dir apps/backend run wasm");
   assert.ok(wasm >= 0 && wasm < cd.indexOf("exec cf deploy"), "cf deploy の前に Wasm を生成します");
+  // "\\`" は二重引用符の中でコマンド置換になり、summary から commit SHA と version が消える。
+  assert.ok(!cd.includes("\\\\`"), "job summary のバッククォートは \\` でエスケープしてください");
+  assert.match(cd, /if ! pnpm --dir apps\/backend exec cf deploy/, "cf deploy の失敗時も出力を表示してください");
+  assert.match(cd, /Version ID: \(/, "cf の出力から Worker version を記録してください");
 }
 assert.match(backendProductionCD, /--secrets-file/);
 assert.match(backendProductionCD, /BACKEND_HEALTH_MAX_ATTEMPTS/);

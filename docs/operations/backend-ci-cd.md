@@ -613,7 +613,7 @@ curl --fail-with-body \
 ```
 
 `Initialize Terraform remote state`が失敗した場合は、`TF_STATE_BUCKET`、`TF_STATE_ENDPOINT`、R2 credentialのbucket範囲を確認します。
-`Deploy Worker to staging`が失敗した場合は、Cloudflare account ID、Workers権限、`beyond-labo.com`限定のWorkers Routes Edit、既存DNS競合を確認します。
+`Deploy Worker to staging`が失敗した場合は、stepのログに残るcfの出力を見て、Cloudflare account ID、Workers権限、`beyond-labo.com`限定のWorkers Routes Edit、既存DNS競合を確認します。
 最後のsmokeだけが失敗した場合は、`BACKEND_HEALTH_URL`に`/healthz`を重複して付けていないか、DNSレコードとTLS証明書がActiveかを確認します。
 
 ### 11. productionへ初回配布する
@@ -657,6 +657,17 @@ curl --fail-with-body \
 
 GitHub Actionsから手動実行する場合は、workflow画面の`Run workflow`でbranchに`main`を選びます。
 手動実行時のcommitが現在の`origin/main`と一致しなければworkflowは停止します。
+
+#### 招待ホストを加えた最初のproduction配布
+
+`backend-v0.1.0`（2026-09-21）の配布時点では、productionのCustom Domainは`api.beyond-labo.com`だけでした。
+次の配布で`invite.beyond-labo.com`が新しく作られるため、tagを付ける前に次の2点を確認します。
+
+1. Cloudflare Dashboardの`Account API Tokens`で、`himatch-production-deploy-write`に`beyond-labo.com`を対象とする`Workers Routes`の`Edit`と、`Entire Account`の`Workers`の`Editor`以上が残っている。
+2. `beyond-labo.com`の`DNS`、`Records`に`invite`のA、AAAA、CNAMEレコードがない。
+
+token自体の権限はrepositoryとstagingの配布結果からは確認できません。
+不足したまま配布すると、DB migrationの適用後にWorker deployが失敗します。
 
 ## 初回セットアップ完了チェックリスト
 
