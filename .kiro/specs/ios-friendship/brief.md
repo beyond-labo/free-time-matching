@@ -58,7 +58,7 @@ Friendship の表示状態と操作契約を Domain / Application に置き、Re
 
 - Friendship / FriendshipRequest / InviteCode。
 - FriendshipClient / BackendFriendshipAdapter。
-- FriendsListFeature / AddFriendFeature / FriendProfileFeature。
+- 友達の一覧・追加・プロフィールの画面（状態と操作は AppFeature が合成する）。
 
 ## Out of Boundary
 
