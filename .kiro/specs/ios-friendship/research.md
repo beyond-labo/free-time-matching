@@ -11,6 +11,7 @@ kiro:
   depends_on:
     - docs/product/overview.md
     - docs/architecture/api-contracts.md
+    - .kiro/specs/backend-hosting/requirements.md
 ---
 
 # 調査と設計判断
@@ -27,10 +28,21 @@ kiro:
 
 - **Selected Approach**: pendingIncoming / pendingOutgoing / friends を同じ ID と version を持つ状態から表示する。
 - **Rationale**: 競合時に複数リスト間の二重所属を防ぐ。
+- **現在の形（2026-12-24）**: 状態遷移は Backend が持ち、iOS は応答の `FriendshipSnapshot` で全体を置き換える。二重所属は Backend の制約で防ぐ。
 
 ### Decision: コード失敗を共通表示にする
 
 - **Rationale**: 無効、期限、存在、ブロックの差を利用者探索へ使わせない。
+
+### Decision: 解除の案内は、端末に見えるお誘いだけで決める（2026-12-24）
+
+- **Context**: Requirement 3.4 は「その友達との募集中のお誘いがある」ときの説明を求めるが、ホスト向けの投影は参加OKした人だけを返し、未回答者と辞退者を返さない（backend-hosting 3.3、`BackendHostingAdapter` も `friends` を空にする）。
+- **Selected Approach**: 参加OKと受け取ったお誘いは個別に案内し、それ以外の自分の募集は、招待済みと断定しない一般の説明と予定タブへの案内にする。
+- **Alternatives**: 招待先をホストへ返す API の追加は、未回答・辞退を推測させない既存の公開範囲を変えるため採らない。送信時の招待先を端末に保存する案は、別の端末や再インストールで欠けるため採らない。
+
+### Decision: 友達の Reducer を分けない（2026-12-24）
+
+- **Rationale**: 旧設計の `FriendsListFeature` / `AddFriendFeature` / `FriendProfileFeature` は作られておらず、実装は `AppFeature` と `AppView.swift` にある。分割は要件を満たすのに要らないため、設計を実装に合わせた。
 
 ## Risks & Mitigations
 
@@ -40,6 +52,12 @@ kiro:
 
 ## Change Log
 
+- 2026-12-24: 承認済みの要件と main（145946d）の実装を照合し、設計とタスクを直した。要件の意味は変えていない。コードの照合だけで、ビルド・Simulator・STG での確認はしていない。
+  - 設計にあって実装にない名前（3つの Feature、`FriendshipUseCase`、`FriendshipPolicy`、`FriendPlanProjection`、`openPlan`）を外し、実際の配置に合わせた。対応表に抜けていた 3.6 を加えた。
+  - 要件を満たしていない実装を3件見つけ、未完了タスクにした。読込の失敗時にも空の文言が出る（1.3、タスク 3.3）。照会中に入力を変えると確認した相手と別の相手へ申請し得る（2.2、タスク 3.4）。解除の確認に、ヒントでの共有の停止と募集中のお誘いの扱いがない（3.3・3.4、タスク 4.1）。
+  - タスク3は 1.3 と 2.2 の一部を証明しないため未完了に戻し、完了分を 3.2 に分けた。4 と 5 も、残りの作業が分かる単位に分けた。友達グラフの申告（4.3）は、引き継ぎ先の文書に記載がないことを確認した。
+  - 招待コードの「無効化」（2.1）は、再発行で以前のコードを失効させることで満たすと解釈した。
+  - 範囲外の気づき：友達の読込に失敗したとき、ホームは友達が0人のときと同じ案内を出す（`HomeDashboard`、ios-first-match-flow の所有）。
 - 2026-12-13: 同じ確認の F2（共有した招待にアプリを開く経路がない）を受け、Requirement 2.5（招待リンクからコード入力済みで確認へ進む）を加えた。根拠は [使用感と価値までの導線の課題](../../../docs/testing/qa-ux-audit-2026-12-13.md) と、ユーザーの指示（2026-12-13「F2 を修正して」）。要件の意味が変わったため要件の承認を外し、再承認を待つ。設計に `InviteLink` を加え、タスク 3.1 として実装した。共有文はホーム・友達タブ・シートで同じにした（友達タブはコードだけだった）。ユニバーサルリンクは Apple Developer 側の Associated Domains の有効化が要るため未対応とし、URL スキームと Worker の招待ページで開く。
 - 2026-12-13: STG の2アカウントでの確認（[使用感と価値までの導線の課題](../../../docs/testing/qa-ux-audit-2026-12-13.md) の F1）で、日本語キーボードの入力や共有文の貼り付けでコードが必ず失敗することが分かった。入力欄に英数字キーボードの指定がなく、送信前の正規化もなく、Backend は書式を厳密に照合していた。設計の `InviteCodePolicy` に正規化と入力欄・失敗時の扱いを加えて実装した。要件 2.2・2.3 の意味は変えていないため、要件の承認は維持する。
 - 2026-12-06: 設計とタスクの自動提案の記述を、[invitation-hints](../invitation-hints/design.md)・[notification](../notification/design.md)・[backend-safety](../backend-safety/design.md) の設計へ同期した。冒頭の第一段階での適用を改め、本文の自動提案の前提を外した。友達プロフィールの「提案してよい友達」の表示と入口を外した。
