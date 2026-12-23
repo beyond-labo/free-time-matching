@@ -44,6 +44,8 @@ struct AppFeature {
         var availabilityLoadError = false
         var isFriendshipLoading = false
         var friendshipLoadError = false
+        /// The friendship load in flight was started by the app, not the user, so its failure shows no alert.
+        var isFriendshipLoadQuiet = false
         var alertMessage: String?
 
         var profileName = "ひまり"
@@ -105,6 +107,13 @@ struct AppFeature {
             return operationID
         }
 
+        /// Blocks the screen for a request that cancels a friendship load in flight.
+        /// The cancelled load reports nothing back, so its loading state ends here.
+        mutating func beginFriendshipOperation() {
+            isLoading = true
+            isFriendshipLoading = false
+        }
+
         mutating func clearFriendshipOperation() {
             friendshipOperationKey = nil
             friendshipOperationID = nil
@@ -132,9 +141,11 @@ struct AppFeature {
         case authenticationSucceeded(AuthenticationSession)
         case profileLoaded(UserProfile?)
         case reloadAvailability
+        /// Started by the app when it returns to the foreground: a failure shows no alert.
+        case autoReloadAvailability
         case reloadHostings
         case availabilityLoaded([AvailabilitySlot], revision: Int, userID: String)
-        case availabilityLoadFailed(String, revision: Int, userID: String)
+        case availabilityLoadFailed(String, alerts: Bool, revision: Int, userID: String)
         case profileLoadFailed(String)
 #if DEBUG
         case startDemo(DemoSeed)
@@ -199,6 +210,8 @@ struct AppFeature {
         case inviteLinkOpened(URL)
         case inviteCodeChanged(String)
         case reloadFriendships
+        /// Started by the app on foreground, home and the friends tab: a failure shows no alert.
+        case autoReloadFriendships
         case friendshipsLoaded(FriendshipSnapshot, userID: String)
         case friendshipLoadFailed(String, userID: String)
         case rotateInviteCode
@@ -283,7 +296,7 @@ struct AppFeature {
             case .systemActionsForeground:
                 guard state.route == .main, !state.isDemo, let owner = state.authenticationSession?.userID else { return .none }
                 return .merge(
-                    .send(.reloadAvailability), .send(.reloadHostings),
+                    .send(.autoReloadFriendships), .send(.autoReloadAvailability), .send(.reloadHostings),
                     .send(.invitationHints(.activate(owner))),
                     .send(.safety(.activate(owner))),
                     .run { _ in await notificationEffects.synchronize(owner) },
@@ -543,18 +556,10 @@ struct AppFeature {
                               presentPendingInviteCode(&state))
 
             case .reloadAvailability:
-                guard !state.isDemo, let session = state.authenticationSession else { return .none }
-                state.isAvailabilityLoading = true
-                state.availabilityLoadError = false
-                let revision = state.availabilityRevision
-                let userID = session.userID
-                return .run { [client] send in
-                    do {
-                        await send(.availabilityLoaded(try await client.loadAvailability(), revision: revision, userID: userID))
-                    } catch {
-                        await send(.availabilityLoadFailed(error.localizedDescription, revision: revision, userID: userID))
-                    }
-                }
+                return loadAvailability(&state, alertsOnFailure: true)
+
+            case .autoReloadAvailability:
+                return loadAvailability(&state, alertsOnFailure: false)
 
             case .reloadHostings:
                 guard !state.isDemo, let session = state.authenticationSession else { return .none }
@@ -578,11 +583,11 @@ struct AppFeature {
                 revalidateSelection(&state)
                 return .none
 
-            case let .availabilityLoadFailed(message, revision, userID):
+            case let .availabilityLoadFailed(message, alerts, revision, userID):
                 guard revision == state.availabilityRevision, state.authenticationSession?.userID == userID else { return .none }
                 state.isAvailabilityLoading = false
                 state.availabilityLoadError = true
-                state.alertMessage = message
+                if alerts { state.alertMessage = message }
                 return .none
 
             case let .profileLoadFailed(message):
@@ -703,17 +708,18 @@ struct AppFeature {
 
             case let .selectTab(tab):
                 // A detail belongs to the tab that pushed it.
-                if tab != state.selectedTab {
+                let changed = tab != state.selectedTab
+                if changed {
                     state.hostingDetailID = nil
                 }
                 state.selectedTab = tab
-                return .none
+                return changed && tab == .friends ? .send(.autoReloadFriendships) : .none
 
             case .logoutTapped:
                 if state.isDemo {
                     return .send(.logoutCompleted)
                 }
-                state.isLoading = true
+                state.beginFriendshipOperation()
                 return .merge(
                     .cancel(id: CancelID.friendship),
                     .run { [owner = state.authenticationSession?.userID] send in
@@ -905,7 +911,7 @@ struct AppFeature {
             case .homeAppeared:
                 loadFirstMatchRecord(&state)
                 let hints: Effect<Action> = state.invitationHints.ownerID != nil ? .send(.invitationHints(.refresh)) : .none
-                return state.isDemo || state.authenticationSession == nil ? hints : .merge(.send(.reloadHostings), hints)
+                return state.isDemo || state.authenticationSession == nil ? hints : .merge(.send(.autoReloadFriendships), .send(.reloadHostings), hints)
 
             case .homeRefreshed:
                 if state.isDemo {
@@ -1203,25 +1209,15 @@ struct AppFeature {
                 return .none
 
             case .reloadFriendships:
-                guard !state.isDemo, let session = state.authenticationSession else { return .none }
-                state.isFriendshipLoading = true
-                state.friendshipLoadError = false
-                return .run { send in
-                    do {
-                        await send(.friendshipsLoaded(
-                            try await friendshipClient.load(session.accessToken),
-                            userID: session.userID
-                        ))
-                    } catch {
-                        if let message = authenticationRejectionMessage(error) {
-                            try? await authenticationClient.signOut()
-                            await send(.authenticationInvalidated(message))
-                        } else {
-                            await send(.friendshipLoadFailed(error.localizedDescription, userID: session.userID))
-                        }
-                    }
-                }
-                .cancellable(id: CancelID.friendship, cancelInFlight: true)
+                state.isFriendshipLoadQuiet = false
+                return loadFriendships(&state)
+
+            case .autoReloadFriendships:
+                // A load cancels the friendship request in flight, so never interrupt what the user is sending.
+                guard state.route == .main, !state.isLoading else { return .none }
+                // Replacing a load the user asked for keeps its alert.
+                state.isFriendshipLoadQuiet = !state.isFriendshipLoading || state.isFriendshipLoadQuiet
+                return loadFriendships(&state)
 
             case let .friendshipsLoaded(friendship, userID):
                 guard state.authenticationSession?.userID == userID else { return .none }
@@ -1235,12 +1231,12 @@ struct AppFeature {
                 guard state.authenticationSession?.userID == userID else { return .none }
                 state.isFriendshipLoading = false
                 state.friendshipLoadError = true
-                state.alertMessage = message
+                if !state.isFriendshipLoadQuiet { state.alertMessage = message }
                 return .none
 
             case .rotateInviteCode:
                 guard !state.isDemo, let session = state.authenticationSession else { return .none }
-                state.isLoading = true
+                state.beginFriendshipOperation()
                 return .run { send in
                     do {
                         await send(.friendshipMutationCompleted(
@@ -1272,7 +1268,7 @@ struct AppFeature {
                     return .none
                 }
                 state.inviteCodeError = nil
-                state.isLoading = true
+                state.beginFriendshipOperation()
                 return .run { send in
                     do {
                         await send(.inviteCodeResolved(
@@ -1307,7 +1303,7 @@ struct AppFeature {
                       let code = InviteCodePolicy.normalized(state.inviteCodeInput)
                 else { return .none }
                 let operationID = state.operationID(forFriendshipKey: "send:\(code)")
-                state.isLoading = true
+                state.beginFriendshipOperation()
                 return .run { send in
                     do {
                         await send(.friendshipMutationCompleted(
@@ -1342,7 +1338,7 @@ struct AppFeature {
                 guard let request = state.snapshot?.requests.first(where: { $0.id == id }),
                       let session = state.authenticationSession
                 else { return .none }
-                state.isLoading = true
+                state.beginFriendshipOperation()
                 let operationID = state.operationID(
                     forFriendshipKey: "accept:\(request.id.uuidString):\(request.version)"
                 )
@@ -1359,7 +1355,7 @@ struct AppFeature {
                       let session = state.authenticationSession,
                       !state.isDemo
                 else { return .none }
-                state.isLoading = true
+                state.beginFriendshipOperation()
                 let operationID = state.operationID(
                     forFriendshipKey: "reject:\(request.id.uuidString):\(request.version)"
                 )
@@ -1376,7 +1372,7 @@ struct AppFeature {
                       let session = state.authenticationSession,
                       !state.isDemo
                 else { return .none }
-                state.isLoading = true
+                state.beginFriendshipOperation()
                 let operationID = state.operationID(
                     forFriendshipKey: "cancel:\(request.id.uuidString):\(request.version)"
                 )
@@ -1399,7 +1395,7 @@ struct AppFeature {
                 let operationID = state.operationID(
                     forFriendshipKey: "remove:\(id.uuidString):\(version)"
                 )
-                state.isLoading = true
+                state.beginFriendshipOperation()
                 return .run { send in
                     do {
                         await send(.friendshipMutationCompleted(
@@ -1720,6 +1716,45 @@ struct AppFeature {
     /// Placeholder id for validating a not-yet-created selection.
     static let inviteCodeFormatMessage = "HIMA- から始まるコードを確かめてください。"
     private static let selectionCandidateID = UUID(uuidString: "00000000-0000-0000-0000-00000000C0DE")!
+
+    private func loadAvailability(_ state: inout State, alertsOnFailure: Bool) -> Effect<Action> {
+        guard !state.isDemo, let session = state.authenticationSession else { return .none }
+        state.isAvailabilityLoading = true
+        state.availabilityLoadError = false
+        let revision = state.availabilityRevision
+        let userID = session.userID
+        return .run { [client = business(for: state)] send in
+            do {
+                await send(.availabilityLoaded(try await client.loadAvailability(), revision: revision, userID: userID))
+            } catch {
+                await send(.availabilityLoadFailed(
+                    error.localizedDescription, alerts: alertsOnFailure, revision: revision, userID: userID
+                ))
+            }
+        }
+    }
+
+    private func loadFriendships(_ state: inout State) -> Effect<Action> {
+        guard !state.isDemo, let session = state.authenticationSession else { return .none }
+        state.isFriendshipLoading = true
+        state.friendshipLoadError = false
+        return .run { send in
+            do {
+                await send(.friendshipsLoaded(
+                    try await friendshipClient.load(session.accessToken),
+                    userID: session.userID
+                ))
+            } catch {
+                if let message = authenticationRejectionMessage(error) {
+                    try? await authenticationClient.signOut()
+                    await send(.authenticationInvalidated(message))
+                } else {
+                    await send(.friendshipLoadFailed(error.localizedDescription, userID: session.userID))
+                }
+            }
+        }
+        .cancellable(id: CancelID.friendship, cancelInFlight: true)
+    }
 
     private func loadProfile(session: AuthenticationSession) -> Effect<Action> {
         .run { send in

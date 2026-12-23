@@ -428,6 +428,7 @@ private struct FriendsView: View {
                     }
                 }
             }
+            .refreshable { store.send(.homeRefreshed) }
             .navigationTitle("友達")
             .toolbar {
                 Button { store.send(.reloadFriendships) } label: { Image(systemName: "arrow.clockwise") }
