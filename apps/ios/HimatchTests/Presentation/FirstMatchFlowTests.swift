@@ -526,6 +526,32 @@ struct FirstMatchRootTests {
         #expect(!store.state.settingsPresented)
     }
 
+    @Test("ホームの「暇を登録」は1回で登録画面を開き、タブを変えない")
+    func registerFromHomeOpensEditor() async {
+        var snapshot = AppSnapshot.empty()
+        snapshot.friends = [tanaka]
+        let store = store(snapshot, records: .inMemory())
+        await store.send(.registerAvailabilityTapped)
+        await store.receive(\.homeTimeline.newAvailabilityTapped)
+        await store.receive(\.homeTimeline.delegate.startAvailability)
+        #expect(store.state.availabilityEditor != nil)
+        #expect(store.state.selectedTab == .home)
+    }
+
+    @Test("暇を一度読み込むと再取得中も失敗後も読み込み済みとし、アカウントの境界で戻す")
+    func availabilityKnownUntilAccountBoundary() async {
+        let store = store(.empty(), records: .inMemory())
+        #expect(!store.state.hasLoadedAvailability)
+        let revision = store.state.availabilityRevision
+        await store.send(.availabilityLoaded([], revision: revision, userID: "user-1"))
+        #expect(store.state.hasLoadedAvailability)
+        await store.send(.reloadAvailability) { $0.isAvailabilityLoading = true }
+        await store.receive(\.availabilityLoadFailed)
+        #expect(store.state.hasLoadedAvailability)
+        await store.send(.authenticationInvalidated("サインインし直してください。"))
+        #expect(!store.state.hasLoadedAvailability)
+    }
+
     @Test("誘うカードで選ぶと、タブを変えずに要約付きの作成画面を開く")
     func inviteCardOpensComposer() async {
         var snapshot = AppSnapshot.empty()

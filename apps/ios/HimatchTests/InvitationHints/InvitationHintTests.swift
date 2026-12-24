@@ -192,6 +192,39 @@ struct HomeMatchHintTests {
         #expect(candidates.count == plainCandidates.count + 1)
     }
 
+    private func cue(_ snapshot: AppSnapshot, hints: HintSnapshot?, known: Bool = true) -> HomeDashboard.AvailabilityCue? {
+        HomeDashboard.make(snapshot: snapshot, hints: hints, availabilityKnown: known,
+                           record: FirstMatchRecord(), now: monday, calendar: tokyo).availabilityCue
+    }
+
+    private func slot(startHours: Double) -> AvailabilitySlot {
+        AvailabilitySlot(id: UUID(), interval: hint(1, startHours: startHours).range)
+    }
+
+    @Test("友達がいて今後の暇がなければ登録へ誘い、友達0人・読み込み前・ヒントありでは出さない")
+    func registerCue() {
+        let none = HintSnapshot(acknowledged: true, hints: [])
+        var app = appSnapshot([1])
+        #expect(cue(app, hints: none) == .register)
+        // Hints may fail to load; the entry depends only on the user's own free time.
+        #expect(cue(app, hints: nil) == .register)
+        #expect(cue(app, hints: none, known: false) == nil)
+        #expect(cue(app, hints: HintSnapshot(acknowledged: true, hints: [hint(1, startHours: 4)])) == nil)
+        #expect(cue(appSnapshot([]), hints: none) == nil)
+        app.availability = [slot(startHours: -5)]
+        #expect(cue(app, hints: none) == .register)
+    }
+
+    @Test("暇を登録済みなら、ヒントが0件と分かったときだけ「見つかると出る」と示す")
+    func noMatchCue() {
+        var app = appSnapshot([1])
+        app.availability = [slot(startHours: 4)]
+        #expect(cue(app, hints: HintSnapshot(acknowledged: true, hints: [])) == .noMatchYet)
+        #expect(cue(app, hints: nil) == nil)
+        #expect(cue(app, hints: HintSnapshot(acknowledged: false, hints: [])) == nil)
+        #expect(cue(app, hints: HintSnapshot(acknowledged: true, hints: [hint(1, startHours: 4)])) == nil)
+    }
+
     @Test("行の読み上げは名前・日時・空いていそうを1文で読む")
     func spokenLabel() {
         #expect(MatchHintSection.spokenLabel(hint(1, startHours: 4), when: "今日 14:00〜16:00") == "F1さん、今日 14:00〜16:00、空いていそう")

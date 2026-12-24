@@ -42,6 +42,8 @@ struct AppFeature {
         var isLoading = false
         var isAvailabilityLoading = false
         var availabilityLoadError = false
+        /// The account's free time has arrived at least once, so an empty list means "none registered".
+        var hasLoadedAvailability = false
         var isFriendshipLoading = false
         var friendshipLoadError = false
         var alertMessage: String?
@@ -573,6 +575,7 @@ struct AppFeature {
                 guard revision == state.availabilityRevision, state.authenticationSession?.userID == userID else { return .none }
                 state.isAvailabilityLoading = false
                 state.availabilityLoadError = false
+                state.hasLoadedAvailability = true
                 if state.snapshot == nil { state.snapshot = .empty() }
                 state.snapshot?.availability = availability
                 revalidateSelection(&state)
@@ -1704,6 +1707,7 @@ struct AppFeature {
         state.hostingDetailID = nil
         state.settingsPresented = false
         state.hostingLoadError = false
+        state.hasLoadedAvailability = false
         state.hostingRevision += 1
         state.availabilityRevision += 1
         state.selectedTab = .home

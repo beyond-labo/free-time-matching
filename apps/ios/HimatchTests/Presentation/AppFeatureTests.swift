@@ -123,6 +123,7 @@ struct AppFeatureTests {
         }
         await store.receive(\.availabilityLoaded) {
             $0.isAvailabilityLoading = false
+            $0.hasLoadedAvailability = true
             $0.snapshot?.availability = [slot]
         }
         #expect(store.state.isLoading == false)

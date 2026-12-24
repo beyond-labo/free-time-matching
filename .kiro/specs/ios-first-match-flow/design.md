@@ -316,6 +316,7 @@ stateDiagram-v2
 | 4.2–4.4, 4.7 | 時間候補と暇の候補の区別 | TimeCandidatePolicy、HomeSectionViews | `TimeCandidatePolicy.candidates` | — |
 | 4.5 | 選択を引き継いで作成画面を開く | AppFeature、InvitationComposerFeature | `InvitationStart.home` | 誘うカードのフロー |
 | 4.8, 4.9 | 友達・範囲からの開始 | AppFeature、InvitationComposerFeature | `InvitationStart.friend`、`.range` | — |
+| 4.10, 4.11 | ヒントがないときの暇の登録の案内 | HomeDashboard、HomeSectionViews、AppFeature | `AvailabilityCue`、`registerAvailabilityTapped`、`hasLoadedAvailability` | — |
 | 5.1 | だれと → いつ、要約表示 | InvitationComposerFeature、InvitationComposerView | `State.summary`、`editWhoTapped` | — |
 | 5.12 | 送信中は閉じず同じ操作IDで再送 | InvitationComposerFeature、AppFeature | `isSubmitting`、`operationID` | — |
 | 5.2–5.11 | 作成入力 | InvitationComposerFeature、InvitationComposerView | `State.missingItem`、delegate `.submit` | 誘うカードのフロー |
@@ -349,7 +350,7 @@ stateDiagram-v2
 | ParticipationNoticeDetector | Hosting/Domain | 参加OKの新着判定 | 8.1 | — | Service |
 | HostingPolicy.everyoneAvailable | Hosting/Domain | 全員そろう時間 | 8.3 | — | Service |
 | FirstMatchLocalStore | App/Application Port | 端末内記録 | 3.2, 5.5, 8.1 | UserDefaults (P0) | Service, State |
-| HomeDashboard | App/Presentation | ホーム区分の投影 | 2.1, 2.2, 2.4–2.7, 2.9, 3.1–3.5, 7.1, 15.1, 15.2 | TimeCandidatePolicy (P0), InvitationHintPolicy (P0) | State |
+| HomeDashboard | App/Presentation | ホーム区分の投影 | 2.1, 2.2, 2.4–2.7, 2.9, 3.1–3.5, 4.10, 4.11, 7.1, 15.1, 15.2 | TimeCandidatePolicy (P0), InvitationHintPolicy (P0) | State |
 | HomeInviteSelection | App/Presentation | 誘うカードの選択 | 4.1, 4.2, 4.5, 4.6, 15.5 | TimeCandidate (P0), InvitationHint (P0) | State |
 | PlansDashboard | App/Presentation | 予定タブの区分の投影 | 2.3, 2.9, 7.8, 13.2–13.4 | — | State |
 | HostingDetailView | App/Presentation | 自分のお誘いの詳細 | 2.5, 6.3, 6.4, 8.2–8.4 | HostingPolicy (P0) | — |
@@ -494,7 +495,7 @@ struct FirstMatchLocalStore: Sendable {
 | Field | Detail |
 |-------|--------|
 | Intent | ホームの区分、やることの行、お知らせ件数、誘うカードのヒントを作る |
-| Requirements | 2.1, 2.2, 2.4–2.7, 2.9, 3.1–3.5, 7.1, 15.1, 15.2 |
+| Requirements | 2.1, 2.2, 2.4–2.7, 2.9, 3.1–3.5, 4.10, 4.11, 7.1, 15.1, 15.2 |
 
 **Contracts**: State [x]
 
@@ -511,13 +512,16 @@ struct HomeDashboard: Equatable {
         case connectFriends(codeShared: Bool)
         case openInvitations([Hosting])
     }
+    enum AvailabilityCue: Equatable { case register, noMatchYet }
     var sections: [Section]
     var noticeCount: Int
+    var availabilityCue: AvailabilityCue?     // 「合いそう」の代わりに出す案内
 
     static func make(
         snapshot: AppSnapshot,
         hints: HintSnapshot?,                 // invitation-hints の状態。取得失敗・未取得は nil
         selectedFriendIDs: [UUID],            // 誘うカードの選択（ヒントの時間候補に使う）
+        availabilityKnown: Bool,              // 自分の暇を一度でも読み込めたか（デモは常に真）
         record: FirstMatchRecord,
         now: Date,
         calendar: Calendar
@@ -529,6 +533,8 @@ struct HomeDashboard: Equatable {
 - plan-confirmation は `TodoItem` に「予定を決める」を、`Section` に決まった予定を追加する。この仕様では作らない（Out of Boundary）。
 - 友達0人なら `connectFriends(codeShared: record.inviteCodeShared)`、1人以上なら `invite(matchHints:candidates:)`（3.1〜3.3）。候補は `TimeCandidatePolicy.candidates` に、自分の募集中のお誘いの候補範囲を `activeHostingRanges` として、`InvitationHintPolicy.timeCandidates(hints, selectedFriendIDs:, now:)` を `hints` として渡す。
 - `matchHints` は `InvitationHintPolicy.homeHints(hints, friends:, now:)` の結果をそのまま入れる。件数・並び・除外の規則は invitation-hints が持つ（15.1）。空なら View は「合いそう」を出さない。ヒントは `invite` の中だけに入れ、`todo`・`openInvitations`・`PlansDashboard` には入れない（2.9、15.2）。
+- `availabilityCue` は、友達が1人以上で `matchHints` が空のときだけ決める。今後の暇がなければ `register`（一文と「暇を登録」。既存の `registerAvailabilityTapped` を送る）、暇があり、確認済みの利用者のヒントの取得が成功して0件なら `noMatchYet`（一文だけ）。ヒントの未取得・失敗では `noMatchYet` を出さない（4.10、4.11）。
+- `availabilityKnown` は `AppFeature.State.hasLoadedAvailability`。最初の取得の成功で真、アカウントの境界で偽に戻す。再取得のたびに案内が消えて表示が動かないよう、`isAvailabilityLoading` は使わない。
 - `openInvitations` は自分が主催の募集中のお誘いを候補開始の順に並べる（2.5）。
 - `noticeCount` = 受信申請数 + 未回答の募集中お誘い数 + 未読の参加OK数（2.6）。ヒントは数えない（invitation-hints 4.5）。
 - 投影は友達の暇登録状況・配信人数・未回答者・見送りを参照しない（3.5）。ヒントの重なりの区間は invitation-hints の応答をそのまま使い、この投影で友達の暇を読まない。
@@ -788,6 +794,7 @@ struct DemoScenarioClient: Sendable {
 - 投影
   - `HomeDashboard.make`：区分順、空区分の非表示、やることの並び（申請 → 返事の開始順）、回答済みのお誘いがホームに出ない、友達0人で `connectFriends`（共有前後）、友達ありで `invite` と候補、お誘い中の並び、件数（申請・未回答のお誘い・未読の参加OKだけ）、友達の暇登録状況・配信人数・未回答者を含まないこと。
   - `HomeDashboard.make`：ヒントは `invite` の `matchHints` にだけ入り、件数に数えない。ヒントがない・取得失敗（`nil`）で `matchHints` が空。選んだ友達のヒントが候補の先頭に入る。
+  - `HomeDashboard.make`：`availabilityCue` の `register`・`noMatchYet` と、友達0人・暇の読み込み前・ヒントあり・ヒントの取得失敗・未確認で出さない条件。
   - `PlansDashboard.make`：3区分の順、返事したお誘いの範囲（accepted・declined、終了前）、暇の並びと `busyIDs`、ヒントを含まないこと。
   - `HomeInviteSelection`：不足項目の順、全員外すと時間も外れる、`reconcile` で外れた友達と消えた候補を除く、`invitationStart` の値、`selectHint` で友達1人と時間が選ばれ、その後の変更ができる。
 - Reducer（TestStore）
