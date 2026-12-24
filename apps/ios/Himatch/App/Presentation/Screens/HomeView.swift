@@ -16,6 +16,7 @@ struct HomeView: View {
                         let dashboard = HomeDashboard.make(
                             snapshot: snapshot,
                             hints: store.invitationHints.snapshot, selectedFriendIDs: store.homeInvite.friendIDs,
+                            availabilityKnown: store.isDemo || store.hasLoadedAvailability,
                             record: store.firstMatchRecord, now: now, calendar: calendar
                         )
                         content(dashboard, snapshot: snapshot, now: now)
@@ -64,7 +65,7 @@ struct HomeView: View {
                     .himatchCard(tint: HimatchColor.attention)
                 }
                 ForEach(dashboard.sections, id: \.kind) { section in
-                    sectionView(section, snapshot: snapshot, now: now)
+                    sectionView(section, dashboard: dashboard, snapshot: snapshot, now: now)
                 }
 #if DEBUG
                 if store.isDemo, Self.hasDemoActions(snapshot) { demoControls(snapshot) }
@@ -77,7 +78,7 @@ struct HomeView: View {
     }
 
     @ViewBuilder
-    private func sectionView(_ section: HomeDashboard.Section, snapshot: AppSnapshot, now: Date) -> some View {
+    private func sectionView(_ section: HomeDashboard.Section, dashboard: HomeDashboard, snapshot: AppSnapshot, now: Date) -> some View {
         switch section {
         case let .todo(items):
             VStack(alignment: .leading, spacing: HimatchSpacing.xs) {
@@ -85,7 +86,10 @@ struct HomeView: View {
                 TodoSection(items: items, now: now, store: store)
             }
         case let .invite(matchHints, candidates):
-            InviteCard(friends: snapshot.friends, matchHints: matchHints, candidates: candidates, now: now, store: store)
+            InviteCard(
+                friends: snapshot.friends, matchHints: matchHints, availabilityCue: dashboard.availabilityCue,
+                candidates: candidates, now: now, store: store
+            )
         case let .connectFriends(codeShared):
             ConnectFriendsCard(codeShared: codeShared, store: store)
         case let .openInvitations(hostings):
