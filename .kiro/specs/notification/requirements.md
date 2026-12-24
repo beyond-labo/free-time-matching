@@ -10,6 +10,9 @@ sources:
   - id: brief
     resource: ./brief.md
     title: 通知 Brief
+  - id: issue-35
+    resource: https://github.com/beyond-labo/free-time-matching/issues/35
+    title: お誘いの通知をオンにするきっかけの issue
 kiro:
   depends_on:
     - .kiro/specs/notification/brief.md
@@ -108,6 +111,9 @@ kiro:
 5. When 通知がオンの状態で起動した、またはサインインした, the iOS app shall 端末を現在の本人として登録し直す
 6. The iOS app shall Push の許可を、ログイン、お知らせ、お誘いの作成・返事の利用条件にしない
 7. If 端末の登録または停止に失敗した, the iOS app shall OS の許可の状態とアプリの設定を混同せず、失敗を表示して再試行できるようにする
+8. While 承認済みの友達が1人以上いて、通知がオフで、本人が通知を断っていない, the iOS app shall ホームに、通知でお誘いに気づけることと、通知をオンにする操作、断る操作を、ほかの操作を妨げない形で表示する[^issue-35]
+9. When 本人が勧めを断った、OS の通知許可を拒否した、または設定で通知をオフにした, the iOS app shall その端末のそのアカウントには、以後ホームで通知を勧めない[^issue-35]
+10. When 新規登録でプロフィールを保存した、またはアプリがフォアグラウンドに戻った, the iOS app shall 通知の状態を読み直し、再起動なしで設定の通知を操作できるようにする[^issue-35]
 
 ### Requirement 7: iOS で通知を開く
 
@@ -133,3 +139,4 @@ kiro:
 5. If 移行前の iOS アプリが旧端末登録の経路を呼んだ, the Backend shall invitation-hints の移行で自動提案の API を削除するまでの間、その登録を新しい端末登録として扱う
 
 [^user-notification-split]: 2026-12-06 の指示。通知は「通知」として切り出して汎用化し、自動提案の機能と密結合しないようにする。
+[^issue-35]: 2026-12-25 にユーザーが着手を許可した issue #35。友達ができるとお誘いが届くようになるため、その時点から勧める。

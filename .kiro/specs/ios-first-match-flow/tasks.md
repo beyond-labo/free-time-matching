@@ -303,6 +303,10 @@ kiro:
   - _Boundary: DemoScenarioClient, AppFeature, HimatchTests_
   - _Depends: 12.2, invitation-hints（デモのヒント、Requirement 9）_
   - 完了（2026-12-06）: invitation-hints 3.6と同じ変更で行った。統合テスト（ヒント → 送信 → デモ参加OK）と Release の検査が通った。
+- [ ] 12.9 ホームに通知を勧めるカードを置く
+  - 実装と完了条件は notification タスク3.5に従う。
+  - _Requirements: 15.6_
+  - _Boundary: HomeView, FirstMatchRecord_
 - [ ] 12.7 ビルド・テスト・Simulator での確認を行う
   - Debug と Release のビルド、全 Swift Testing、Simulator でのデモ一巡（登録前画面、誘うカードの「合いそう」とヒントの時間候補、ヒントから送信、参加OKの受け取り、予定タブ、設定シートの通知の区分、友達プロフィール）、最大の Dynamic Type と VoiceOver の読み上げを確認する。
   - 再評価で未完了に戻したタスク（4.2、7、10.2、11.4、11.6、11.7、11.11）の受け入れ条件がこの確認で満たされたら、それぞれを完了に戻す。

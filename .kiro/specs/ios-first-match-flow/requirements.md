@@ -22,6 +22,9 @@ sources:
   - id: user-invite-hints
     resource: conversation://2026-12-06/invite-hints
     title: 自動提案をお誘いのヒントに置き換え、ヒントをホームの誘うカードだけに出す決定
+  - id: issue-35
+    resource: https://github.com/beyond-labo/free-time-matching/issues/35
+    title: お誘いの通知をオンにするきっかけの issue
   - id: user-home-old-base
     resource: conversation://2026-12-05/home-old-base
     title: 旧ベースのホームの見直しを採用し、自動提案をホームの外に置き、友達別の許可を選択画面にする決定
@@ -194,7 +197,9 @@ kiro:
 3. The iOS app shall 設定シートに通知の区分を置き、自動提案の区分と提案してよい友達の選択画面を置かない（[notification](../notification/requirements.md) Requirement 6.1）
 4. The iOS app shall 友達プロフィールに、ヒントや自動提案の許可の表示と操作を置かない
 5. When ヒントから誘う操作をした, the iOS app shall Requirement 4.5 と同じく、選んだ友達と時間を選択済みにしてお誘い作成画面を開く
+6. While 通知を勧める条件を満たしている, the iOS app shall ホームの区分の上に、通知を勧めるカードを表示する（[notification](../notification/requirements.md) Requirement 6.8、6.9）[^issue-35]
 
+[^issue-35]: 2026-12-25 にユーザーが着手を許可した issue #35。
 [^user-first-match]: 2026-11-08 の依頼。体験の軸は現行仕様のまま画面と動線を洗練し、動線プロトタイプ → 仕様 → 実装の順で進め、壊れているデモは改善と一緒に直す、と決定した。
 [^prototype-first-match]: 2台の端末で起動から参加OKまでを操作できる HTML プロトタイプ。要件の表示順と入力構成の元にした。
 [^user-home-redesign]: 2026-11-23 の依頼。ホームの情報量が多く、友達を誘う動線を連想しにくいという指摘を受け、見直し案プロトタイプ（home-redesign.html）の方向で進めることを決定した。選ぶ順番を「だれと → いつ」にし、暇の一覧をホームから予定タブへ移し、タブをホーム・予定・友達の3つにして設定を自分のアイコンから開く。
