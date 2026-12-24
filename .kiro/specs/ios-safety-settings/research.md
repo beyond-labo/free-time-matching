@@ -70,6 +70,7 @@ kiro:
 
 ## Change Log
 
+- 2026-12-25: 問い合わせ先をフォームとし、規約・プライバシーポリシー・コミュニティルールの文面と公開（運営者の表示は beyond-labo、置き場所は GitHub Pages、返信は1週間以内が目安、問い合わせの保存は対応後1年）をユーザーが承認した。設定とサインイン画面の押せない項目をリンクにし、開発者向けの注記を消した（[#33](https://github.com/beyond-labo/free-time-matching/issues/33)）。要件 4.1・4.3 と ios-app-foundation の登録前の到達は変えていない。設計は URL の置き場所と検査を具体化しただけで、契約は変えていないため承認を維持した。文面が前提とする運用のうち、通報に気づく仕組み（#38）、利用停止の機能、受付記録と通報の自動削除は未実装。
 - 2026-12-06: タスク7を実装した。
 - 2026-12-06: 設計とタスクの自動提案の記述を、[invitation-hints](../invitation-hints/design.md)・[notification](../notification/design.md)・[backend-safety](../backend-safety/design.md) の設計へ同期した。冒頭の第一段階での適用を改め、本文の自動提案の前提を外した。通報・ブロックの接続先を backend-safety の `/v1/safety` とし、`BackendSafetyAdapter` とタスク7を加えた。端末の通知のオン・オフ・許可・登録は notification へ移し、この仕様の通知設定はリマインダーだけにした。
 - 2026-12-06: ユーザーの決定（自動提案をお誘いのヒントに置き換え、通知とブロック・通報を独立させる。[roadmap](../../steering/roadmap.md)）に合わせて要件を同期した。根拠と新しい正本は [invitation-hints](../invitation-hints/requirements.md)、[notification](../notification/requirements.md)、[backend-safety](../backend-safety/requirements.md)。ユーザーが同期の内容を承認した。設計とタスクの自動提案の記述は未同期で、次の設計工程で扱う。

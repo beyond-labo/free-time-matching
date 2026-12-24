@@ -23,7 +23,7 @@
 - 新しい自動提案のSTGでのoperation ID、version conflict、同時操作、二重送信、7日/14日制限、暇変更・許可失効との整合性。
 - APNs capabilityと資格情報、端末登録、sandbox/productionの実配送、失敗後再送、通知本文の実機確認。
 - staging migrationと2アカウントでの自動検出、片側OK、双方OK確定、見送り・期限・取消・ブロック・退会のE2E。
-- 運営の通報受付・是正・利用停止、公開問い合わせ先、コミュニティルール。
+- 運営の通報受付・是正・利用停止。規約・コミュニティルール・問い合わせ先の公開は[公開ページの手順](public-pages.md)で扱う。
 - actionRequiredとなった削除の運用再試行、将来の業務データ削除、バックアップ復元対策。
 - 実Bundle IDとTeam ID、capability対応profile、審査用アクセス、Privacy Label、年齢レーティング、外部TestFlight審査。
 - VoiceOver、Dynamic Type、タイムゾーン変更、IPv6-only、2台以上の実機によるリリース判定。

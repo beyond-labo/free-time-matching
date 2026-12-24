@@ -11,6 +11,7 @@ Backend、iOS、Androidは、検証とリリースを独立して実行します
 | Supabase | [Supabase Auth・Database CI/CD](supabase-auth.md) | Supabase Postgres staging / production |
 | iOS | [iOS CI/CDとTestFlight](ios-ci-cd.md) | App Store Connect TestFlight |
 | Android | [Android CI/CDとGoogle Play](android-ci-cd.md) | Google Play internal track |
+| 公開ページ | [公開ページと問い合わせ](public-pages.md) | GitHub Pages |
 
 ## 実装済みのWorkflow
 
@@ -25,6 +26,7 @@ Backend、iOS、Androidは、検証とリリースを独立して実行します
 | `iOS TestFlight` | `ios-vX.Y.Z` annotated tag、`main`からの手動実行 | release ref検証、同じcommitのtest、署名、IPA export、App Store Connect upload | `testflight` Environmentのみ |
 | `Android CI` | pull request、`main` push、手動 | lint、JVM単体テスト、debug build | 使用しない |
 | `Android Google Play` | `android-vX.Y.Z` tag、手動 | AAB署名、internal track upload | `play-internal` Environmentのみ |
+| `Site CD` | `site/` を変えた `main` push、手動 | 公開ページの検査、GitHub Pages への配布 | 使用しない |
 
 ## mainの保護
 
