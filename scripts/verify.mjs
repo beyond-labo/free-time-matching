@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join, dirname, resolve, extname } from "node:path";
+import "./verify-site.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const ignored = new Set([".git", ".agents", ".codex", ".kiro", ".terraform", "node_modules", ".pnpm-store"]);

@@ -43,6 +43,7 @@ kiro:
 
 - [ ] 4. 設定・通知・サポート画面を実装する
   - 設定一覧、notification の通知の区分、初期オフのリマインダー、規約・問い合わせ、利用停止中の許可導線を表示する。
+  - 規約・プライバシーポリシー・コミュニティルール・問い合わせのリンク（4.1、4.3 の一部）は `PublicPage` と `site/` で実装した。残りは未完了。
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 4.1, 4.2, 4.3, 4.4_
   - _Boundary: SettingsFeature, NotificationSettingsFeature_
   - _Depends: 1_
