@@ -15,6 +15,16 @@ struct ProfileBoundaryTests {
         }
     }
 
+    @Test("Every generated nickname is a valid nickname")
+    func generatedNicknamesAreValid() throws {
+        for modifier in GeneratedNickname.modifiers {
+            for animal in GeneratedNickname.animals {
+                let nickname = "\(modifier)\(animal)\(GeneratedNickname.numbers.upperBound)"
+                #expect(try ProfilePolicy.validatedNickname(nickname) == nickname)
+            }
+        }
+    }
+
     @Test("Only the four preset icons are accepted")
     func iconValidation() throws {
         #expect(PresetProfileIcon.allCases.count == 4)

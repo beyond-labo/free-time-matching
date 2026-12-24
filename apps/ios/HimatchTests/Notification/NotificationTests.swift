@@ -333,6 +333,7 @@ struct NotificationAppFeatureTests {
         let disabled = LockIsolated<[String]>([])
         let store = store(mainState(), disabled: disabled)
         store.dependencies.profileClient.get = { _ in nil }
+        store.dependencies.withRandomNumberGenerator = WithRandomNumberGenerator(SystemRandomNumberGenerator())
         await store.send(.authenticationStateChanged(.authenticated(.init(userID: "next", accessToken: "next-token"))))
         await store.skipReceivedActions()
         #expect(disabled.value == ["owner"])
