@@ -54,6 +54,8 @@ struct AppFeature {
         var invitationHints = InvitationHintFeature.State()
         var safety = SafetyFeature.State()
         var notificationSettings = NotificationSettingsFeature.State()
+        /// iOS refused the permission asked from the Home prompt; the prompt then points to the iOS settings.
+        var notificationPromptRefused = false
         /// An opened notification that arrived before the signed-in main screen was ready.
         var pendingOpenedNotification: OpenedNotification?
         /// An invite link opened before the main screen; kept through sign-up so a new user lands on it (F2).
@@ -93,6 +95,17 @@ struct AppFeature {
         var accountKey: String? {
             if isDemo { return FirstMatchLocalStore.demoAccountKey }
             return authenticationSession?.userID
+        }
+
+        /// Home recommends notifications once there is a friend who can send an invitation, until the user
+        /// turns them on or declines (notification 6.8, 6.9).
+        var notificationPrompt: NotificationPrompt? {
+            guard !isDemo, snapshot?.friends.isEmpty == false else { return nil }
+            switch notificationSettings.status {
+            case .off: return firstMatchRecord.notificationPromptDeclined ? nil : .recommend
+            case .deniedBySystem: return notificationPromptRefused ? .openSystemSettings : nil
+            case .on, nil: return nil
+            }
         }
 
         mutating func operationID(forFriendshipKey key: String) -> UUID {
@@ -194,6 +207,7 @@ struct AppFeature {
         /// A push notification was opened (notification 7.1, ios-hosting 6.7).
         case notificationOpened(OpenedNotification)
         case notificationSettings(NotificationSettingsFeature.Action)
+        case notificationPromptDismissed
         case showAddFriend(Bool)
         /// An invite link (`aimano://invite?code=` or the shared https link) was opened.
         case inviteLinkOpened(URL)
@@ -270,6 +284,20 @@ struct AppFeature {
             switch action {
             case .notificationSettings(.delegate(.authenticationInvalidated)):
                 return .send(.authenticationInvalidated("サインインし直してください。"))
+            case .notificationSettings(.toggled(false)):
+                // Turning notifications off is a refusal too: Home does not recommend them again (6.9).
+                declineNotificationPrompt(&state)
+                return .none
+            case let .notificationSettings(.completed(.deniedBySystem, owner)):
+                guard owner == state.accountKey else { return .none }
+                declineNotificationPrompt(&state)
+                // The settings sheet shows its own row for this.
+                state.notificationPromptRefused = !state.settingsPresented
+                return .none
+            case .notificationPromptDismissed:
+                declineNotificationPrompt(&state)
+                state.notificationPromptRefused = false
+                return .none
             case .safety(.delegate(.authenticationInvalidated)):
                 return .send(.authenticationInvalidated("サインインし直してください。"))
             case .safety(.delegate(.relationshipsChanged)):
@@ -286,6 +314,8 @@ struct AppFeature {
                     .send(.reloadAvailability), .send(.reloadHostings),
                     .send(.invitationHints(.activate(owner))),
                     .send(.safety(.activate(owner))),
+                    // The permission may have changed in the iOS settings.
+                    .send(.notificationSettings(.appeared(owner: owner))),
                     .run { _ in await notificationEffects.synchronize(owner) },
                     .run { send in
                         if let id = await systemActionHandoffClient.pendingOperationID() {
@@ -691,9 +721,10 @@ struct AppFeature {
                         .send(.safety(.activate(FirstMatchLocalStore.demoAccountKey)))
                     )
                 }
-                return state.authenticationSession == nil
-                    ? .none
-                    : .merge(.send(.reloadFriendships), presentPendingInviteCode(&state))
+                guard let owner = state.authenticationSession?.userID else { return .none }
+                return .merge(.send(.reloadFriendships),
+                              .send(.notificationSettings(.appeared(owner: owner))),
+                              presentPendingInviteCode(&state))
 
             case let .profileSaveFailed(message):
                 state.isLoading = false
@@ -1640,6 +1671,12 @@ struct AppFeature {
         firstMatchLocalStore.save(key, state.firstMatchRecord)
     }
 
+    private func declineNotificationPrompt(_ state: inout State) {
+        loadFirstMatchRecord(&state)
+        state.firstMatchRecord.notificationPromptDeclined = true
+        saveFirstMatchRecord(state)
+    }
+
     /// Runs after every main-route action: keeps the invite card's choice valid (4.1)
     /// and shows each new 参加OK once as an in-app banner (8.1).
     private func evaluateFirstMatch(_ state: inout State) {
@@ -1681,6 +1718,7 @@ struct AppFeature {
     /// and invalidates in-flight results by advancing the revisions (requirement 11).
     private func resetAccountScopedState(_ state: inout State) {
         state.notificationSettings = .init()
+        state.notificationPromptRefused = false
         state.invitationHints = .init()
         state.pendingOpenedNotification = nil
         state.composer = nil

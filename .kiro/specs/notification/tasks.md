@@ -71,6 +71,13 @@ kiro:
   - 残り: Simulator で `simctl push` の通知を開く確認。[STG の DEBUG テストユーザー](../../../docs/operations/staging-test-accounts.md) を使える。実機の APNs 配信確認とは区別する。
   - _Depends: 3.3_
 
+- [ ] 3.5 ホームで通知を勧め、新規登録の直後から設定できるようにする
+  - `NotificationPromptCard` をホームに置き、断った記録を `FirstMatchRecord` にアカウント別で残す。`profileSaved` とフォアグラウンドへの復帰で通知の状態を読み直す（[issue #35](https://github.com/beyond-labo/free-time-matching/issues/35)）。
+  - 完了条件: Reducer テストで、表示の条件、オン・断る・OS の拒否・失敗・設定でのオフ、新規登録直後の状態の読み込みが通る。実機でカードから OS の許可を求め、通知がオンになることを確かめる。
+  - _Requirements: 6.8, 6.9, 6.10_
+  - 残り: 実機での確認。
+  - _Depends: 3.4_
+
 - [x] 4. 移行の手順と文書を整え、通しで確認する
   - 配備順（migration → Worker）とロールバックの条件を `docs/operations/` の手順に書き、`docs/architecture/api-contracts.md` に端末 API を加える。ローカル DB に migration を当てて全 pgTAP、Rust の単体テスト、Wasm ビルド、ホストの型検査と Worker のテスト、iOS のテストを流す。
   - STG での2アカウントの受信と実機の開封は、配備の許可を得てから行い、未実施なら成功と記録しない。

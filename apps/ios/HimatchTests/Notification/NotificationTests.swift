@@ -372,6 +372,123 @@ struct NotificationAppFeatureTests {
     }
 }
 
+@MainActor
+@Suite("ホームで通知を勧める")
+struct NotificationPromptTests {
+    private func store(
+        friends: [FriendProfile] = [FriendProfile(id: UUID(), displayName: "りく", icon: "figure.run")],
+        status: NotificationSettingStatus? = .off,
+        records: FirstMatchLocalStore = .inMemory(),
+        enable: @escaping @Sendable (String) async throws -> NotificationSettingStatus = { _ in .on }
+    ) -> TestStoreOf<AppFeature> {
+        var state = AppFeature.State()
+        state.route = .main
+        state.authenticationSession = .init(userID: "owner", accessToken: "token")
+        state.snapshot = .empty()
+        state.snapshot?.friends = friends
+        state.notificationSettings = .init(owner: "owner", status: status)
+        let store = TestStore(initialState: state) { AppFeature() } withDependencies: {
+            $0.notificationEffects.enable = enable
+            $0.firstMatchLocalStore = records
+        }
+        store.exhaustivity = .off
+        return store
+    }
+
+    @Test("新規登録の直後に通知の状態を読み、スイッチを使えるようにする")
+    func profileSavedLoadsStatus() async {
+        var state = AppFeature.State()
+        state.route = .profile
+        state.authenticationSession = .init(userID: "owner", accessToken: "token")
+        let store = TestStore(initialState: state) { AppFeature() } withDependencies: {
+            $0.notificationEffects.status = { _ in .off }
+            $0.firstMatchLocalStore = .inMemory()
+        }
+        store.exhaustivity = .off
+        await store.send(.profileSaved(.empty()))
+        await store.receive(\.notificationSettings.statusLoaded)
+        #expect(store.state.notificationSettings.owner == "owner")
+        #expect(store.state.notificationSettings.status == .off)
+    }
+
+    @Test("友達がいて通知がオフのときだけ勧める")
+    func shownOnlyWhenUseful() {
+        #expect(store().state.notificationPrompt == .recommend)
+        #expect(store(friends: []).state.notificationPrompt == nil)
+        #expect(store(status: nil).state.notificationPrompt == nil)
+        #expect(store(status: .on).state.notificationPrompt == nil)
+        #expect(store(status: .deniedBySystem).state.notificationPrompt == nil)
+    }
+
+    @Test("オンにすると消え、断った記録は残さない")
+    func enabled() async {
+        let records = FirstMatchLocalStore.inMemory()
+        let store = store(records: records)
+        await store.send(.notificationSettings(.toggled(true)))
+        await store.receive(\.notificationSettings.completed)
+        #expect(store.state.notificationPrompt == nil)
+        #expect(!records.load("owner").notificationPromptDeclined)
+    }
+
+    @Test("今はしないを選ぶと消え、ほかの記録を保って次の起動でも勧めない")
+    func dismissed() async {
+        let records = FirstMatchLocalStore.inMemory()
+        var saved = FirstMatchRecord()
+        saved.inviteCodeShared = true
+        records.save("owner", saved)
+        let first = store(records: records)
+        await first.send(.notificationPromptDismissed)
+        #expect(first.state.notificationPrompt == nil)
+        #expect(records.load("owner").inviteCodeShared)
+
+        let relaunched = store(records: records)
+        await relaunched.send(.homeAppeared)
+        #expect(relaunched.state.notificationPrompt == nil)
+    }
+
+    @Test("OSで拒否されていれば設定への案内に変わり、閉じた後は勧めない")
+    func refusedBySystem() async {
+        let records = FirstMatchLocalStore.inMemory()
+        let store = store(records: records, enable: { _ in .deniedBySystem })
+        await store.send(.notificationSettings(.toggled(true)))
+        await store.receive(\.notificationSettings.completed)
+        #expect(store.state.notificationPrompt == .openSystemSettings)
+        #expect(records.load("owner").notificationPromptDeclined)
+        await store.send(.notificationPromptDismissed)
+        #expect(store.state.notificationPrompt == nil)
+    }
+
+    @Test("iPhoneの設定で許可して戻ると、案内が消える")
+    func allowedInSystemSettings() async {
+        let store = store(enable: { _ in .deniedBySystem })
+        await store.send(.notificationSettings(.toggled(true)))
+        await store.receive(\.notificationSettings.completed)
+        store.dependencies.notificationEffects.status = { _ in .on }
+        await store.send(.systemActionsForeground)
+        await store.receive(\.notificationSettings.statusLoaded)
+        #expect(store.state.notificationSettings.status == .on)
+        #expect(store.state.notificationPrompt == nil)
+    }
+
+    @Test("登録に失敗したら勧めたまま残し、もう一度試せる")
+    func failureKeepsPrompt() async {
+        let store = store(enable: { _ in throw NotificationFailure.unavailable })
+        await store.send(.notificationSettings(.toggled(true)))
+        await store.receive(\.notificationSettings.failed)
+        #expect(store.state.notificationPrompt == .recommend)
+        #expect(store.state.notificationSettings.failedOperation == .enable)
+    }
+
+    @Test("設定でオフにした人には勧めない")
+    func turnedOffInSettings() async {
+        let store = store(status: .on)
+        await store.send(.notificationSettings(.toggled(false)))
+        await store.receive(\.notificationSettings.completed)
+        #expect(store.state.notificationSettings.status == .off)
+        #expect(store.state.notificationPrompt == nil)
+    }
+}
+
 private final class NotificationURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var handler: (@Sendable (URLRequest, Data?) throws -> (Int, Data))?
     override class func canInit(with request: URLRequest) -> Bool { true }

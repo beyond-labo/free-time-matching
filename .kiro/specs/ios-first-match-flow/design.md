@@ -337,6 +337,7 @@ stateDiagram-v2
 | 13.2–13.4 | 予定タブの区分、暇、詳細と返事 | PlansDashboard、PlansView | `PlansDashboard.make`、`showHostingDetail`、`openReply` | — |
 | 15.1 | 「合いそう」とヒントの時間候補 | HomeDashboard、HomeSectionViews、MatchHintSection・InvitationHintPolicy（invitation-hints）、TimeCandidatePolicy | `Section.invite(matchHints:candidates:)`、`TimeCandidate.Kind.hint(friendID:)` | — |
 | 15.3 | 設定シートの通知の区分 | SettingsView（シート）、NotificationSettingsSection（notification） | — | — |
+| 15.6 | 通知を勧めるカード | HomeView、NotificationPromptCard（notification） | `State.notificationPrompt` | — |
 | 15.4 | 友達プロフィールに許可を置かない | FriendProfileView（AppView） | — | — |
 | 15.5 | ヒントから作成画面を開く | HomeInviteSelection、AppFeature、InvitationComposerFeature | `inviteHintSelected`、`InvitationStart.home` | 誘うカードのフロー |
 
@@ -469,6 +470,7 @@ struct FirstMatchRecord: Equatable, Codable, Sendable {
     var inviteCodeShared = false
     var lastMeeting: LastMeeting?
     var seenParticipationKeys: Set<String> = []
+    var notificationPromptDeclined = false
 }
 
 struct LastMeeting: Equatable, Codable, Sendable {
@@ -482,7 +484,7 @@ struct FirstMatchLocalStore: Sendable {
     var remove: @Sendable (_ accountKey: String) -> Void
 }
 ```
-- `guide` を削除する。既存端末の JSON に残る `guide` キーは、合成された `Decodable` が無視するため移行処理は不要。ほかの項目は従来どおり読める。
+- `guide` を削除する。既存端末の JSON に残る `guide` キーは、`Decodable` が無視するため移行処理は不要。後から加えた項目がない旧 JSON も読めるよう、`init(from:)` で欠けた項目を既定値にする。
 - `accountKey` は認証済みの内部 userID、デモは固定値 `demo`。表示名を鍵にしない。
 - UserDefaults のキーは `firstMatch.<accountKey>`、値は JSON。ログアウトでは消さず、アカウント削除受付時に `remove` する。
 - 読み書きは同期で軽量なため Effect にせず Reducer から依存として呼ぶ（テストではメモリ実装を注入）。
@@ -604,6 +606,7 @@ struct PlansDashboard: Equatable {
 - `AppFeature.State.Tab` は `home`・`plans`・`friends`。既定は `home`。タブの記号はホーム（house）、予定（calendar）、友達（person.2）。
 - `settingsPresented: Bool` と `showSettings(Bool)` を加え、`HomeView` 上部の自分のアイコンと表示名のボタンから、`SettingsView` を NavigationStack 付きのシートで開く。設定の項目と挙動は変えない（ios-safety-settings）。ログアウトとアカウント削除の完了時は `settingsPresented = false` にする。
 - 設定シートに notification の `NotificationSettingsSection`（「通知」の区分）を置く。区分の中身・許可・失敗の扱いは notification が持つ（15.3、notification 6.1）。自動提案の区分と選択画面は置かない。
+- ホームの区分の上に notification の `NotificationPromptCard` を置く。`HomeDashboard` の区分とお知らせの件数には含めない（15.6）。
 - 友達プロフィールとお知らせには、ヒントと許可の表示・操作を置かない（15.2、15.4）。友達プロフィールの通報・ブロックは ios-safety-settings の接続先を使う。
 - `calendarPresented` は予定タブの NavigationStack の遷移に使う。カレンダーで範囲を選んで誘うと、予定タブのまま作成シートが開く（4.9）。
 - 作成・返事・暇の登録・お知らせ・送信結果のシートは `MainTabView` に付け、どのタブからも開けるようにする。`startInvitation` で `selectedTab` を変えない。
@@ -767,7 +770,7 @@ struct DemoScenarioClient: Sendable {
 
 ## Data Models
 - 業務データ（`AppSnapshot`、`Hosting` など）と Backend 契約は変更しない。
-- 永続データは `FirstMatchRecord` だけで、端末内・アカウント別。`guide` を削除し、`inviteCodeShared`・`lastMeeting`・`seenParticipationKeys` を残す。個人の時刻、表示名、友達 ID を平文で保存しない（参加OKの既読キーは ID と区間から作る識別子）。
+- 永続データは `FirstMatchRecord` だけで、端末内・アカウント別。`guide` を削除し、`inviteCodeShared`・`lastMeeting`・`seenParticipationKeys` を残し、通知の勧めを断った記録 `notificationPromptDeclined`（notification 6.9）を加える。個人の時刻、表示名、友達 ID を平文で保存しない（参加OKの既読キーは ID と区間から作る識別子）。
 - 誘うカードの選択 `HomeInviteSelection`（ヒントから選んだ状態を含む）は画面状態で、保存しない。ヒントの応答は invitation-hints の状態で、端末に保存しない。
 - `HostingMode` の `displayName`（オンライン／会う）は既存のまま。rawValue（「オンライン」「オフライン」）は変えない。
 
