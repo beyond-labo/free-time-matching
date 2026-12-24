@@ -46,7 +46,8 @@ struct AppFeature {
         var friendshipLoadError = false
         var alertMessage: String?
 
-        var profileName = "ひまり"
+        /// Empty until a profile is loaded or a new account is offered a generated nickname.
+        var profileName = ""
         var profileIcon = PresetProfileIcon.sun.rawValue
         var profileValidationMessage: String?
 
@@ -237,6 +238,7 @@ struct AppFeature {
     @Dependency(\.date.now) var now
     @Dependency(\.calendar) var calendar
     @Dependency(\.uuid) var uuid
+    @Dependency(\.withRandomNumberGenerator) var withRandomNumberGenerator
     @Dependency(\.continuousClock) var clock
     @Dependency(\.systemActionHandoffClient) var systemActionHandoffClient
     @Dependency(\.notificationEffects) var notificationEffects
@@ -522,6 +524,10 @@ struct AppFeature {
             case let .profileLoaded(profile):
                 state.isLoading = false
                 guard let profile else {
+                    // The profile can load again while the user is typing, so keep what is already there.
+                    if state.profileName.isEmpty {
+                        state.profileName = withRandomNumberGenerator { GeneratedNickname.make(using: &$0) }
+                    }
                     state.route = .profile
                     return .none
                 }
@@ -1680,6 +1686,7 @@ struct AppFeature {
     /// Clears everything that belongs to the signed-in account (or the demo) at an account boundary,
     /// and invalidates in-flight results by advancing the revisions (requirement 11).
     private func resetAccountScopedState(_ state: inout State) {
+        state.profileName = ""
         state.notificationSettings = .init()
         state.invitationHints = .init()
         state.pendingOpenedNotification = nil
