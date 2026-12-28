@@ -8,7 +8,7 @@ function createContactForm() {
     .setDescription(
       "アイマノについてのご質問、不具合、安全に関するご連絡を受け付けます。1週間以内を目安に返信します。" +
         "いただいた内容は、お問い合わせへの対応のために使います。詳しくはプライバシーポリシーをご覧ください。\n" +
-        "https://beyond-labo.github.io/free-time-matching/privacy/",
+        "https://aimano.beyond-labo.com/privacy/",
     )
     .setConfirmationMessage("お問い合わせを受け付けました。返信先を書いた方には、メールでご連絡します。")
     // どちらも回答者に Google へのログインを求めないための設定。

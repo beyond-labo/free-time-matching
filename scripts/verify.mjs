@@ -41,7 +41,7 @@ assert.equal(readJSON("apps/backend/package.json").name, "@himatch/backend");
 const workspace = readFileSync(join(root, "pnpm-workspace.yaml"), "utf8");
 assert.equal(
   workspace.trim(),
-  "packages:\n  - apps/backend\nallowBuilds:\n  esbuild: true\n  workerd: true",
+  "packages:\n  - apps/backend\n  - apps/site\nallowBuilds:\n  esbuild: true\n  workerd: true",
 );
 assert.ok(statSync(join(root, "apps/backend")).isDirectory());
 

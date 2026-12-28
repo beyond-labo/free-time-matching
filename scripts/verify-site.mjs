@@ -3,20 +3,20 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// 公開ページ（site/）と、アプリが開く URL の対応を確認する。
+// 公開ページ（apps/site/）と、アプリが開く URL の対応を確認する。
 const root = fileURLToPath(new URL("../", import.meta.url));
-const site = join(root, "site");
-const pages = ["index.html", ...["terms", "privacy", "rules", "support"].map((name) => `${name}/index.html`)];
+const site = join(root, "apps/site/public");
+const pages = ["index.html", "404.html", ...["terms", "privacy", "rules", "support"].map((name) => `${name}/index.html`)];
 
 for (const page of pages) {
   const path = join(site, page);
   const html = readFileSync(path, "utf8");
-  assert.doesNotMatch(html, /【|】/, `公開前に埋める箇所が残っています: site/${page}`);
+  assert.doesNotMatch(html, /【|】/, `公開前に埋める箇所が残っています: apps/site/public/${page}`);
   for (const [, target] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
     if (/^https:\/\//.test(target)) continue;
-    assert.doesNotMatch(target, /^(?:[a-z][a-z0-9+.-]*:|\/)/i, `相対パスか https のリンクにしてください: site/${page} → ${target}`);
-    const local = resolve(dirname(path), target);
-    assert.ok(existsSync(target.endsWith("/") ? join(local, "index.html") : local), `リンク先がありません: site/${page} → ${target}`);
+    assert.doesNotMatch(target, /^[a-z][a-z0-9+.-]*:|^\/\//i, `サイト内のパスか https のリンクにしてください: apps/site/public/${page} → ${target}`);
+    const local = target.startsWith("/") ? join(site, target) : resolve(dirname(path), target);
+    assert.ok(existsSync(target.endsWith("/") ? join(local, "index.html") : local), `リンク先がありません: apps/site/public/${page} → ${target}`);
   }
 }
 
@@ -28,8 +28,11 @@ assert.match(
 );
 
 const publicPages = readFileSync(join(root, "apps/ios/Himatch/App/Domain/PublicPage.swift"), "utf8");
-assert.ok(publicPages.includes('"https://beyond-labo.github.io/free-time-matching/"'));
+assert.ok(publicPages.includes('"https://aimano.beyond-labo.com/"'));
 for (const [, name] of publicPages.matchAll(/^\s*case (\w+)$/gm)) {
-  assert.ok(existsSync(join(site, name, "index.html")), `アプリが開くページがありません: site/${name}/`);
+  assert.ok(existsSync(join(site, name, "index.html")), `アプリが開くページがありません: apps/site/public/${name}/`);
 }
+const siteConfig = readFileSync(join(root, "apps/site/cloudflare.config.ts"), "utf8");
+assert.ok(siteConfig.includes('domains: ["aimano.beyond-labo.com"]'));
+assert.match(siteConfig, /workersDev: false/);
 console.log(`公開ページ: ${pages.length} 件を確認しました。`);
