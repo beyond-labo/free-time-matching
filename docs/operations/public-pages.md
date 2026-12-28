@@ -16,7 +16,7 @@ App Store Connect のプライバシーポリシー URL とサポート URL に�
 
 ## 最初の公開
 
-1. 下の「問い合わせフォーム」に沿ってフォームを作り、回答用の URL を `apps/site/public/support/index.html` に入れます。
+1. 下の「問い合わせフォーム」に沿って作ったフォームの回答用 URL を `apps/site/public/support/index.html` に入れます。
 2. `beyond-labo.com` の DNS に `aimano` のレコードがないことを確かめます。既存の CNAME があると Custom Domain を作れません。
 3. サインイン済みの `cf` で、リポジトリのルートから次を実行します。Worker、Custom Domain、DNS、証明書が作られます。
 
