@@ -85,6 +85,7 @@ kiro:
 
 ## Change Log
 
+- 2026-12-25: 要件 2.1 と実装の不一致（表示名の初期値が固定の「ひまり」。[UX監査](../../../docs/testing/qa-ux-audit-2026-12-13.md) の O2）を実装側で直した。プロフィール未登録と確認できたときだけ、表示名が空なら「ことば＋動物＋2桁の数字」の仮名を端末で生成して入れる。入力中に再読込しても置き換えず、アカウントの切替で消す。読込に失敗したときは登録済みの表示名を上書きしないよう空のままにする。仮名は区別の助けであり、重複しないことは保証しない（本人識別は要件 2.4 の内部 ID）。要件の意味は変わらないため承認は変えていない。検証は `NewAccountNicknameTests` が持つ。
 - 2026-12-06: 設計とタスクの自動提案の記述を、[invitation-hints](../invitation-hints/design.md)・[notification](../notification/design.md)・[backend-safety](../backend-safety/design.md) の設計へ同期した。冒頭の第一段階での適用を改め、本文の自動提案の前提を外した。ユーザーの指示（UI が文字だらけにならないよう i ボタンを使う）で、要件 1.1 の説明の置き方を短い文と i ボタンへ改めた。何を説明するかは変えていないため、要件の承認は維持した。
 - 2026-12-06: ユーザーの決定（自動提案をお誘いのヒントに置き換え、通知とブロック・通報を独立させる。[roadmap](../../steering/roadmap.md)）に合わせて要件を同期した。根拠と新しい正本は [invitation-hints](../invitation-hints/requirements.md)、[notification](../notification/requirements.md)、[backend-safety](../backend-safety/requirements.md)。ユーザーが同期の内容を承認した。設計とタスクの自動提案の記述は未同期で、次の設計工程で扱う。
 
