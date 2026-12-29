@@ -161,14 +161,14 @@ private struct OnboardingView: View {
 #endif
 
                 VStack(alignment: .leading, spacing: HimatchSpacing.xs) {
-                    HStack(spacing: HimatchSpacing.m) {
-                        Text("利用規約")
-                        Text("プライバシー")
-                        Text("問い合わせ")
+                    Text("サインインすると、利用規約とプライバシーポリシーに同意したことになります。")
+                        .font(HimatchFont.caption)
+                        .foregroundStyle(.secondary)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: HimatchSpacing.m) { publicPageLinks }
+                        VStack(alignment: .leading, spacing: 0) { publicPageLinks }
                     }
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .accessibilityElement(children: .combine)
                     Text("日本向け・18歳以上の、知り合い同士での利用を想定した初版です。")
                         .font(HimatchFont.caption)
                         .foregroundStyle(.secondary)
@@ -177,6 +177,13 @@ private struct OnboardingView: View {
             .padding(HimatchSpacing.l)
         }
         .background(HimatchColor.background)
+    }
+
+    private var publicPageLinks: some View {
+        ForEach(PublicPage.allCases, id: \.self) { page in
+            Link(page.title, destination: page.url)
+                .frame(minHeight: HimatchMetrics.minTapTarget)
+        }
     }
 }
 
@@ -479,15 +486,12 @@ private struct SettingsView: View {
                     Text("通報とブロックは、友達のプロフィールや届いたお誘いからできます。")
                 }
 
-                Section {
-                    Label("問い合わせ", systemImage: "envelope")
-                    Label("利用規約", systemImage: "doc.text")
-                    Label("プライバシーポリシー", systemImage: "hand.raised")
-                    Label("コミュニティルール", systemImage: "person.2.badge.gearshape")
-                } header: {
-                    Text("サポート")
-                } footer: {
-                    Text("公開URLと実際の問い合わせ先はTestFlight提出前に設定します。")
+                Section("サポート") {
+                    ForEach(PublicPage.allCases, id: \.self) { page in
+                        Link(destination: page.url) {
+                            Label(page.title, systemImage: page.systemImage)
+                        }
+                    }
                 }
 
                 Section("アプリ情報") {
