@@ -54,7 +54,7 @@ kiro:
   - _Boundary: AppFeature, FriendsView_
   - _Depends: 3.2_
 
-- [ ] 3.4 確認した相手にだけ申請できるようにする
+- [x] 3.4 確認した相手にだけ申請できるようにする
   - 照会中に入力を別のコードへ変える、またはシートを閉じると、古い照会の候補が表示されず申請もできないことを Reducer test で確認できる。
   - _Requirements: 2.2_
   - _Boundary: AppFeature_
