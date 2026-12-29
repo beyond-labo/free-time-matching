@@ -534,7 +534,7 @@ struct HomeDashboard: Equatable {
 - 友達0人なら `connectFriends(codeShared: record.inviteCodeShared)`、1人以上なら `invite(matchHints:candidates:)`（3.1〜3.3）。候補は `TimeCandidatePolicy.candidates` に、自分の募集中のお誘いの候補範囲を `activeHostingRanges` として、`InvitationHintPolicy.timeCandidates(hints, selectedFriendIDs:, now:)` を `hints` として渡す。
 - `matchHints` は `InvitationHintPolicy.homeHints(hints, friends:, now:)` の結果をそのまま入れる。件数・並び・除外の規則は invitation-hints が持つ（15.1）。空なら View は「合いそう」を出さない。ヒントは `invite` の中だけに入れ、`todo`・`openInvitations`・`PlansDashboard` には入れない（2.9、15.2）。
 - `availabilityCue` は、友達が1人以上で `matchHints` が空のときだけ決める。今後の暇がなければ `register`（一文と「暇を登録」。既存の `registerAvailabilityTapped` を送る）、暇があり、確認済みの利用者のヒントの取得が成功して0件なら `noMatchYet`（一文だけ）。ヒントの未取得・失敗では `noMatchYet` を出さない（4.10、4.11）。
-- `availabilityKnown` は `AppFeature.State.hasLoadedAvailability`。最初の取得の成功で真、アカウントの境界で偽に戻す。再取得のたびに案内が消えて表示が動かないよう、`isAvailabilityLoading` は使わない。
+- `availabilityKnown` は `AppFeature.State.hasLoadedAvailability`。最初の取得の成功で真、アカウントの境界で偽に戻す。新規登録の直後（`profileSaved`）にも自分の暇とヒントを取得する。再取得のたびに案内が消えて表示が動かないよう、`isAvailabilityLoading` は使わない。
 - `openInvitations` は自分が主催の募集中のお誘いを候補開始の順に並べる（2.5）。
 - `noticeCount` = 受信申請数 + 未回答の募集中お誘い数 + 未読の参加OK数（2.6）。ヒントは数えない（invitation-hints 4.5）。
 - 投影は友達の暇登録状況・配信人数・未回答者・見送りを参照しない（3.5）。ヒントの重なりの区間は invitation-hints の応答をそのまま使い、この投影で友達の暇を読まない。

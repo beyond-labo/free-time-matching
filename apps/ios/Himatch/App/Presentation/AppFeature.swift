@@ -701,9 +701,11 @@ struct AppFeature {
                         .send(.safety(.activate(FirstMatchLocalStore.demoAccountKey)))
                     )
                 }
-                return state.authenticationSession == nil
-                    ? .none
-                    : .merge(.send(.reloadFriendships), presentPendingInviteCode(&state))
+                guard let owner = state.authenticationSession?.userID else { return .none }
+                // Home offers registering free time once a friend is connected, so a new account needs these too (4.10).
+                return .merge(.send(.reloadFriendships), .send(.reloadAvailability),
+                              .send(.invitationHints(.activate(owner))),
+                              presentPendingInviteCode(&state))
 
             case let .profileSaveFailed(message):
                 state.isLoading = false

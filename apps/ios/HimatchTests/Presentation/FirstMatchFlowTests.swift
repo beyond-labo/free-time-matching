@@ -538,6 +538,17 @@ struct FirstMatchRootTests {
         #expect(store.state.selectedTab == .home)
     }
 
+    @Test("新規登録の直後にも自分の暇とヒントを読み、友達ができたら登録へ誘える")
+    func newAccountLoadsAvailability() async {
+        var client = HimatchClient.productionPlaceholder
+        client.loadAvailability = { [] }
+        let store = store(.empty(), records: .inMemory(), client: client)
+        await store.send(.profileSaved(.empty()))
+        await store.receive(\.availabilityLoaded)
+        #expect(store.state.hasLoadedAvailability)
+        #expect(store.state.invitationHints.ownerID == "user-1")
+    }
+
     @Test("暇を一度読み込むと再取得中も失敗後も読み込み済みとし、アカウントの境界で戻す")
     func availabilityKnownUntilAccountBoundary() async {
         let store = store(.empty(), records: .inMemory())
