@@ -1,6 +1,13 @@
 # iOS CI/CDとTestFlight
 
 `iOS CI`はすべてのpull request、`main` push、手動実行でXcode buildとSwift Testingを実行します。iOSのテストコードではXCTestを使用しません。
+macOSのrunnerは待ち時間が長く、割り当てられずに約15分で打ち切られることがあります。そのため次の2つの場合だけ、Ubuntuの`Decide iOS CI scope`が判定してmacOSのjobを省きます（[ci_scope.sh](../../scripts/ios/ci_scope.sh)）。
+
+- `apps/ios/`、`scripts/ios/`、`ci-ios.yml`のどれも変わっていない。
+- `main`へのマージで、中身が同じcommitの`iOS build and test`がpull requestで成功している。
+
+省いたjobはrequired checkで[成功として扱われます](https://docs.github.com/en/actions/using-jobs/using-conditions-to-control-job-execution)。判定できないときは省かずに実行します。TestFlightへの配布は、省いたかどうかにかかわらず配布するcommitを毎回テストします。
+
 `iOS TestFlight`は`ios-v*` tagまたは手動実行から、署名済みIPAをApp Store Connectへuploadします。
 
 ## 実行環境
@@ -134,7 +141,7 @@ workflow完了後、App Store Connectの対象アプリから`TestFlight`を開�
 1. buildが`Processing`から利用可能になるまで待つ。
 2. encryption complianceを確認する。
 3. Internal Testing groupとtesterを登録する。
-4. External Testingを使う場合はBeta App Reviewに必要な情報を登録する。
+4. External Testingを使う場合は、[TestFlightで知り合いに配る](testflight-external.md)に沿ってBeta App Reviewに必要な情報を登録する。
 
 upload成功はApp Store公開を意味しません。
 

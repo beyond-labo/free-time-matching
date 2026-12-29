@@ -78,7 +78,7 @@ kiro:
 
 - **Source**: [GitHub Docs — Skipping workflow runs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/skip-workflow-runs)
 - **Findings**: path filter で workflow 自体が skip されると、required check は Pending のまま残り pull request を block する。
-- **Implications**: `iOS build and test` を required check にできるよう、iOS CI はすべての pull request と main push で起動する。秘密を使わない Simulator 検証なので、常時起動しても資格情報境界は変わらない。
+- **Implications**: `iOS build and test` を required check にできるよう、iOS CI の workflow はすべての pull request と main push で起動する。macOS の job は、必要がないときだけ job の `if` で省く（2026-12-29 の記録を参照）。秘密を使わない Simulator 検証なので、起動の範囲を変えても資格情報境界は変わらない。
 
 ### GitHub macOS runner
 
@@ -129,6 +129,14 @@ kiro:
 ### 2026-09-23
 
 `xcodebuild archive` のコマンドラインに標準の manual signing setting を渡すと、Swift Package のmacro／resource bundle targetにもprovisioning profileが伝播してarchiveに失敗することを確認した。コマンドラインでは`HIMATCH_*`のカスタムsettingを渡し、App targetのRelease構成だけが標準settingへ変換する方式へ変更した。要件と外部の署名素材契約は変更せず、標準署名settingのグローバル指定を拒否する回帰テストを追加した。
+
+### 2026-12-29
+
+macOS runner の割り当て待ちがリリースの待ち時間の中心になっていた。12-23 以降に打ち切られた実行のうち4件（[例](https://github.com/beyond-labo/free-time-matching/actions/runs/52471599382)）は、runner が割り当てられず steps が0件のまま約15分で終わっていた。例の実行の注記は「The job was not acquired by Runner of type hosted」と容量不足だった。required check が最新の main の取り込みを求めるため、main に1件入るたびに残りの pull request の再実行と main の再実行が重なる。
+
+job の `if` で省いた job は required check で成功になる（[GitHub Docs](https://docs.github.com/en/actions/using-jobs/using-conditions-to-control-job-execution)）ため、workflow の path filter は使わず、Ubuntu の job で要否を判定する。省くのは、要件 1.1 の対象に変更がない場合と、main の merge commit の tree が成功済みの pull request の head と同じ場合だけにした。判定の失敗では実行側に倒す。TestFlight 配布前の同一 commit のテスト（要件 2.1）は変えない。要件の変更はなく、承認は維持する。
+
+同じ作業で、`UserDefaults` の利用理由（CA92.1）を申告する `PrivacyInfo.xcprivacy` を app target に加え、bundle に含まれることをテストで確かめる。
 
 ### 2026-09-22
 

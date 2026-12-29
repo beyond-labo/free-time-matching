@@ -13,6 +13,14 @@ export const iosAppID = "3AR6NX434Z.com.beyond-labo.aimano";
 /** The Android application ID (`apps/android/app/build.gradle.kts`). */
 export const androidPackageName = "com.beyondlabo.aimano";
 
+/**
+ * Where an iPhone without the app gets it, per invite host: a TestFlight public link now, the App Store page after
+ * release. A host without an entry shows no install step. Only `https://` Apple URLs without quotes belong here.
+ */
+export const iosInstallURLs: Readonly<Record<string, string>> = {
+  // "invite-staging.beyond-labo.com": "https://testflight.apple.com/join/<code>" (#40 で公開リンクを発行したら入れる)
+};
+
 export const appleAppSiteAssociationPath = "/.well-known/apple-app-site-association";
 const invitePagePrefix = "/i/";
 const inviteCodePattern = /^HIMA(?:-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}){4}$/;
@@ -27,7 +35,11 @@ const isInvitePath = (path: string): boolean =>
  * With `inviteHost` set (deployed Workers), the invite host serves only the invite paths and the API host never
  * serves them. Without it (local development and tests), both are served from one host.
  */
-export const handleInviteRequest = (request: Request, inviteHost: string | undefined): Response | undefined => {
+export const handleInviteRequest = (
+  request: Request,
+  inviteHost: string | undefined,
+  installURLs: Readonly<Record<string, string>> = iosInstallURLs,
+): Response | undefined => {
   const url = new URL(request.url);
   const invitePath = isInvitePath(url.pathname);
   if (inviteHost && (url.hostname === inviteHost) !== invitePath) return notFound();
@@ -37,7 +49,11 @@ export const handleInviteRequest = (request: Request, inviteHost: string | undef
   }
   return url.pathname === appleAppSiteAssociationPath
     ? appleAppSiteAssociation()
-    : inviteLinkPage(url.pathname.slice(invitePagePrefix.length), request.headers.get("User-Agent"));
+    : inviteLinkPage(
+      url.pathname.slice(invitePagePrefix.length),
+      request.headers.get("User-Agent"),
+      installURLs[url.hostname],
+    );
 };
 
 /**
@@ -78,7 +94,18 @@ const decode = (value: string): string => {
   }
 };
 
-export const inviteLinkPage = (rawCode: string, userAgent: string | null): Response => {
+/** Shown only on iPhone, where the custom scheme does nothing without the app. */
+const installStep = (userAgent: string | null, installURL: string | undefined): string =>
+  installURL && /iPhone/i.test(userAgent ?? "")
+    ? `
+<p class="label">アプリをまだ持っていないとき</p>
+<ol>
+<li><a href="${installURL}">アイマノを入手する</a></li>
+<li>入手できたら、招待リンクをもう一度開く（コードが入力された状態で始まります）</li>
+</ol>`
+    : "";
+
+export const inviteLinkPage = (rawCode: string, userAgent: string | null, installURL?: string): Response => {
   const code = decode(rawCode).trim().toUpperCase();
   if (!inviteCodePattern.test(code)) {
     return new Response(page(
@@ -91,7 +118,7 @@ export const inviteLinkPage = (rawCode: string, userAgent: string | null): Respo
   return new Response(page(
     "アイマノで友達になろう",
     `<p>アプリで開くと、招待コードが入力された状態で始まります。</p>
-<a class="button" href="${appURL}">アプリで開く</a>
+<a class="button" href="${appURL}">アプリで開く</a>${installStep(userAgent, installURL)}
 <p class="label">招待コード</p>
 <p class="code">${code}</p>
 <p class="note">開けないときは、アプリの「コードを受け取った」にこのコードを入力してください。</p>`,
@@ -115,7 +142,9 @@ h1{font-size:22px;margin:0 0 8px}
 .label{font-size:13px;color:#8e8e93;margin:16px 0 0}
 .code{font-family:ui-monospace,Menlo,monospace;font-size:18px;font-weight:600;margin:4px 0 0;user-select:all;-webkit-user-select:all}
 .note{font-size:13px;color:#8e8e93}
-@media (prefers-color-scheme: dark){body{background:#000;color:#fff}main{background:#1c1c1e}}
+ol{margin:4px 0 0;padding-left:20px}
+ol a{color:#5e55f2;font-weight:600}
+@media (prefers-color-scheme: dark){body{background:#000;color:#fff}main{background:#1c1c1e}ol a{color:#a9a4ff}}
 </style>
 </head>
 <body><main><h1>${title}</h1>${body}</main></body>
