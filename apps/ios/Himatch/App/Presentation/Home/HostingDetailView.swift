@@ -23,6 +23,7 @@ struct HostingDetailView: View {
                         .padding(HimatchSpacing.m)
                 }
             }
+            .refreshable { store.send(.homeRefreshed) }
         }
         .background(HimatchColor.background)
         .navigationTitle("お誘いの詳細")
