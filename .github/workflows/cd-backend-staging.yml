@@ -215,18 +215,24 @@ jobs:
           # Public settings (SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, APPLE_CLIENT_ID) come from this step's env
           # through cloudflare.config.ts; secrets are uploaded with the new version.
           deployment_output="$RUNNER_TEMP/cf-staging-deploy.txt"
-          pnpm --dir apps/backend exec cf deploy --mode staging \
+          if ! pnpm --dir apps/backend exec cf deploy --mode staging \
             --message "${GITHUB_SHA}" \
-            --secrets-file "$secrets_file" >"$deployment_output" 2>&1
+            --secrets-file "$secrets_file" >"$deployment_output" 2>&1; then
+            cat "$deployment_output"
+            echo "Worker deploy to staging failed; see the cf output above." >&2
+            exit 1
+          fi
           cat "$deployment_output"
-          deployment_id="$(grep -oiE 'version[^0-9a-f]{0,40}[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' "$deployment_output" | grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' | tail -n 1 || true)"
+          deployment_id="$(sed -nE 's/.*Version ID: ([0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}).*/\1/p' "$deployment_output" | tail -n 1)"
           {
             echo "### Staging deployment"
-            echo "- Commit: \\`${GITHUB_SHA}\\`"
+            echo "- Commit: \`${GITHUB_SHA}\`"
             echo "- Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
             echo "- Actor: ${GITHUB_ACTOR}"
             if [[ -n "$deployment_id" ]]; then
-              echo "- Worker version: \\`${deployment_id}\\`"
+              echo "- Worker version: \`${deployment_id}\`"
+            else
+              echo "- Worker version: not found in the cf output; check the Cloudflare dashboard"
             fi
           } >>"$GITHUB_STEP_SUMMARY"
 
