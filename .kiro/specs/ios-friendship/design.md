@@ -89,7 +89,7 @@ apps/ios/Himatch/App/Presentation/
 ├── AppFeature.swift                     # 友達の State / Action / Effect
 └── AppView.swift                        # FriendsView, AddFriendView, FriendDetailView, onOpenURL
 apps/ios/HimatchTests/
-├── Friendship/                          # InviteCodeInputTests, InviteLinkTests。新規：FriendshipFlowTests, FriendRemovalNoticeTests
+├── Friendship/                          # InviteCodeInputTests, InviteLinkTests, ConfirmedFriendRequestTests。新規：FriendshipFlowTests, FriendRemovalNoticeTests
 ├── Infrastructure/BackendAdapterTests.swift
 └── Presentation/{AppFeatureTests,AppFeatureDemoDependencyTests}.swift
 docs/operations/ios-first-release-readiness.md  # 友達グラフの申告の引継ぎ（4.3）
@@ -131,7 +131,7 @@ docs/operations/ios-first-release-readiness.md  # 友達グラフの申告の引
 
 - `InviteLink`: 共有文と招待リンクを作り、開いた URL からコードを読む。共有文はホーム・友達タブ・友達を招待シートで同じにし、リンク `https://<invite host>/i/<code>` とコードを含む。招待ホストは API と別で、ビルド設定 `INVITE_BASE_URL`（`AppConfiguration.inviteBaseURL`、未設定ならリンクなしでコードだけ）から取る。リンクは [backend-friendship](../backend-friendship/design.md) の招待ページを開き、ページが `aimano://invite?code=<code>` でアプリへ渡す。アプリは URL スキーム `aimano`（`Config/Himatch-Info.plist`）を登録し、`AppFeature.inviteLinkOpened` で受ける。メイン画面ならコード入りの友達を招待シートを開いて照会し、それ以前なら `pendingInviteCode` に保持してメイン画面に入った時点（プロフィール読込・登録の後）で開く。照会後の確認と申請は手入力と同じ（2.2）。ユニバーサルリンクは Associated Domains（`Himatch.entitlements` の `applinks:invite.beyond-labo.com`・`applinks:invite-staging.beyond-labo.com`）で受け、招待ホストが `apple-app-site-association` を配信する。アプリがあれば https のリンクがページを経ずに開き、`onOpenURL` で同じ `inviteLinkOpened` に届く（`InviteLink.code(from:)` は https のリンクも読む）。アプリがなければ招待ページが受け皿になる。
 - `InviteCodePolicy`: コード入力を送信前に正規化する。全角を半角に、大文字に、「ー」「－」などのダッシュ類をハイフンに揃え、届いた文面から `HIMA-XXXX-XXXX-XXXX-XXXX`（接頭辞なしの16文字も可）を取り出す。読み取れない入力は通信せず、書式を確かめる案内を出す。書式の案内は相手の存在や状態を含まないため、2.3 の共通エラーと両立する。入力欄は英数字キーボード・大文字・自動修正なしとし、入力中の文字は書き換えない（日本語入力の変換を壊さないため）。照会・申請の失敗はコード入力のシート内に表示し、シートと入力を残す。
-- 確認した相手と申請先の一致（2.2、未実装）: 照会の結果は、照会に使ったコードと一緒に `inviteCodeResolved` で受ける。その時点の入力を正規化したコードと一致しない場合、またはシートが閉じている場合は候補を表示せず、処理中の表示だけを解く。入力の変更は候補を消すため、表示中の候補と申請に使うコードは常に同じになる。現在の実装は照会中に入力を変えても古い候補を表示するので、確認した相手と別の相手へ申請し得る。
+- 確認した相手と申請先の一致（2.2）: 照会の結果は、照会に使ったコードと一緒に `inviteCodeResolved` で受ける。その時点の入力を正規化したコードと一致しない場合、またはシートが閉じている場合は候補を表示せず、処理中の表示だけを解く。入力の変更は候補を消すため、表示中の候補と申請に使うコードは常に同じになる。
 - DEBUG デモではコードの照会と申請を行わず、共有の Prototype snapshot を使う。
 
 ### 友達プロフィール

@@ -204,7 +204,8 @@ struct AppFeature {
         case friendshipLoadFailed(String, userID: String)
         case rotateInviteCode
         case resolveInviteCode
-        case inviteCodeResolved(FriendProfile, userID: String)
+        /// `code` is the one that was looked up; the input may have changed since.
+        case inviteCodeResolved(FriendProfile, code: String, userID: String)
         case sendFriendRequest
         case acceptRequest(UUID)
         case rejectRequest(UUID)
@@ -1283,6 +1284,7 @@ struct AppFeature {
                     do {
                         await send(.inviteCodeResolved(
                             try await friendshipClient.resolveCode(code, session.accessToken),
+                            code: code,
                             userID: session.userID
                         ))
                     } catch {
@@ -1300,10 +1302,14 @@ struct AppFeature {
                 }
                 .cancellable(id: CancelID.friendship, cancelInFlight: true)
 
-            case let .inviteCodeResolved(friend, userID):
+            case let .inviteCodeResolved(friend, code, userID):
                 guard state.authenticationSession?.userID == userID else { return .none }
-                state.friendCandidate = friend
                 state.isLoading = false
+                // The request is sent to the code in the input, so a late answer for another code
+                // must not become the confirmed friend (ios-friendship 2.2).
+                guard state.addFriendPresented, InviteCodePolicy.normalized(state.inviteCodeInput) == code
+                else { return .none }
+                state.friendCandidate = friend
                 return .none
 
             case .sendFriendRequest:
