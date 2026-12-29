@@ -27,23 +27,42 @@ struct NotificationPromptCard: View {
                     .font(HimatchFont.supporting)
                     .foregroundStyle(HimatchColor.danger)
             }
-            switch prompt {
-            case .recommend:
-                Button { store.send(.toggled(true)) } label: {
-                    if store.isWorking { ProgressView().accessibilityLabel("設定中") } else { Text("通知をオンにする") }
+            // Side by side keeps the invite card below within reach; large text stacks them.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: HimatchSpacing.s) {
+                    actionButton(fullWidth: false)
+                    Spacer(minLength: 0)
+                    dismissButton
                 }
-                .buttonStyle(.himatchSecondary)
-                .disabled(store.isWorking)
-            case .openSystemSettings:
-                Button("iPhoneの設定を開く") { store.send(.openSystemSettingsTapped) }
-                    .buttonStyle(.himatchSecondary)
+                VStack(spacing: HimatchSpacing.xs) {
+                    actionButton(fullWidth: true)
+                    dismissButton
+                }
             }
-            Button(prompt == .recommend ? "今はしない" : "閉じる", action: onDismiss)
-                .font(.subheadline.weight(.semibold))
-                .frame(maxWidth: .infinity, minHeight: HimatchMetrics.minTapTarget)
-                .disabled(store.isWorking)
         }
         .himatchCard()
+    }
+
+    @ViewBuilder
+    private func actionButton(fullWidth: Bool) -> some View {
+        switch prompt {
+        case .recommend:
+            Button { store.send(.toggled(true)) } label: {
+                if store.isWorking { ProgressView().accessibilityLabel("設定中") } else { Text("通知をオンにする") }
+            }
+            .buttonStyle(.himatchSecondary(tint: HimatchColor.accent, fullWidth: fullWidth))
+            .disabled(store.isWorking)
+        case .openSystemSettings:
+            Button("iPhoneの設定を開く") { store.send(.openSystemSettingsTapped) }
+                .buttonStyle(.himatchSecondary(tint: HimatchColor.accent, fullWidth: fullWidth))
+        }
+    }
+
+    private var dismissButton: some View {
+        Button(prompt == .recommend ? "今はしない" : "閉じる", action: onDismiss)
+            .font(.subheadline.weight(.semibold))
+            .frame(minWidth: HimatchMetrics.minTapTarget, minHeight: HimatchMetrics.minTapTarget)
+            .disabled(store.isWorking)
     }
 
     private var title: String {
@@ -55,8 +74,8 @@ struct NotificationPromptCard: View {
 
     private var detail: String {
         switch prompt {
-        case .recommend: "友達からのお誘いにすぐ気づけます。相手の名前や日時は通知に出ません。設定からいつでも変えられます。"
-        case .openSystemSettings: "通知を受け取るには、iPhoneの設定で許可してください。オフのままでも、お誘いはホームで確認できます。"
+        case .recommend: "相手の名前や日時は通知に出ません。"
+        case .openSystemSettings: "オフのままでも、お誘いはホームで確認できます。"
         }
     }
 }
