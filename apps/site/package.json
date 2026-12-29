@@ -1,0 +1,12 @@
+{
+  "name": "@himatch/site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node ../../scripts/verify-site.mjs",
+    "build": "cf deploy public --dry-run"
+  },
+  "devDependencies": {
+    "cf": "1.1.0"
+  }
+}
