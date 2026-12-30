@@ -340,7 +340,7 @@ private struct FriendsView: View {
     @Bindable var store: StoreOf<AppFeature>
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: Binding(get: { store.friendsPath }, set: { store.send(.friendsPathChanged($0)) })) {
             List {
                 Section("受信した申請") {
                     if let requests = store.snapshot?.requests.filter({ $0.direction == .incoming }), !requests.isEmpty {
@@ -383,9 +383,7 @@ private struct FriendsView: View {
                     if let friends = store.snapshot?.friends, !friends.isEmpty {
                         ForEach(friends) { friend in
                             HStack {
-                                NavigationLink {
-                                    FriendDetailView(store: store, friend: friend)
-                                } label: {
+                                NavigationLink(value: friend) {
                                     FriendLabel(friend: friend)
                                 }
                                 Button("誘う") { store.send(.inviteFriendFromProfile(friend.id)) }
@@ -437,6 +435,9 @@ private struct FriendsView: View {
             }
             .refreshable { store.send(.homeRefreshed) }
             .navigationTitle("友達")
+            .navigationDestination(for: FriendProfile.self) { profile in
+                FriendDetailView(store: store, friend: store.snapshot?.friends.first { $0.id == profile.id } ?? profile)
+            }
             .toolbar {
                 Button { store.send(.reloadFriendships) } label: { Image(systemName: "arrow.clockwise") }
                     .accessibilityLabel("友達情報を再読み込み")
@@ -656,7 +657,6 @@ private struct AddFriendView: View {
 }
 
 private struct FriendDetailView: View {
-    @Environment(\.dismiss) private var dismiss
     let store: StoreOf<AppFeature>
     let friend: FriendProfile
     @State private var removeConfirmationPresented = false
@@ -704,10 +704,6 @@ private struct FriendDetailView: View {
                 .disabled(store.isLoading)
         } message: {
             Text("新しいお誘いを送り合えなくなります。")
-        }
-        .onChange(of: store.snapshot?.friends.contains(where: { $0.id == friend.id }) ?? false) {
-            _, remainsFriend in
-            if !remainsFriend { dismiss() }
         }
     }
 }

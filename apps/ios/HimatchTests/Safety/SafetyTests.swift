@@ -234,6 +234,22 @@ struct SafetyAppTests {
         #expect(loads.value == 1)
     }
 
+    @Test("ブロックで友達から外れた相手のプロフィールを閉じる")
+    func blockClosesProfile() async throws {
+        let store = appStore(loads: LockIsolated(0))
+        let friend = try #require(store.state.snapshot?.friends.first)
+        let other = FriendProfile(id: person(2), displayName: "B", icon: "leaf.fill")
+        await store.send(.friendshipsLoaded(FriendshipSnapshot(inviteCode: nil, friends: [friend, other], requests: []), userID: "user-1"))
+
+        await store.send(.friendsPathChanged([friend]))
+        // Losing someone else keeps the open profile.
+        await store.send(.friendshipsLoaded(FriendshipSnapshot(inviteCode: nil, friends: [friend], requests: []), userID: "user-1"))
+        #expect(store.state.friendsPath == [friend])
+
+        await store.send(.friendshipsLoaded(FriendshipSnapshot(inviteCode: nil, friends: [], requests: []), userID: "user-1"))
+        #expect(store.state.friendsPath.isEmpty)
+    }
+
     @Test("届いたお誘いからの通報は返事の画面を閉じ、主催者とお誘いを対象にする")
     func reportFromInvitation() async {
         let host = FriendProfile(id: person(1), displayName: "A", icon: "leaf.fill")
