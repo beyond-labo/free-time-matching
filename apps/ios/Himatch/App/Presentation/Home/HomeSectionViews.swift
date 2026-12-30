@@ -78,6 +78,7 @@ struct TodoRow: View {
 struct InviteCard: View {
     let friends: [FriendProfile]
     var matchHints: [InvitationHint] = []
+    var availabilityCue: HomeDashboard.AvailabilityCue?
     let candidates: [TimeCandidate]
     let now: Date
     let store: StoreOf<AppFeature>
@@ -90,6 +91,9 @@ struct InviteCard: View {
         VStack(alignment: .leading, spacing: HimatchSpacing.s) {
             if !matchHints.isEmpty {
                 MatchHintSection(hints: matchHints, now: now) { store.send(.inviteHintSelected($0)) }
+                Divider()
+            } else if let availabilityCue {
+                AvailabilityCueRow(cue: availabilityCue) { store.send(.registerAvailabilityTapped) }
                 Divider()
             }
             Text("だれと遊ぶ？").font(HimatchFont.sectionTitle).accessibilityAddTraits(.isHeader)
@@ -144,6 +148,32 @@ struct InviteCard: View {
             }
         }
         .himatchCard()
+    }
+}
+
+/// Takes the place of 「合いそう」 while there is no hint: one short line, and the way to register free time (4.10, 4.11).
+private struct AvailabilityCueRow: View {
+    let cue: HomeDashboard.AvailabilityCue
+    let onRegister: () -> Void
+
+    var body: some View {
+        switch cue {
+        case .register:
+            VStack(alignment: .leading, spacing: HimatchSpacing.s) {
+                line("暇を登録すると、時間が合いそうな友達を探せます。")
+                Button(action: onRegister) { Label("暇を登録", systemImage: "plus") }
+                    .buttonStyle(.himatchSecondary)
+            }
+        case .noMatchYet:
+            line("時間が合いそうな友達が見つかると、ここに出ます。")
+        }
+    }
+
+    private func line(_ text: String) -> some View {
+        Text(text)
+            .font(HimatchFont.supporting)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 

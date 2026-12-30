@@ -303,7 +303,7 @@ kiro:
   - _Boundary: DemoScenarioClient, AppFeature, HimatchTests_
   - _Depends: 12.2, invitation-hints（デモのヒント、Requirement 9）_
   - 完了（2026-12-06）: invitation-hints 3.6と同じ変更で行った。統合テスト（ヒント → 送信 → デモ参加OK）と Release の検査が通った。
-- [ ] 12.9 ホームに通知を勧めるカードを置く
+- [ ] 12.10 ホームに通知を勧めるカードを置く
   - 実装と完了条件は notification タスク3.5に従う。
   - _Requirements: 15.6_
   - _Boundary: HomeView, FirstMatchRecord_
@@ -318,3 +318,9 @@ kiro:
   - 完了条件：`okf.py check` が対象仕様で問題を出さず、実装と文書の記述が一致し、この仕様の `freshness.pending` が空になる。
   - _Requirements: 9.1, 13.1, 15.1, 15.3_
   - _Depends: 12.7_
+- [x] 12.9 ヒントがないときの暇の登録の案内を誘うカードに置く（[issue #36](https://github.com/beyond-labo/free-time-matching/issues/36)）
+  - `HomeDashboard.availabilityCue` と `AppFeature.State.hasLoadedAvailability` を加え、誘うカードの「合いそう」の位置に、暇が未登録なら一文と「暇を登録」、登録済みでヒントが0件なら一文だけを出す。
+  - 完了条件：投影と Reducer のテストが通り、Simulator で友達ができた直後のホームから1回のタップで暇の登録画面が開く。
+  - _Requirements: 4.10, 4.11_
+  - _Boundary: HomeDashboard, HomeSectionViews, HomeView, AppFeature_
+  - 完了（2026-12-29）: 全テスト325件が通り、Simulator のデモで、申請の承認後のホームから1回のタップで登録画面が開くことを確かめた。

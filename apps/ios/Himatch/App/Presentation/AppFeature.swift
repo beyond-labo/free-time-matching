@@ -42,6 +42,8 @@ struct AppFeature {
         var isLoading = false
         var isAvailabilityLoading = false
         var availabilityLoadError = false
+        /// The account's free time has arrived at least once, so an empty list means "none registered".
+        var hasLoadedAvailability = false
         var isFriendshipLoading = false
         var friendshipLoadError = false
         /// The friendship load in flight was started by the app, not the user, so its failure shows no alert.
@@ -615,6 +617,7 @@ struct AppFeature {
                 guard revision == state.availabilityRevision, state.authenticationSession?.userID == userID else { return .none }
                 state.isAvailabilityLoading = false
                 state.availabilityLoadError = false
+                state.hasLoadedAvailability = true
                 if state.snapshot == nil { state.snapshot = .empty() }
                 state.snapshot?.availability = availability
                 revalidateSelection(&state)
@@ -734,7 +737,9 @@ struct AppFeature {
                     )
                 }
                 guard let owner = state.authenticationSession?.userID else { return .none }
-                return .merge(.send(.reloadFriendships),
+                // Home offers registering free time once a friend is connected, so a new account needs these too (4.10).
+                return .merge(.send(.reloadFriendships), .send(.reloadAvailability),
+                              .send(.invitationHints(.activate(owner))),
                               .send(.notificationSettings(.appeared(owner: owner))),
                               presentPendingInviteCode(&state))
 
@@ -1751,6 +1756,7 @@ struct AppFeature {
         state.hostingDetailID = nil
         state.settingsPresented = false
         state.hostingLoadError = false
+        state.hasLoadedAvailability = false
         state.hostingRevision += 1
         state.availabilityRevision += 1
         state.selectedTab = .home

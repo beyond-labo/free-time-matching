@@ -21,6 +21,8 @@
 | [CI/CD](operations/ci-cd.md) | ワークフロー一覧と共通の保護方針 |
 | [Backend CI/CD](operations/backend-ci-cd.md) | Cloudflare、Terraform、staging、productionの運用手順 |
 | [iOS CI/CD](operations/ios-ci-cd.md) | 署名とTestFlight配布の運用手順 |
+| [TestFlight で知り合いに配る](operations/testflight-external.md) | 外部テストの審査に出す内容、公開リンク、テスターへの案内とアンケート |
+| [通報の確認と利用停止](operations/safety-reports.md) | 通報の確認、対応の目安、利用停止と解除の手順 |
 | [Android CI/CD](operations/android-ci-cd.md) | 署名とGoogle Play internal track配布の運用手順 |
 | [公開ページと問い合わせ](operations/public-pages.md) | 規約・プライバシーポリシー・問い合わせの公開、フォームの作成と運用 |
 | [iOS初版の実装・リリース判定](operations/ios-first-release-readiness.md) | プロトタイプで検証済みの範囲とリリース前の残件 |
