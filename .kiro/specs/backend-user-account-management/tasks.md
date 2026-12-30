@@ -54,3 +54,9 @@ kiro:
   - 新識別子の設定・参照先と運用手順を更新し、ローカル／CIの検証と外部切替の残件を記録する。既存サーバーデータを保持する。
   - _Requirements: 4.14_
   - _Boundary: Release, Operations_
+
+- [x] 7. 不適切な表示名を拒否する
+  - `src/nickname.rs` で不適切な語と運営を装う名前を拒否し、普通の名前と iOS の仮名を受理することを Rust 単体テストで検証する。運営が既存の名前を直す手順を通報の運用に加える。
+  - _Requirements: 2.3, 2.6_
+  - _Boundary: UserProfile, Operations_
+  - _Depends: 2_

@@ -14,6 +14,8 @@ fn fields(nickname: &str, icon: &str) -> Result<()> {
     let mut errors = json!({});
     if !(1..=20).contains(&nickname.graphemes(true).take(21).count()) {
         errors["nickname"] = json!("ニックネームは1〜20文字で入力してください。");
+    } else if nickname::is_rejected(nickname) {
+        errors["nickname"] = json!(nickname::REJECTED);
     }
     if !matches!(
         icon,
@@ -77,6 +79,21 @@ mod tests {
         assert!(fields(&"👨‍👩‍👧".repeat(20), "leaf.fill").is_ok());
         assert!(fields(&"あ".repeat(21), "leaf.fill").is_err());
         assert!(fields("", "unexpected").is_err());
+    }
+    #[test]
+    fn rejected_nickname_is_never_written() {
+        let io = Mock::new(vec![Ok(json!(true))]);
+        let req = request(
+            "PUT",
+            "/v1/me",
+            json!({"nickname":"アイマノ運営","presetIconKey":"leaf.fill"}),
+        );
+        let Err(Error::Api(400, body)) = run(handle(&io, &req)) else {
+            panic!("400 で拒否する");
+        };
+        assert_eq!(body["error"]["code"], "invalid_profile");
+        assert_eq!(body["error"]["fields"]["nickname"], nickname::REJECTED);
+        assert_eq!(io.calls.borrow().len(), 1);
     }
     #[test]
     fn inactive_user_is_never_written() {

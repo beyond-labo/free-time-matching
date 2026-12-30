@@ -7,6 +7,7 @@ mod deletion;
 mod friendship;
 mod hints;
 mod hosting;
+mod nickname;
 mod notification;
 mod profile;
 mod router;
