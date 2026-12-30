@@ -100,9 +100,12 @@ apps/ios/
 └── HimatchTests/HimatchTests.swift
 scripts/ios/
 ├── test.sh
+├── ci_scope.sh
 ├── release.sh
 ├── validate_signing_assets.py
-└── tests/test_validate_signing_assets.py
+└── tests/
+    ├── test_ci_scope.py
+    └── test_validate_signing_assets.py
 .github/workflows/
 ├── ci-ios.yml
 └── cd-ios-testflight.yml
@@ -127,7 +130,8 @@ scripts/ios/
 | iOSProject | 実際に build/test/archive できる最小 app | 1.1, 2.1 | Xcode |
 | TestScript | CI/CD 共通の署名なし test | 1.1-1.3, 2.1 | shared scheme |
 | ReleaseScript | preflight、署名、export、upload、cleanup | 2.2-2.5, 3.2 | Apple assets |
-| IOSCI | PR/main の検証起動 | 1.1-1.4 | macos-26 |
+| IOSCI | PR/main の検証起動。iOS に関係しない変更と、PR で検証済みの同じ中身の main では macOS を省く | 1.1-1.4 | macos-26、CIScope |
+| CIScope | `ci_scope.sh` で macOS の要否を判定する。判定できないときは実行する | 1.1, 1.2 | git、GitHub checks API（read） |
 | IOSCD | tag/manual 配布と Environment 境界 | 2.1-2.5, 3.3 | testflight Environment |
 | Runbook | 人が行う外部設定 | 3.4, 4.1-4.3 | Apple/GitHub UI |
 

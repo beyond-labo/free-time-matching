@@ -1,6 +1,6 @@
 import { exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { handleInviteRequest } from "../host/invite";
+import { handleInviteRequest, iosInstallURLs } from "../host/invite";
 
 const fetchPage = (path: string, userAgent?: string) =>
   exports.default.fetch(new Request(`https://example.com${path}`, userAgent ? { headers: { "User-Agent": userAgent } } : {}));
@@ -76,5 +76,35 @@ describe("invite host", () => {
   it("serves both from one host when no invite host is configured", () => {
     expect(handleInviteRequest(new Request("https://example.com/i/HIMA-4PGK-Z8KY-B7YL-GHLU"), undefined)?.status).toBe(200);
     expect(handleInviteRequest(new Request("https://example.com/healthz"), undefined)).toBeUndefined();
+  });
+});
+
+describe("install step", () => {
+  const inviteHost = "invite.example.com";
+  const installURL = "https://testflight.apple.com/join/AbCd1234";
+  const iPhone = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Version/26.0 Mobile/15E148 Safari/604.1";
+  const page = async (userAgent: string, installURLs: Record<string, string>) =>
+    (await handleInviteRequest(
+      new Request(`https://${inviteHost}/i/HIMA-4PGK-Z8KY-B7YL-GHLU`, { headers: { "User-Agent": userAgent } }),
+      inviteHost,
+      installURLs,
+    )!.text());
+
+  it("tells an iPhone without the app where to get it", async () => {
+    const html = await page(iPhone, { [inviteHost]: installURL });
+    expect(html).toContain(`href="${installURL}"`);
+    expect(html).toContain("招待リンクをもう一度開く");
+  });
+
+  it("shows nothing on Android or without a link for this host", async () => {
+    expect(await page("Mozilla/5.0 (Linux; Android 16; Pixel 9)", { [inviteHost]: installURL })).not.toContain(installURL);
+    expect(await page(iPhone, {})).not.toContain("アプリをまだ持っていないとき");
+    expect(await page(iPhone, { "other.example.com": installURL })).not.toContain(installURL);
+  });
+
+  it("only links to Apple", () => {
+    for (const url of Object.values(iosInstallURLs)) {
+      expect(url).toMatch(/^https:\/\/(?:testflight|apps)\.apple\.com\/[A-Za-z0-9/._-]+$/);
+    }
   });
 });

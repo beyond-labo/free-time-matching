@@ -14,8 +14,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  scope:
+    name: Decide iOS CI scope
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      run: ${{ steps.scope.outputs.run }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Decide whether macOS is needed
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REPOSITORY: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ios/ci_scope.sh >>"$GITHUB_OUTPUT"
+
   test:
     name: iOS build and test
+    needs: scope
+    # 省いた job は required check で成功として扱われる。判定に失敗したときは省かずに実行する。
+    if: ${{ !cancelled() && needs.scope.outputs.run != 'false' }}
     runs-on: macos-26
     timeout-minutes: 20
     env:
