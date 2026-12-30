@@ -37,13 +37,32 @@ order by r.created_at desc;
 
 | 状況 | 対応 |
 | --- | --- |
-| 表示名が不適切、嫌がらせが明らか、複数の人から通報がある | 利用を止める |
+| 表示名だけが不適切で、ほかの迷惑行為がない | 表示名を直す（手順3） |
+| 嫌がらせが明らか、複数の人から通報がある、表示名を直した後も繰り返す | 利用を止める（手順4） |
 | 1人からの通報だけで、内容が分からない | 記録して様子を見る。同じ相手への次の通報で見直す |
 | 身の危険や犯罪のおそれがある | 利用を止め、記録を消さずに残す |
 
 通報した人には、アプリから結果を知らせません。通報した人は自分でその相手をブロックできます。
 
-## 3. 利用を止める
+## 3. 表示名を直す
+
+保存時の検査は、明らかに不適切な語と運営を装う名前だけを[小さな一覧](../../apps/backend/src/nickname.rs)で拒否します。一覧にない名前と、検査を入れる前に登録された名前は、この手順で直します。
+アプリには登録後に表示名を変える画面がないため、本人が後から変えることはできません。
+
+「のんびりカワウソ42」のような、アプリが最初に入れる仮名と同じ形の名前に置き換えます。`<target_user_id>` と `<今の表示名>`、`<新しい表示名>` を置き換えて `SQL Editor` で実行します。
+
+```sql
+update public.user_profiles
+set nickname = '<新しい表示名>'
+where user_id = '<target_user_id>' and nickname = '<今の表示名>'
+returning user_id, nickname;
+```
+
+1行返れば完了です。0行なら、ID か今の表示名が違います。
+友達の画面には、次に読み込んだときから新しい名前が出ます。本人には通知されません。
+同じ語がまた使われそうなら、`apps/backend/src/nickname.rs` の一覧とテストに加えます。
+
+## 4. 利用を止める
 
 表示名と `target_user_id` が通報と一致することを確かめてから、`SQL Editor` で実行します。`<target_user_id>` を置き換えます。
 
@@ -66,7 +85,7 @@ from auth.users u
 where u.id = '<target_user_id>';
 ```
 
-## 4. 利用停止を解除する
+## 5. 利用停止を解除する
 
 ```sql
 update auth.users set banned_until = null where id = '<target_user_id>';
@@ -80,7 +99,8 @@ update auth.users set banned_until = null where id = '<target_user_id>';
 
 1. 2台の Simulator で[テストユーザー](staging-test-accounts.md) A と B を友達にし、B から A を通報する。
 2. 手順1で通報が出ることを確かめる。
-3. 手順3で A を止める。A がサインアウトした後にサインインできないこと、サインアウトしなくても1時間ほどで使えなくなることを確かめる。
-4. 手順4で A を戻し、サインインできることを確かめる。
+3. 手順3で A の表示名を直し、B の画面に新しい名前が出ることを確かめる。
+4. 手順4で A を止める。A がサインアウトした後にサインインできないこと、サインアウトしなくても1時間ほどで使えなくなることを確かめる。
+5. 手順5で A を戻し、サインインできることを確かめる。
 
-変更記録: 2026-12-29、新設（[#38](https://github.com/beyond-labo/free-time-matching/issues/38)）。
+変更記録: 2026-12-29、新設（[#38](https://github.com/beyond-labo/free-time-matching/issues/38)）。2026-12-30、表示名を直す手順を追加（[#46](https://github.com/beyond-labo/free-time-matching/issues/46)）。

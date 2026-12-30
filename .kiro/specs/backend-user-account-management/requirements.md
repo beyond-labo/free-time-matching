@@ -50,6 +50,7 @@ iOS初版でSign in with Appleから得たSupabaseセッションを検証し、
 3. If nicknameまたはpresetIconKeyが不正である, the Backend shall 保存せず項目を識別できる400応答を返す
 4. The Backend shall 行レベル認可により本人以外のプロフィール読取・作成・更新を拒否する
 5. The Backend shall プロフィール削除権限を通常の利用者へ付与しない
+6. If nicknameが明らかに不適切な語を含む、または運営を装う名前である, the Backend shall 全角・半角、大文字・小文字、カタカナ・ひらがな、間に挟んだ記号の違いによらず保存を拒否し、nicknameの理由を含む400応答を返す。保存済みの名前の取得は妨げない
 
 ### Requirement 3: アカウント削除
 

@@ -14,6 +14,7 @@ kiro:
     - apps/backend/src/router.rs
     - apps/backend/host/io.ts
     - apps/backend/src/profile.rs
+    - apps/backend/src/nickname.rs
     - apps/backend/src/deletion.rs
     - .kiro/specs/backend-user-account-management/requirements.md
     - docs/architecture/technology.md
@@ -67,6 +68,7 @@ Apple token失効とSupabase Auth user削除だけを特権Adapterへ隔離す�
 |---|---|
 | `host/auth.ts` | `jose` による Supabase JWKS 検証。ES256 / RS256 と有効期限を要求。不正な JWT は 401、鍵の取得障害は 503 |
 | `src/profile.rs` | 本人の有効状態の確認、書記素数・固定アイコンの検証、本人 ID のみを使った保存と投影 |
+| `src/nickname.rs` | 表記ゆれをそろえた nickname と小さな禁止語の一覧の照合。普通の名前を巻き込みやすい短い語は、名前全体または英単語が一致したときだけ拒否する |
 | `src/deletion.rs` | 受付・冪等性、本人照合、失効と削除の順序、状況の投影 |
 | `host/apple.ts` | Apple OAuth、ID token の検証、状況トークンの HMAC |
 | `host/io.ts`、`host/supabase.ts` | 要求ごとの資格情報選択、接続先と特権操作の制限、外部通信 |
@@ -98,7 +100,7 @@ DB の定義・RLS は `supabase/migrations/` で管理し、`.github/workflows/
 ## Contracts
 
 - `GET /v1/me` → `200 { userId, profile: null | { nickname, presetIconKey } }`。
-- `PUT /v1/me` ← `{ nickname, presetIconKey }` → 同じprofile。`nickname`はtrim後1〜20 grapheme、iconは4種類。
+- `PUT /v1/me` ← `{ nickname, presetIconKey }` → 同じprofile。`nickname`はtrim後1〜20 grapheme、iconは4種類。禁止した nickname は `400 invalid_profile` とし、`fields.nickname` に理由を返す。
 - `POST /v1/account-deletion-requests` ← `Idempotency-Key`、`{ appleAuthorizationCode }` → `{ reference, status, statusToken }`。同時競合で既存受付を返す場合は`accepted`または`processing`を保持する。
 - `GET /v1/account-deletion-requests/{reference}` ← `Authorization: Deletion <statusToken>` → `{ reference, status, message? }`。statusは`accepted | processing | completed | actionRequired`。
 
@@ -116,7 +118,7 @@ JWTはissuer=`<SUPABASE_URL>/auth/v1`、audience=`authenticated`、role=`authent
 | Requirement | Components | Validation |
 |---|---|---|
 | 1.1-1.4 | host/auth.ts, router.rs | JWT unit / route tests |
-| 2.1-2.5 | profile.rs, Io, RLS | validation / repository tests |
+| 2.1-2.6 | profile.rs, nickname.rs, Io, RLS | validation / repository tests |
 | 3.1-3.7 | deletion.rs, host/apple.ts, host/io.ts | identity / idempotency / failure tests |
 | 4.1-4.4 | migrations, Io | unit / typecheck / build |
 | 4.5-4.13 | Supabase CI, environment-gated CD, iOS release settings, Organization／Plan runbook | fresh DB / pgTAP / workflow contract / runbook review |
@@ -124,6 +126,7 @@ JWTはissuer=`<SUPABASE_URL>/auth/v1`、audience=`authenticated`、role=`authent
 ## Security Considerations
 
 - 特権キーは退会時の受付記録・認証済み本人の Auth 削除と、独立した Cron の通知配送 RPC にだけ使う。ログ・応答・本人プロフィール操作へ渡さない。Apple 署名鍵の利用は退会処理に限定する。
+- 不適切な表示名の検査は Worker だけで行う。利用者 JWT で PostgREST を直接呼ぶと RLS と文字数の DB 制約だけになるため、すり抜けた名前は[通報の運用](../../../docs/operations/safety-reports.md)で直す。
 - JWTのsubjectをrequest入力で上書きしない。
 - 状況tokenは高エントロピーsecretを鍵にしたreferenceの決定的HMACとし、冪等再送でも同じtokenを再構成する。DBにはSHA-256 hashだけを保存し、生tokenは保存・ログ出力しない。
 - Auth user削除後も既発行JWTは期限まで暗号学的に有効なため、RLSで削除受付済みを拒否する。
@@ -135,7 +138,7 @@ JWTはissuer=`<SUPABASE_URL>/auth/v1`、audience=`authenticated`、role=`authent
 ## Testing Strategy
 
 - JWT claim・署名・role・subjectの失敗。
-- profileの未設定、保存、grapheme、icon、他人アクセス拒否。
+- profileの未設定、保存、grapheme、icon、禁止した名前、iOS の仮名と普通の名前の受理、他人アクセス拒否。
 - 削除の本人照合、冪等再送、Apple revoke / admin delete失敗、状況token。
 - `src/profile.rs` と `src/deletion.rs` の Rust 単体テスト、`test/auth.worker.test.ts` と `test/runtime.worker.test.ts` の Worker テスト、型検査、dry-run build を分ける。
 - 空DBへのmigration初期適用、DB lint、pgTAP、workflow構造検査。

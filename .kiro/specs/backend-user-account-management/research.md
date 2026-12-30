@@ -133,6 +133,7 @@ kiro:
 
 ## Change Log
 
+- 2026-12-30: [App Review Guidelines 1.2](https://developer.apple.com/app-store/review/guidelines/) と [issue #46](https://github.com/beyond-labo/free-time-matching/issues/46) を受け、要件2.6（不適切な語と運営を装う nickname の拒否）を追加した。外部の判定サービスは使わず小さな一覧とし、誤って普通の名前を拒否しないことを優先して、漏れは通報の運用で補う。DB の trigger には一覧を重複させない。
 - 2026-12-13: 退会処理の事前検査と JWKS 障害時の応答を [Workers テスト](../../../apps/backend/test/runtime.worker.test.ts) で区別した。認証切れによる再入力を避けるため、鍵取得障害は 503 とする。
 - 2026-12-13: Rust 置換依頼を受け、[退会の実装](../../../apps/backend/src/deletion.rs) と [ホストの権限制御](../../../apps/backend/host/io.ts) を照合。要件3.1の本人確認を Supabase ID と Apple subject の二段に具体化した。自動提案を削除した [migration](../../../supabase/migrations/202612070005_remove_automatic_scheduling.sql) に合わせ、要件3.7の特権 RPC を通知配送に限定した。STG の DEBUG サインインは既存の JWT 検証を通す。
 

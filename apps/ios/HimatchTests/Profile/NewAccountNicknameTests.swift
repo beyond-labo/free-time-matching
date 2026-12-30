@@ -51,6 +51,28 @@ struct NewAccountNicknameTests {
         #expect(store.state.profileName.isEmpty)
     }
 
+    @Test("サーバーに拒否された表示名は、入力を残して理由を表示する")
+    func rejectedNicknameKeepsInputAndShowsReason() async {
+        var state = AppFeature.State()
+        state.route = .profile
+        state.profileName = "アイマノ運営"
+        state.authenticationSession = AuthenticationSession(userID: "user", accessToken: "access")
+        let store = TestStore(initialState: state) {
+            AppFeature()
+        } withDependencies: {
+            $0.profileClient.put = { _, _, _ in throw BackendClientError.response(400, "この表示名は使えません。") }
+        }
+        store.exhaustivity = .off
+
+        await store.send(.saveProfileTapped)
+        await store.receive(\.profileSaveFailed)
+
+        #expect(store.state.route == .profile)
+        #expect(store.state.profileName == "アイマノ運営")
+        #expect(store.state.profileValidationMessage == "この表示名は使えません。")
+        #expect(!store.state.isLoading)
+    }
+
     private func initialNickname(seed: UInt64) async -> String {
         let store = makeStore(seed: seed)
         await store.send(.profileLoaded(nil))
