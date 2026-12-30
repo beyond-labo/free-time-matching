@@ -32,12 +32,20 @@ struct HomeDashboard: Equatable {
         }
     }
 
+    /// What stands where 「合いそう」 would be while there is no hint (4.10, 4.11).
+    /// It speaks only of the user's own free time, never of whether friends registered theirs (3.5).
+    enum AvailabilityCue: Equatable {
+        case register
+        case noMatchYet
+    }
+
     var sections: [Section]
     var noticeCount: Int
+    var availabilityCue: AvailabilityCue?
 
     static func make(
         snapshot: AppSnapshot, hints: HintSnapshot? = nil, selectedFriendIDs: [UUID] = [],
-        record: FirstMatchRecord, now: Date, calendar: Calendar
+        availabilityKnown: Bool = true, record: FirstMatchRecord, now: Date, calendar: Calendar
     ) -> HomeDashboard {
         var sections: [Section] = []
         let incoming = snapshot.requests.filter { $0.direction == .incoming }
@@ -61,7 +69,18 @@ struct HomeDashboard: Equatable {
         if !ownOpen.isEmpty { sections.append(.openInvitations(ownOpen)) }
 
         let unread = ParticipationNoticeDetector.newNotices(hostings: snapshot.hostings, seenKeys: record.seenParticipationKeys).count
-        return HomeDashboard(sections: sections, noticeCount: incoming.count + toAnswer.count + unread)
+        return HomeDashboard(
+            sections: sections, noticeCount: incoming.count + toAnswer.count + unread,
+            availabilityCue: availabilityKnown ? availabilityCue(snapshot, hints: hints, now: now) : nil
+        )
+    }
+
+    /// `hints` is nil until they load and after a failure; only a confirmed empty answer means "no match yet".
+    private static func availabilityCue(_ snapshot: AppSnapshot, hints: HintSnapshot?, now: Date) -> AvailabilityCue? {
+        guard !snapshot.friends.isEmpty,
+              InvitationHintPolicy.homeHints(hints, friends: snapshot.friends, now: now).isEmpty else { return nil }
+        guard snapshot.availability.contains(where: { $0.interval.end > now }) else { return .register }
+        return hints?.acknowledged == true ? .noMatchYet : nil
     }
 
     /// 「いつ？」: the chosen friends' hints first, then the fixed candidates (invitation-hints 4.3).
