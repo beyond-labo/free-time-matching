@@ -82,6 +82,8 @@ struct AppFeature {
 
         var inboxPresented = false
         var addFriendPresented = false
+        /// Friend profiles pushed on the friends tab. A profile whose friend is gone leaves the path (ios-friendship 3.5).
+        var friendsPath: [FriendProfile] = []
         var inviteCodeInput = ""
         /// Shown inside the add-friend sheet, so a failure keeps the sheet and what was typed.
         var inviteCodeError: String?
@@ -215,6 +217,7 @@ struct AppFeature {
 
         case startInvitation(InvitationStart)
         case composer(PresentationAction<InvitationComposerFeature.Action>)
+        case friendsPathChanged([FriendProfile])
         case inviteFriendFromProfile(UUID)
         case hostingCreated(AppSnapshot, owner: String?)
         case hostingCreationFailed(String, owner: String?)
@@ -305,6 +308,7 @@ struct AppFeature {
         Reduce<State, Action> { state, _ in
             guard state.route == .main else { return .none }
             evaluateFirstMatch(&state)
+            closeProfilesOfRemovedFriends(&state)
             return evaluateNotificationIntro(&state)
         }
     }
@@ -706,6 +710,8 @@ struct AppFeature {
 #endif
 
             case let .profileNameChanged(value):
+                // The reason belongs to the rejected name, so it goes away once the name is edited.
+                if value != state.profileName { state.profileValidationMessage = nil }
                 state.profileName = value
                 return .none
 
@@ -1081,6 +1087,10 @@ struct AppFeature {
                 )
                 // The sheet lives on MainTabView, so the current tab stays as it is (4.9).
                 return start.opensCustomTime ? .send(.composer(.presented(.customTimeSelected))) : .none
+
+            case let .friendsPathChanged(path):
+                state.friendsPath = path
+                return .none
 
             case let .inviteFriendFromProfile(id):
                 return .send(.startInvitation(.friend(id)))
@@ -1777,6 +1787,13 @@ struct AppFeature {
         )
     }
 
+    /// Runs after every main-route action, so any way of losing a friend closes the open profile.
+    private func closeProfilesOfRemovedFriends(_ state: inout State) {
+        guard !state.friendsPath.isEmpty, let friends = state.snapshot?.friends else { return }
+        let path = state.friendsPath.filter { profile in friends.contains { $0.id == profile.id } }
+        if path != state.friendsPath { state.friendsPath = path }
+    }
+
     /// Opens the add-friend sheet with a code from an invite link and looks it up, once the main screen is shown.
     /// The user still confirms the profile before sending a request (ios-friendship 2.2).
     private func presentPendingInviteCode(_ state: inout State) -> Effect<Action> {
@@ -1811,6 +1828,7 @@ struct AppFeature {
         state.calendarPresented = false
         state.inboxPresented = false
         state.addFriendPresented = false
+        state.friendsPath = []
         state.friendCandidate = nil
         state.inviteCodeInput = ""
         state.inviteCodeError = nil

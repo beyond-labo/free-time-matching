@@ -139,7 +139,7 @@ docs/operations/ios-first-release-readiness.md  # 友達グラフの申告の引
 - 表示名、プリセットアイコン、「自分で誘う」、通報、ブロック、友達の解除を置く。暇の一覧、友達の友達、ヒントや自動提案の許可は置かない。
 - 一覧の行の「誘う」とプロフィールの「自分で誘う」は `inviteFriendFromProfile(friendID)` を送り、その友達を選択済みにした `InvitationComposerFeature` を開く。時間軸の選択モードには入らず、タブも切り替えない。詳細は [ios-first-match-flow の設計](../ios-first-match-flow/design.md)。
 - 通報は `safety(.reportTapped)`、ブロックは `safety(.blockTapped)` を送る。確認、結果、再試行は ios-safety-settings が持つ。
-- snapshot からその友達が外れたら（解除、ブロック、相手からの解除の反映）、プロフィールを閉じて一覧へ戻す。
+- 開いているプロフィールは `AppFeature.State.friendsPath` が持つ。snapshot からその友達が外れたら（解除、ブロック、相手からの解除の反映）、Reducer が `friendsPath` から取り除き、一覧へ戻す。結果の表示中でも閉じるように、画面側の `dismiss` には頼らない。
 
 ### 友達解除の確認（3.3、3.4、未実装）
 
@@ -171,7 +171,7 @@ docs/operations/ios-first-release-readiness.md  # 友達グラフの申告の引
 | 2.5 | InviteLink, AppFeature | link / reducer tests、実機 |
 | 3.1, 3.2 | FriendDetailView, SafetyFeature | safety tests / Simulator |
 | 3.3, 3.4 | FriendDetailView, FriendRemovalNotice, AppFeature | domain / reducer tests / Simulator |
-| 3.5 | FriendDetailView | reducer tests / Simulator |
+| 3.5 | AppFeature（friendsPath）, FriendsView | reducer tests / Simulator |
 | 3.6 | AppFeature, InvitationComposerFeature | reducer tests |
 | 4.1, 4.2 | FriendshipClient, BackendFriendshipAdapter, AppFeature | adapter / reducer tests |
 | 4.3 | ios-first-release-readiness.md | 文書の確認 |

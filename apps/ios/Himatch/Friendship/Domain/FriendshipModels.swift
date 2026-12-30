@@ -1,6 +1,6 @@
 import Foundation
 
-struct FriendProfile: Equatable, Codable, Identifiable, Sendable {
+struct FriendProfile: Hashable, Codable, Identifiable, Sendable {
     let id: UUID
     var displayName: String
     var icon: String

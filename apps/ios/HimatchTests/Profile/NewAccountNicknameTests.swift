@@ -71,6 +71,12 @@ struct NewAccountNicknameTests {
         #expect(store.state.profileName == "アイマノ運営")
         #expect(store.state.profileValidationMessage == "この表示名は使えません。")
         #expect(!store.state.isLoading)
+
+        // The same text (a focus change) keeps the reason; editing the name clears it.
+        await store.send(.profileNameChanged("アイマノ運営"))
+        #expect(store.state.profileValidationMessage == "この表示名は使えません。")
+        await store.send(.profileNameChanged("アイマノ"))
+        #expect(store.state.profileValidationMessage == nil)
     }
 
     private func initialNickname(seed: UInt64) async -> String {
