@@ -55,7 +55,10 @@ struct AppFeatureDemoDependencyTests {
         }
 
         await store.send(.reloadAvailability) { $0.isAvailabilityLoading = true }
-        await store.receive(\.availabilityLoaded) { $0.isAvailabilityLoading = false }
+        await store.receive(\.availabilityLoaded) {
+            $0.isAvailabilityLoading = false
+            $0.hasLoadedAvailability = true
+        }
         #expect(store.state.snapshot?.availability.isEmpty == true)
         #expect(!store.state.isDemo)
     }
