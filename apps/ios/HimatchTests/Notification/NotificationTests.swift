@@ -520,6 +520,9 @@ struct NotificationIntroTests {
             $0.continuousClock = ImmediateClock()
             $0.date.now = Date(timeIntervalSince1970: 1_800_000_000)
         }
+        // `finish()` gives up after 1 second by default, which a busy CI runner exceeds. It still returns as soon as
+        // the effects end.
+        store.timeout = .seconds(60)
         store.exhaustivity = .off
         return store
     }
