@@ -9,6 +9,8 @@ struct FirstMatchRecord: Equatable, Codable, Sendable {
     var seenParticipationKeys: Set<String> = []
     /// The user declined notifications, so Home does not recommend them again (notification 6.9).
     var notificationPromptDeclined = false
+    /// The sheet after signing up or signing in was shown on this device (notification 6.11).
+    var notificationIntroShown = false
 }
 
 extension FirstMatchRecord {
@@ -19,7 +21,8 @@ extension FirstMatchRecord {
             inviteCodeShared: try container.decodeIfPresent(Bool.self, forKey: .inviteCodeShared) ?? false,
             lastMeeting: try container.decodeIfPresent(LastMeeting.self, forKey: .lastMeeting),
             seenParticipationKeys: try container.decodeIfPresent(Set<String>.self, forKey: .seenParticipationKeys) ?? [],
-            notificationPromptDeclined: try container.decodeIfPresent(Bool.self, forKey: .notificationPromptDeclined) ?? false
+            notificationPromptDeclined: try container.decodeIfPresent(Bool.self, forKey: .notificationPromptDeclined) ?? false,
+            notificationIntroShown: try container.decodeIfPresent(Bool.self, forKey: .notificationIntroShown) ?? false
         )
     }
 }
