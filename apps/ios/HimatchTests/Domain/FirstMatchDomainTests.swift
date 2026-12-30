@@ -205,6 +205,7 @@ struct FirstMatchLocalStoreTests {
         #expect(record.inviteCodeShared)
         #expect(record.lastMeeting == LastMeeting(mode: .online, area: nil))
         #expect(record.seenParticipationKeys == ["k1"])
+        #expect(!record.notificationPromptDeclined)
     }
 
     @Test("壊れた値は既定値として読む")

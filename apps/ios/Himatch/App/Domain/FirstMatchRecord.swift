@@ -7,6 +7,21 @@ struct FirstMatchRecord: Equatable, Codable, Sendable {
     var inviteCodeShared = false
     var lastMeeting: LastMeeting?
     var seenParticipationKeys: Set<String> = []
+    /// The user declined notifications, so Home does not recommend them again (notification 6.9).
+    var notificationPromptDeclined = false
+}
+
+extension FirstMatchRecord {
+    /// Records saved by older versions lack the newer keys; a missing key keeps its default.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            inviteCodeShared: try container.decodeIfPresent(Bool.self, forKey: .inviteCodeShared) ?? false,
+            lastMeeting: try container.decodeIfPresent(LastMeeting.self, forKey: .lastMeeting),
+            seenParticipationKeys: try container.decodeIfPresent(Set<String>.self, forKey: .seenParticipationKeys) ?? [],
+            notificationPromptDeclined: try container.decodeIfPresent(Bool.self, forKey: .notificationPromptDeclined) ?? false
+        )
+    }
 }
 
 struct LastMeeting: Equatable, Codable, Sendable {

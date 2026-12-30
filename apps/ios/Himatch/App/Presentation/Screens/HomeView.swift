@@ -64,6 +64,13 @@ struct HomeView: View {
                     }
                     .himatchCard(tint: HimatchColor.attention)
                 }
+                if let prompt = store.notificationPrompt {
+                    NotificationPromptCard(
+                        prompt: prompt,
+                        store: store.scope(state: \.notificationSettings, action: \.notificationSettings),
+                        onDismiss: { store.send(.notificationPromptDismissed) }
+                    )
+                }
                 ForEach(dashboard.sections, id: \.kind) { section in
                     sectionView(section, dashboard: dashboard, snapshot: snapshot, now: now)
                 }
