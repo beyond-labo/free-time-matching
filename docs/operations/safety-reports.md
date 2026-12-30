@@ -1,0 +1,86 @@
+# 通報の確認と利用停止
+
+アプリからの通報は `private.safety_reports` に保存されます。管理画面と自動通知はなく、Supabase の画面で確認して対応します。
+通報の契約は [backend-safety の要件](../../.kiro/specs/backend-safety/requirements.md)、利用者への約束は [公開ページ](public-pages.md)のコミュニティルールを参照します。
+
+外部テスターへ配っている間は、**1日1回**確認し、届いた通報に**24時間以内**に対応することを目安にします。
+問い合わせフォームに届いた「迷惑行為や安全のこと」も同じ目安で扱います。
+
+## 1. 通報を確認する
+
+対象環境の Supabase Project で `SQL Editor` を開いて実行します。直近7日の通報が新しい順に出ます。
+
+```sql
+select r.id as report_id,
+       r.created_at at time zone 'Asia/Tokyo' as reported_at,
+       r.reason,
+       r.target_user_id,
+       target.nickname as target_nickname,
+       (select count(*) from private.safety_reports o where o.target_user_id = r.target_user_id) as target_total_reports,
+       (select count(distinct o.reporter_id) from private.safety_reports o where o.target_user_id = r.target_user_id) as target_reporters,
+       r.reporter_id,
+       h.start_at at time zone 'Asia/Tokyo' as hosting_start,
+       h.mode as hosting_mode,
+       h.category as hosting_category
+from private.safety_reports r
+left join public.user_profiles target on target.user_id = r.target_user_id
+left join public.hostings h on h.id = r.hosting_id
+where r.created_at >= now() - interval '7 days'
+order by r.created_at desc;
+```
+
+`reason` は `spam`（迷惑行為）、`harassment`（嫌がらせ）、`other`（その他）です。
+`target_user_id` が空の通報は、相手がすでに退会しています。
+対応の状態は DB に残らないため、`report_id`、判断、日付を運営だけが読めるメモに残します。表示名や通報者を issue やチャットに書きません。
+
+## 2. 対応を決める
+
+| 状況 | 対応 |
+| --- | --- |
+| 表示名が不適切、嫌がらせが明らか、複数の人から通報がある | 利用を止める |
+| 1人からの通報だけで、内容が分からない | 記録して様子を見る。同じ相手への次の通報で見直す |
+| 身の危険や犯罪のおそれがある | 利用を止め、記録を消さずに残す |
+
+通報した人には、アプリから結果を知らせません。通報した人は自分でその相手をブロックできます。
+
+## 3. 利用を止める
+
+表示名と `target_user_id` が通報と一致することを確かめてから、`SQL Editor` で実行します。`<target_user_id>` を置き換えます。
+
+```sql
+begin;
+update auth.users set banned_until = now() + interval '100 years' where id = '<target_user_id>';
+delete from auth.sessions where user_id = '<target_user_id>';
+commit;
+```
+
+- `banned_until` は新しいサインインを止めます。すでにあるセッションは[それだけでは取り消されない](https://supabase.com/docs/guides/auth/managing-user-data)ため、セッションも消します。
+- 発行済みのアクセストークンは期限まで有効です。最長でおよそ1時間（Project の JWT expiry）は操作が続くことがあります。
+- 止めても、友達関係と過去のお誘いは残ります。`auth.users` の行は消しません。
+
+止まったことを確かめます。`banned_until` が先の日付で、`sessions` が 0 なら完了です。
+
+```sql
+select u.id, u.banned_until, (select count(*) from auth.sessions s where s.user_id = u.id) as sessions
+from auth.users u
+where u.id = '<target_user_id>';
+```
+
+## 4. 利用停止を解除する
+
+```sql
+update auth.users set banned_until = null where id = '<target_user_id>';
+```
+
+本人は、もう一度サインインすると使えます。
+
+## staging で確かめる
+
+外部テスターへ配る前に一度通します。Supabase の本物の Auth での動きはまだ確かめていません。
+
+1. 2台の Simulator で[テストユーザー](staging-test-accounts.md) A と B を友達にし、B から A を通報する。
+2. 手順1で通報が出ることを確かめる。
+3. 手順3で A を止める。A がサインアウトした後にサインインできないこと、サインアウトしなくても1時間ほどで使えなくなることを確かめる。
+4. 手順4で A を戻し、サインインできることを確かめる。
+
+変更記録: 2026-12-29、新設（[#38](https://github.com/beyond-labo/free-time-matching/issues/38)）。
