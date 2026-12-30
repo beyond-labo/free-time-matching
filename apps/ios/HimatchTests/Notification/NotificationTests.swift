@@ -517,12 +517,11 @@ struct NotificationIntroTests {
             $0.himatchClient.loadAvailability = { [] }
             $0.himatchClient.loadHostings = { ([], []) }
             $0.firstMatchLocalStore = records
-            $0.continuousClock = ImmediateClock()
+            $0.continuousClock = InstantClock()
             $0.date.now = Date(timeIntervalSince1970: 1_800_000_000)
         }
-        // `finish()` gives up after 1 second by default, which a busy CI runner exceeds. It still returns as soon as
-        // the effects end.
-        store.timeout = .seconds(60)
+        // `finish()` gives up silently after 1 second by default when exhaustivity is off.
+        store.timeout = .seconds(10)
         store.exhaustivity = .off
         return store
     }
@@ -634,6 +633,14 @@ struct NotificationIntroTests {
         #expect(store.state.notificationIntro == nil)
         #expect(store.state.notificationPrompt == nil)
     }
+}
+
+/// Returns from `sleep` at once. `ImmediateClock` also waits there for background-priority tasks, which cannot run on
+/// a CI runner with few cores while `finish()` keeps yielding at a higher priority.
+private struct InstantClock: Clock {
+    var now: ContinuousClock.Instant { .now }
+    var minimumResolution: Duration { .zero }
+    func sleep(until deadline: ContinuousClock.Instant, tolerance: Duration?) async throws { try Task.checkCancellation() }
 }
 
 private final class NotificationURLProtocol: URLProtocol, @unchecked Sendable {
