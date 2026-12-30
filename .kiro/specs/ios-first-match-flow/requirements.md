@@ -200,6 +200,7 @@ kiro:
 4. The iOS app shall 友達プロフィールに、ヒントや自動提案の許可の表示と操作を置かない
 5. When ヒントから誘う操作をした, the iOS app shall Requirement 4.5 と同じく、選んだ友達と時間を選択済みにしてお誘い作成画面を開く
 6. While 通知を勧める条件を満たしている, the iOS app shall ホームの区分の上に、通知を勧めるカードを表示する（[notification](../notification/requirements.md) Requirement 6.8、6.9）[^issue-35]
+7. When 新規登録またはログインの直後にメイン画面を表示した, the iOS app shall [notification](../notification/requirements.md) Requirement 6.11 の条件で、通知を勧めるモーダルをどのタブの上にも表示できるようにする
 
 [^issue-35]: 2026-12-25 にユーザーが着手を許可した issue #35。
 [^user-first-match]: 2026-11-08 の依頼。体験の軸は現行仕様のまま画面と動線を洗練し、動線プロトタイプ → 仕様 → 実装の順で進め、壊れているデモは改善と一緒に直す、と決定した。

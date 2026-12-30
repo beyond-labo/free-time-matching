@@ -13,6 +13,9 @@ sources:
   - id: issue-35
     resource: https://github.com/beyond-labo/free-time-matching/issues/35
     title: お誘いの通知をオンにするきっかけの issue
+  - id: user-intro
+    resource: conversation://2026-12-30/notification-intro
+    title: 初回の登録・ログイン時に通知のモーダルを出す依頼
 kiro:
   depends_on:
     - .kiro/specs/notification/brief.md
@@ -114,6 +117,7 @@ kiro:
 8. While 承認済みの友達が1人以上いて、通知がオフで、本人が通知を断っていない, the iOS app shall ホームに、通知でお誘いに気づけることと、通知をオンにする操作、断る操作を、ほかの操作を妨げない形で表示する[^issue-35]
 9. When 本人が勧めを断った、OS の通知許可を拒否した、または設定で通知をオフにした, the iOS app shall その端末のそのアカウントには、以後ホームで通知を勧めない[^issue-35]
 10. When 新規登録でプロフィールを保存した、またはアプリがフォアグラウンドに戻った, the iOS app shall 通知の状態を読み直し、再起動なしで設定の通知を操作できるようにする[^issue-35]
+11. When その端末でそのアカウントが初めて、新規登録を終えた、またはログインした, the iOS app shall 通知がオフで本人が断っていなければ、通知を勧めるモーダルを一度だけ表示し、ほかのシートとホームの勧めに重ねない[^user-intro]
 
 ### Requirement 7: iOS で通知を開く
 
@@ -140,3 +144,4 @@ kiro:
 
 [^user-notification-split]: 2026-12-06 の指示。通知は「通知」として切り出して汎用化し、自動提案の機能と密結合しないようにする。
 [^issue-35]: 2026-12-25 にユーザーが着手を許可した issue #35。友達ができるとお誘いが届くようになるため、その時点から勧める。
+[^user-intro]: 2026-12-30 のユーザーの依頼「初回サインアップ・ログイン時に通知のモーダルを出して、通知を有効にする導線を足してください」。

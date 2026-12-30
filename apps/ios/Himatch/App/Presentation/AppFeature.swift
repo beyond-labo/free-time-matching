@@ -61,6 +61,8 @@ struct AppFeature {
         var notificationSettings = NotificationSettingsFeature.State()
         /// iOS refused the permission asked from the Home prompt; the prompt then points to the iOS settings.
         var notificationPromptRefused = false
+        /// The one-time sheet after signing up or signing in (notification 6.11).
+        var notificationIntro: NotificationIntro?
         /// An opened notification that arrived before the signed-in main screen was ready.
         var pendingOpenedNotification: OpenedNotification?
         /// An invite link opened before the main screen; kept through sign-up so a new user lands on it (F2).
@@ -105,12 +107,20 @@ struct AppFeature {
         /// Home recommends notifications once there is a friend who can send an invitation, until the user
         /// turns them on or declines (notification 6.8, 6.9).
         var notificationPrompt: NotificationPrompt? {
-            guard !isDemo, snapshot?.friends.isEmpty == false else { return nil }
+            guard !isDemo, notificationIntro == nil, snapshot?.friends.isEmpty == false else { return nil }
             switch notificationSettings.status {
             case .off: return firstMatchRecord.notificationPromptDeclined ? nil : .recommend
             case .deniedBySystem: return notificationPromptRefused ? .openSystemSettings : nil
             case .on, nil: return nil
             }
+        }
+
+        /// Something already shown over the main screens. The notification sheet waits for it or gives way to it.
+        var isPresentingOverMain: Bool {
+            invitationHints.promptPresented || addFriendPresented || settingsPresented || inboxPresented
+                || availabilityEditor != nil || composer != nil || reply != nil || sentInvitation != nil
+                || systemActionOperationID != nil || alertMessage != nil
+                || safety.blockConfirmation != nil || safety.unblockConfirmation != nil || safety.notice != nil
         }
 
         mutating func operationID(forFriendshipKey key: String) -> UUID {
@@ -222,6 +232,9 @@ struct AppFeature {
         case notificationOpened(OpenedNotification)
         case notificationSettings(NotificationSettingsFeature.Action)
         case notificationPromptDismissed
+        case notificationIntroDue
+        /// Swiped away without an answer, so Home may still recommend notifications later (6.11).
+        case notificationIntroClosed
         case showAddFriend(Bool)
         /// An invite link (`aimano://invite?code=` or the shared https link) was opened.
         case inviteLinkOpened(URL)
@@ -292,7 +305,7 @@ struct AppFeature {
         Reduce<State, Action> { state, _ in
             guard state.route == .main else { return .none }
             evaluateFirstMatch(&state)
-            return .none
+            return evaluateNotificationIntro(&state)
         }
     }
 
@@ -315,6 +328,27 @@ struct AppFeature {
             case .notificationPromptDismissed:
                 declineNotificationPrompt(&state)
                 state.notificationPromptRefused = false
+                state.notificationIntro = nil
+                return .none
+            case .notificationIntroDue:
+                guard state.notificationIntro == .scheduled else { return .none }
+                guard state.notificationSettings.status == .off, !state.isPresentingOverMain else {
+                    state.notificationIntro = .ready
+                    return .none
+                }
+                loadFirstMatchRecord(&state)
+                state.firstMatchRecord.notificationIntroShown = true
+                saveFirstMatchRecord(state)
+                state.notificationIntro = .presented
+                return .none
+            case .notificationIntroClosed:
+                guard state.notificationIntro == .presented else { return .none }
+                state.notificationIntro = nil
+                state.notificationPromptRefused = false
+                return .none
+            case .invitationHints(.loaded):
+                // The hints decide whether their own one-time sheet comes first.
+                if state.notificationIntro == .waitingForHints { state.notificationIntro = .ready }
                 return .none
             case .safety(.delegate(.authenticationInvalidated)):
                 return .send(.authenticationInvalidated("サインインし直してください。"))
@@ -562,6 +596,7 @@ struct AppFeature {
 
             case let .authenticationSucceeded(session):
                 state.authenticationSession = session
+                state.notificationIntro = .waitingForHints
                 return .merge(
                     .cancel(id: CancelID.friendship),
                     loadProfile(session: session)
@@ -737,6 +772,7 @@ struct AppFeature {
                     )
                 }
                 guard let owner = state.authenticationSession?.userID else { return .none }
+                state.notificationIntro = .waitingForHints
                 // Home offers registering free time once a friend is connected, so a new account needs these too (4.10).
                 return .merge(.send(.reloadFriendships), .send(.reloadAvailability),
                               .send(.invitationHints(.activate(owner))),
@@ -1690,6 +1726,33 @@ struct AppFeature {
         saveFirstMatchRecord(state)
     }
 
+    /// Shows the notification sheet once per account on this device, after signing up or signing in, and never
+    /// together with another sheet (6.11).
+    private func evaluateNotificationIntro(_ state: inout State) -> Effect<Action> {
+        switch state.notificationIntro {
+        case .ready:
+            guard let status = state.notificationSettings.status else { return .none }
+            loadFirstMatchRecord(&state)
+            let record = state.firstMatchRecord
+            guard status == .off, !record.notificationIntroShown, !record.notificationPromptDeclined else {
+                state.notificationIntro = nil
+                return .none
+            }
+            guard !state.isPresentingOverMain else { return .none }
+            state.notificationIntro = .scheduled
+            return .run { [clock] send in
+                // Lets a sheet that was just closed finish its animation.
+                try await clock.sleep(for: .milliseconds(450))
+                await send(.notificationIntroDue)
+            }
+        case .presented:
+            if state.isPresentingOverMain || state.notificationSettings.status == .on { state.notificationIntro = nil }
+            return .none
+        case .waitingForHints, .scheduled, nil:
+            return .none
+        }
+    }
+
     /// Runs after every main-route action: keeps the invite card's choice valid (4.1)
     /// and shows each new 参加OK once as an in-app banner (8.1).
     private func evaluateFirstMatch(_ state: inout State) {
@@ -1733,6 +1796,7 @@ struct AppFeature {
         state.profileName = ""
         state.notificationSettings = .init()
         state.notificationPromptRefused = false
+        state.notificationIntro = nil
         state.invitationHints = .init()
         state.pendingOpenedNotification = nil
         state.composer = nil
