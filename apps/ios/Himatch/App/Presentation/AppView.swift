@@ -332,6 +332,12 @@ private struct MainTabView: View {
         .sheet(item: Binding(get: { store.sentInvitation }, set: { if $0 == nil { store.send(.sentInvitationDismissed) } })) { invitation in
             InvitationSentView(invitation: invitation, now: Date()) { store.send(.sentInvitationDismissed) }
         }
+        .sheet(isPresented: Binding(get: { store.notificationIntro == .presented }, set: { if !$0 { store.send(.notificationIntroClosed) } })) {
+            NotificationIntroSheet(
+                store: store.scope(state: \.notificationSettings, action: \.notificationSettings),
+                onDismiss: { store.send(.notificationPromptDismissed) }
+            )
+        }
         .safetyPresentation(store.scope(state: \.safety, action: \.safety), surface: .main)
     }
 }

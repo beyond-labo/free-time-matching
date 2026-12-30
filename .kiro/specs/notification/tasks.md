@@ -78,6 +78,13 @@ kiro:
   - 残り: 実機での確認。
   - _Depends: 3.4_
 
+- [ ] 3.6 登録・ログインの直後に通知のモーダルを一度だけ出す
+  - `NotificationIntroSheet` と `State.notificationIntro` を加え、ほかのシートとホームのカードに重ねない。
+  - 完了条件: Reducer テストで、表示の契機、一度だけの表示、出さない条件、ほかのシートを待つこと、閉じ方ごとの記録が通る。実機で登録とログインの直後に表示され、通知がオンになることを確かめる。
+  - _Requirements: 6.11_
+  - 残り: 実機での確認。
+  - _Depends: 3.5_
+
 - [x] 4. 移行の手順と文書を整え、通しで確認する
   - 配備順（migration → Worker）とロールバックの条件を `docs/operations/` の手順に書き、`docs/architecture/api-contracts.md` に端末 API を加える。ローカル DB に migration を当てて全 pgTAP、Rust の単体テスト、Wasm ビルド、ホストの型検査と Worker のテスト、iOS のテストを流す。
   - STG での2アカウントの受信と実機の開封は、配備の許可を得てから行い、未実施なら成功と記録しない。

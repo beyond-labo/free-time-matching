@@ -137,7 +137,8 @@ apps/ios/Himatch/Notification/
 ├── Presentation/Dependency/NotificationEffects.swift
 ├── Presentation/Reducer/NotificationSettingsFeature.swift
 ├── Presentation/View/NotificationSettingsSection.swift
-└── Presentation/View/NotificationPromptCard.swift
+├── Presentation/View/NotificationPromptCard.swift
+└── Presentation/View/NotificationIntroSheet.swift
 apps/ios/HimatchTests/Notification/NotificationTests.swift
 ```
 
@@ -179,6 +180,7 @@ sequenceDiagram
 | 3.1–3.7 | 端末 | NotificationStore、`notification::handle` | `notification_device`、`PUT /v1/notifications/device` |
 | 4.1–4.7 | 配送 | DeliveryRpc、`notification::scheduled`、ApnsNotificationAdapter | `notification_delivery_claim`・`finish` |
 | 5.1–5.3 | 本文 | `Delivery::parse`、ApnsNotificationAdapter | 本文の表 |
+| 6.11 | 登録・ログイン直後のモーダル | NotificationIntroSheet、AppFeature | `State.notificationIntro`、`FirstMatchRecord.notificationIntroShown` |
 | 6.8–6.10 | ホームでの勧めと状態の読み直し | NotificationPromptCard、NotificationSettingsFeature、AppFeature | `State.notificationPrompt`、`FirstMatchRecord.notificationPromptDeclined` |
 | 6.1–6.7 | iOS の許可と登録 | NotificationSettingsFeature、NotificationEffects、PushRegistrationAdapter | `NotificationEffects` |
 | 7.1–7.4 | iOS の開封 | NotificationAppDelegate、NotificationEffects | `OpenedNotification`、`NotificationRouting` |
@@ -304,6 +306,13 @@ enum NotificationFailure: Error, Equatable { case unauthorized, unavailable, rej
 - カードからオンにして OS に拒否されていたときは、閉じるか、アプリを終了するまで、iPhone の設定を開く案内に変える（6.3）。設定シートでの操作では、設定の行だけに出す。
 - `profileSaved` とフォアグラウンドへの復帰でも `appeared` を送る（6.10）。
 
+#### 登録・ログイン直後のモーダル（NotificationIntroSheet）
+
+- `profileSaved` と `authenticationSucceeded` を契機にする。起動時のセッションの復元では出さない。表示した時点で `FirstMatchRecord.notificationIntroShown` をアカウント別に保存し、2回目以降は出さない（6.11）。
+- 状態は `AppFeature.State.notificationIntro`（`waitingForHints` → `ready` → `scheduled` → `presented`）。ヒントの説明（invitation-hints 6.3）が先に出るかが決まるまで待ち、ほかのシートやアラートがある間は待つ。閉じる動きと重ならないよう 450 ミリ秒おいて出す。
+- 表示中に招待リンクや通知の開封で別のシートを開くときは、モーダルを閉じて譲る。モーダルが終わるまで、ホームのカードは出さない。
+- 操作は「通知をオンにする」「今はしない」。「今はしない」は6.9の断りとして扱う。下へスワイプして閉じただけなら断りとせず、友達ができたときにホームのカードで勧める。OS に拒否されていたら、設定を開く案内に変える（6.3）。
+
 #### 開封の処理
 
 - AppFeature は `openedNotifications` を購読し、`recipientId` が現在の本人と一致し、認証が有効なときだけ、最新の状態を取り直してから対応表の画面を開く。一致しない・未サインインのときは通常の起動の画面のままにする（7.1、7.2）。
@@ -362,7 +371,7 @@ Rust 版を切り戻す場合は、同じ通知 RPC を使う直前の Worker �
   - 配送: lease 中は重複して取り出さない、retry で戻る、invalid_token で端末と未配信が止まる、退会の受付で止まる。
   - 移行: 端末と招待の通知・配送が id を保って移り、自動提案の種類は移らない。お誘いの作成で通知が1件でき、作成の失敗では残らない。旧 device RPC で登録した端末が新しい表に入る。
 - Rust（`src/notification.rs`）と Worker（`test/runtime.worker.test.ts`・`test/apns.worker.test.ts`）で、配送 RPC 名、未知の種類を送らないこと、本文と独自キー、毎分の cron と失敗時の扱い、端末 API の入力・認証・`no-store` を確認する。
-- iOS（`NotificationTests.swift`）: 旧キーの移し替え、操作からだけ許可を求める、拒否時に許可を求めない、本人が違えば書き込まない、サインアウト・失効・切替・削除で停止、開封で受信者が違えば画面を開かない、完了処理をメインスレッドで呼ぶ。ホームの勧めは、表示の条件、オン・断る・OS の拒否・失敗、設定でのオフ、次の起動、新規登録直後の状態の読み込みを確かめる。
+- iOS（`NotificationTests.swift`）: 旧キーの移し替え、操作からだけ許可を求める、拒否時に許可を求めない、本人が違えば書き込まない、サインアウト・失効・切替・削除で停止、開封で受信者が違えば画面を開かない、完了処理をメインスレッドで呼ぶ。ホームの勧めは、表示の条件、オン・断る・OS の拒否・失敗、設定でのオフ、次の起動、新規登録直後の状態の読み込みを確かめる。モーダルは、登録とログインの直後の表示、一度だけの表示、復元・オン・断りの後に出さないこと、ほかのシートを待つこと、閉じ方ごとの記録を確かめる。
 - Staging: 2つのアカウントでお誘いを送り、実機で通知を受け取り、開いてお知らせが表示されることを確かめる。未実施なら成功と記録しない。
 
 ## Security Considerations

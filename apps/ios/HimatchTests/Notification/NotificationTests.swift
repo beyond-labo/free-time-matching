@@ -404,6 +404,7 @@ struct NotificationPromptTests {
         let store = TestStore(initialState: state) { AppFeature() } withDependencies: {
             $0.notificationEffects.status = { _ in .off }
             $0.firstMatchLocalStore = .inMemory()
+            $0.continuousClock = ImmediateClock()
         }
         store.exhaustivity = .off
         await store.send(.profileSaved(.empty()))
@@ -486,6 +487,148 @@ struct NotificationPromptTests {
         await store.send(.notificationSettings(.toggled(false)))
         await store.receive(\.notificationSettings.completed)
         #expect(store.state.notificationSettings.status == .off)
+        #expect(store.state.notificationPrompt == nil)
+    }
+}
+
+@MainActor
+@Suite("登録・ログイン直後の通知のモーダル")
+struct NotificationIntroTests {
+    private let session = AuthenticationSession(userID: "owner", accessToken: "token")
+
+    private func store(
+        records: FirstMatchLocalStore = .inMemory(),
+        status: NotificationSettingStatus = .off,
+        friends: [FriendProfile] = [],
+        acknowledged: Bool = true,
+        enable: @escaping @Sendable (String) async throws -> NotificationSettingStatus = { _ in .on },
+        configure: (inout AppFeature.State) -> Void = { _ in }
+    ) -> TestStoreOf<AppFeature> {
+        var state = AppFeature.State()
+        state.route = .profile
+        state.authenticationSession = session
+        configure(&state)
+        let friendship = FriendshipSnapshot(inviteCode: nil, friends: friends, requests: [])
+        let store = TestStore(initialState: state) { AppFeature() } withDependencies: {
+            $0.notificationEffects.status = { _ in status }
+            $0.notificationEffects.enable = enable
+            $0.invitationHintEffects.load = { _ in HintSnapshot(acknowledged: acknowledged, hints: []) }
+            $0.friendshipClient.load = { _ in friendship }
+            $0.himatchClient.loadAvailability = { [] }
+            $0.himatchClient.loadHostings = { ([], []) }
+            $0.firstMatchLocalStore = records
+            $0.continuousClock = ImmediateClock()
+            $0.date.now = Date(timeIntervalSince1970: 1_800_000_000)
+        }
+        store.exhaustivity = .off
+        return store
+    }
+
+    private func signUp(_ store: TestStoreOf<AppFeature>) async {
+        await store.send(.profileSaved(.empty()))
+        await store.finish()
+        await store.skipReceivedActions(strict: false)
+    }
+
+    @Test("新規登録の直後に一度だけ出し、友達がいてもホームのカードと重ねない")
+    func shownAfterSignUp() async {
+        let records = FirstMatchLocalStore.inMemory()
+        let store = store(records: records, friends: [FriendProfile(id: UUID(), displayName: "りく", icon: "figure.run")])
+        await signUp(store)
+        #expect(store.state.notificationIntro == .presented)
+        #expect(store.state.notificationPrompt == nil)
+        #expect(records.load("owner").notificationIntroShown)
+
+        let again = self.store(records: records)
+        await signUp(again)
+        #expect(again.state.notificationIntro == nil)
+    }
+
+    @Test("ログインの直後に出し、起動時のセッション復元では出さない")
+    func shownAfterSignInOnly() async {
+        let profile = UserProfile(userID: "owner", nickname: "りく", presetIcon: .sun)
+        let signedIn = store(configure: { $0.route = .onboarding; $0.authenticationSession = nil })
+        signedIn.dependencies.profileClient.get = { _ in profile }
+        await signedIn.send(.authenticationSucceeded(session))
+        await signedIn.finish()
+        await signedIn.skipReceivedActions(strict: false)
+        #expect(signedIn.state.route == .main)
+        #expect(signedIn.state.notificationIntro == .presented)
+
+        let restored = store(configure: { $0.route = .launching; $0.authenticationSession = nil })
+        restored.dependencies.profileClient.get = { _ in profile }
+        await restored.send(.sessionRestored(session))
+        await restored.finish()
+        await restored.skipReceivedActions(strict: false)
+        #expect(restored.state.route == .main)
+        #expect(restored.state.notificationIntro == nil)
+    }
+
+    @Test("すでに通知がオンなら出さない")
+    func notShownWhenOn() async {
+        let store = store(status: .on)
+        await signUp(store)
+        #expect(store.state.notificationIntro == nil)
+    }
+
+    @Test("前に断った人には出さない")
+    func notShownAfterDecline() async {
+        let records = FirstMatchLocalStore.inMemory()
+        var record = FirstMatchRecord()
+        record.notificationPromptDeclined = true
+        records.save("owner", record)
+        let store = store(records: records)
+        await signUp(store)
+        #expect(store.state.notificationIntro == nil)
+    }
+
+    @Test("ほかのシートが出ている間は待ち、閉じた後に出す")
+    func waitsForOtherSheet() async {
+        let store = store(acknowledged: false)
+        await signUp(store)
+        #expect(store.state.invitationHints.promptPresented)
+        #expect(store.state.notificationIntro == .ready)
+        await store.send(.invitationHints(.acknowledged(owner: "owner")))
+        await store.finish()
+        await store.skipReceivedActions(strict: false)
+        #expect(store.state.notificationIntro == .presented)
+    }
+
+    @Test("オンにすると閉じる")
+    func enabled() async {
+        let store = store()
+        await signUp(store)
+        await store.send(.notificationSettings(.toggled(true)))
+        await store.receive(\.notificationSettings.completed)
+        #expect(store.state.notificationIntro == nil)
+    }
+
+    @Test("今はしないを選ぶと断った記録を残し、スワイプで閉じただけなら残さない")
+    func dismissal() async {
+        let declined = FirstMatchLocalStore.inMemory()
+        let first = store(records: declined)
+        await signUp(first)
+        await first.send(.notificationPromptDismissed)
+        #expect(first.state.notificationIntro == nil)
+        #expect(declined.load("owner").notificationPromptDeclined)
+
+        let closed = FirstMatchLocalStore.inMemory()
+        let second = store(records: closed)
+        await signUp(second)
+        await second.send(.notificationIntroClosed)
+        #expect(second.state.notificationIntro == nil)
+        #expect(!closed.load("owner").notificationPromptDeclined)
+    }
+
+    @Test("OSで拒否されたら案内を残し、閉じた後はホームでも勧めない")
+    func refusedBySystem() async {
+        let store = store(friends: [FriendProfile(id: UUID(), displayName: "りく", icon: "figure.run")], enable: { _ in .deniedBySystem })
+        await signUp(store)
+        await store.send(.notificationSettings(.toggled(true)))
+        await store.receive(\.notificationSettings.completed)
+        #expect(store.state.notificationIntro == .presented)
+        await store.send(.notificationIntroClosed)
+        #expect(store.state.notificationIntro == nil)
         #expect(store.state.notificationPrompt == nil)
     }
 }

@@ -339,6 +339,7 @@ stateDiagram-v2
 | 13.2–13.4 | 予定タブの区分、暇、詳細と返事 | PlansDashboard、PlansView | `PlansDashboard.make`、`showHostingDetail`、`openReply` | — |
 | 15.1 | 「合いそう」とヒントの時間候補 | HomeDashboard、HomeSectionViews、MatchHintSection・InvitationHintPolicy（invitation-hints）、TimeCandidatePolicy | `Section.invite(matchHints:candidates:)`、`TimeCandidate.Kind.hint(friendID:)` | — |
 | 15.3 | 設定シートの通知の区分 | SettingsView（シート）、NotificationSettingsSection（notification） | — | — |
+| 15.7 | 登録・ログイン直後の通知のモーダル | MainTabView、NotificationIntroSheet（notification） | `State.notificationIntro` | — |
 | 15.6 | 通知を勧めるカード | HomeView、NotificationPromptCard（notification） | `State.notificationPrompt` | — |
 | 15.4 | 友達プロフィールに許可を置かない | FriendProfileView（AppView） | — | — |
 | 15.5 | ヒントから作成画面を開く | HomeInviteSelection、AppFeature、InvitationComposerFeature | `inviteHintSelected`、`InvitationStart.home` | 誘うカードのフロー |
@@ -473,6 +474,7 @@ struct FirstMatchRecord: Equatable, Codable, Sendable {
     var lastMeeting: LastMeeting?
     var seenParticipationKeys: Set<String> = []
     var notificationPromptDeclined = false
+    var notificationIntroShown = false
 }
 
 struct LastMeeting: Equatable, Codable, Sendable {
@@ -777,7 +779,7 @@ struct DemoScenarioClient: Sendable {
 
 ## Data Models
 - 業務データ（`AppSnapshot`、`Hosting` など）と Backend 契約は変更しない。
-- 永続データは `FirstMatchRecord` だけで、端末内・アカウント別。`guide` を削除し、`inviteCodeShared`・`lastMeeting`・`seenParticipationKeys` を残し、通知の勧めを断った記録 `notificationPromptDeclined`（notification 6.9）を加える。個人の時刻、表示名、友達 ID を平文で保存しない（参加OKの既読キーは ID と区間から作る識別子）。
+- 永続データは `FirstMatchRecord` だけで、端末内・アカウント別。`guide` を削除し、`inviteCodeShared`・`lastMeeting`・`seenParticipationKeys` を残し、通知の勧めを断った記録 `notificationPromptDeclined`（notification 6.9）と、モーダルを出した記録 `notificationIntroShown`（同 6.11）を加える。個人の時刻、表示名、友達 ID を平文で保存しない（参加OKの既読キーは ID と区間から作る識別子）。
 - 誘うカードの選択 `HomeInviteSelection`（ヒントから選んだ状態を含む）は画面状態で、保存しない。ヒントの応答は invitation-hints の状態で、端末に保存しない。
 - `HostingMode` の `displayName`（オンライン／会う）は既存のまま。rawValue（「オンライン」「オフライン」）は変えない。
 
