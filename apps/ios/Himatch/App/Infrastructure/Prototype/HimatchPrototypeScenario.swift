@@ -3,7 +3,7 @@ import Foundation
 #if DEBUG
 actor HimatchPrototypeScenario {
     private var state: AppSnapshot
-    /// Demo friends' own free time. Only its overlap with the user's free time is ever returned (invitation-hints 9.1).
+    /// Demo friends' own free time (invitation-hints 9.1, 10.1).
     private var friendAvailability: [UUID: [TimeIntervalRange]] = [:]
     private let clock: @Sendable () -> Date
 
@@ -73,7 +73,8 @@ actor HimatchPrototypeScenario {
                 .min(by: { $0.start < $1.start }) else { return nil }
             return InvitationHint(friendID: friend.id, nickname: friend.displayName, iconKey: friend.icon, range: earliest)
         }
-        return HintSnapshot(acknowledged: true, hints: hints.sorted { $0.range.start < $1.range.start })
+        let friendTimes = friendAvailability.filter { id, _ in state.friends.contains { $0.id == id } }
+        return HintSnapshot(acknowledged: true, hints: hints.sorted { $0.range.start < $1.range.start }, friendTimes: friendTimes)
     }
 
     private func recruitingRanges(with friendID: UUID) -> [TimeIntervalRange] {

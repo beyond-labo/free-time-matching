@@ -1,13 +1,14 @@
 import ComposableArchitecture
 import SwiftUI
 
-/// Shown once to people who used the app before hints, until they confirm (invitation-hints 6.3).
+/// Asks once per launch, until confirmed, before friends can see the free time (invitation-hints 10.3).
 struct AvailabilityMeaningPrompt: View {
-    static let title = "暇の伝わり方が変わりました"
+    static let title = "友達と暇を見せ合いましょう"
     static let points = [
-        "友達の暇と重なる時間だけが、友達のホームに「空いていそう」と出ます",
-        "暇の一覧やカテゴリは見えません",
-        "暇の登録は参加OKではありません",
+        "登録した暇の日時が、友達全員に見えます。登録済みの暇も見えます",
+        "お誘いを送った時間も暇に加わり、見えるようになります",
+        "友達の暇も、友達のプロフィールで見られます",
+        "見せたくない暇は、予定タブで消せます",
     ]
 
     let store: StoreOf<InvitationHintFeature>
@@ -15,24 +16,32 @@ struct AvailabilityMeaningPrompt: View {
     var body: some View {
         VStack(alignment: .leading, spacing: HimatchSpacing.m) {
             Text(Self.title).font(HimatchFont.sectionTitle).accessibilityAddTraits(.isHeader)
-            ForEach(Self.points, id: \.self) { point in
-                Label(point, systemImage: "checkmark.circle")
-                    .fixedSize(horizontal: false, vertical: true)
+            ScrollView {
+                VStack(alignment: .leading, spacing: HimatchSpacing.m) {
+                    ForEach(Self.points, id: \.self) { point in
+                        Label(point, systemImage: "checkmark.circle")
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Spacer(minLength: 0)
+            .scrollBounceBehavior(.basedOnSize)
             if store.acknowledgeFailed {
                 Label("保存できませんでした。もう一度お試しください。", systemImage: "exclamationmark.circle.fill")
                     .font(HimatchFont.supporting)
                     .foregroundStyle(HimatchColor.danger)
             }
             Button { store.send(.acknowledgeTapped) } label: {
-                if store.isAcknowledging { ProgressView().tint(.white) } else { Text("わかった") }
+                if store.isAcknowledging { ProgressView().tint(.white) } else { Text("見せ合う") }
             }
             .buttonStyle(.himatchPrimary)
             .disabled(store.isAcknowledging)
+            Button("あとで") { store.send(.postponeTapped) }
+                .frame(maxWidth: .infinity, minHeight: HimatchMetrics.minTapTarget)
+                .disabled(store.isAcknowledging)
         }
         .padding(HimatchSpacing.l)
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
         .interactiveDismissDisabled()
     }
 }

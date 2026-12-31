@@ -83,7 +83,7 @@ struct HomeDashboard: Equatable {
         return hints?.acknowledged == true ? .noMatchYet : nil
     }
 
-    /// 「いつ？」: the chosen friends' hints first, then the fixed candidates (invitation-hints 4.3).
+    /// 「いつ？」: the chosen friends' hints and free time first, then the fixed candidates (invitation-hints 4.3, 10.9).
     static func inviteCandidates(
         _ snapshot: AppSnapshot, hints: HintSnapshot?, selectedFriendIDs: [UUID], now: Date, calendar: Calendar
     ) -> [TimeCandidate] {
@@ -91,7 +91,12 @@ struct HomeDashboard: Equatable {
             now: now, calendar: calendar,
             availability: snapshot.availability,
             activeHostingRanges: openInvitations(snapshot).map(\.candidateRange),
-            hints: InvitationHintPolicy.timeCandidates(hints, selectedFriendIDs: selectedFriendIDs, now: now, calendar: calendar)
+            hints: Array((
+                InvitationHintPolicy.timeCandidates(hints, selectedFriendIDs: selectedFriendIDs, now: now, calendar: calendar)
+                    + InvitationHintPolicy.friendCandidates(
+                        hints, friends: snapshot.friends, selectedFriendIDs: selectedFriendIDs, now: now, calendar: calendar
+                    )
+            ).prefix(InvitationHintPolicy.timeCandidateLimit))
         )
     }
 

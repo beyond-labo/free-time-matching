@@ -22,6 +22,66 @@ struct Friend {
     icon_key: String,
 }
 
+#[derive(Deserialize, Serialize)]
+struct Sharing {
+    acknowledged: bool,
+    friends: Vec<FriendTimes>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FriendTimes {
+    friend_id: String,
+    intervals: Vec<Interval>,
+}
+
+#[derive(Deserialize, Serialize)]
+struct Interval {
+    start: String,
+    end: String,
+}
+
+// Friends' free time carries only the friend's id and the times: no category,
+// no setting and no slot id, even if the database response later gains them.
+fn project_sharing(value: Value) -> Result<Value> {
+    let friends = value["friends"].as_array().ok_or(Error::Unavailable)?;
+    let named = |friend: &Value| {
+        friend["intervals"]
+            .as_array()
+            .is_some_and(|all| all.iter().all(Value::is_object))
+    };
+    if !friends.iter().all(named) {
+        return Err(Error::Unavailable);
+    }
+    let mut sharing: Sharing = serde_json::from_value(value).map_err(|_| Error::Unavailable)?;
+    if !sharing.acknowledged && !sharing.friends.is_empty() {
+        return Err(Error::Unavailable);
+    }
+    for friend in &mut sharing.friends {
+        if !uuid(&friend.friend_id) {
+            return Err(Error::Unavailable);
+        }
+        for interval in &mut friend.intervals {
+            let start = instant(&interval.start).ok_or(Error::Unavailable)?;
+            let end = instant(&interval.end).ok_or(Error::Unavailable)?;
+            if start >= end {
+                return Err(Error::Unavailable);
+            }
+            interval.start = iso(start)?;
+            interval.end = iso(end)?;
+        }
+    }
+    serde_json::to_value(sharing).map_err(|_| Error::Unavailable)
+}
+
+async fn acknowledge(io: &impl Io, req: &Request, function: &str) -> Result<Value> {
+    let result = rpc(io, req, function, json!({})).await?;
+    if result["acknowledged"] != true {
+        return Err(Error::Unavailable);
+    }
+    Ok(json!({"acknowledged": true}))
+}
+
 // Never forward raw RPC JSON. Only these fields describe the overlap, even if
 // the database response later gains private availability or profile details.
 fn project(value: Value) -> Result<Value> {
@@ -54,11 +114,13 @@ pub(crate) async fn handle(io: &impl Io, req: &Request, path: &[&str]) -> Result
             project(rpc(io, req, "invitation_hints", json!({})).await?)
         }
         ("POST", ["invitation-hints", "acknowledgement"]) => {
-            let result = rpc(io, req, "availability_meaning_acknowledge", json!({})).await?;
-            if result["acknowledged"] != true {
-                return Err(Error::Unavailable);
-            }
-            Ok(json!({"acknowledged": true}))
+            acknowledge(io, req, "availability_meaning_acknowledge").await
+        }
+        ("GET", ["friend-availability"]) => {
+            project_sharing(rpc(io, req, "friend_availability", json!({})).await?)
+        }
+        ("POST", ["friend-availability", "acknowledgement"]) => {
+            acknowledge(io, req, "availability_sharing_acknowledge").await
         }
         _ => Err(missing()),
     }
@@ -138,6 +200,58 @@ mod tests {
             json!({"acknowledged": true, "hints": [bad_id]}),
         ] {
             assert_eq!(project(value), Err(Error::Unavailable));
+        }
+    }
+
+    #[test]
+    fn friend_times_expose_only_ids_and_times_in_utc() {
+        let io = Mock::new(vec![
+            Ok(json!({"acknowledged": true, "friends": [{
+            "friendId": FRIEND, "nickname": "Two", "intervals": [
+                {"start": "2026-12-08T13:00:00+09:00", "end": "2026-12-08T16:00:00+09:00", "category": "game"}
+            ]}]})),
+            Ok(json!({"acknowledged": true})),
+        ]);
+        let req = request("GET", "/v1/friend-availability", Value::Null);
+        assert_eq!(
+            run(handle(&io, &req, &["friend-availability"])).unwrap(),
+            json!({"acknowledged": true, "friends": [{"friendId": FRIEND, "intervals": [
+                {"start": "2026-12-08T04:00:00.000Z", "end": "2026-12-08T07:00:00.000Z"}
+            ]}]})
+        );
+        let req = request(
+            "POST",
+            "/v1/friend-availability/acknowledgement",
+            json!({"actor": FRIEND}),
+        );
+        run(handle(
+            &io,
+            &req,
+            &["friend-availability", "acknowledgement"],
+        ))
+        .unwrap();
+        let calls = io.calls.borrow();
+        assert_eq!(calls[0].1["path"], "/rest/v1/rpc/friend_availability");
+        assert_eq!(
+            calls[1].1["path"],
+            "/rest/v1/rpc/availability_sharing_acknowledge"
+        );
+        assert!(calls.iter().all(|call| call.1["body"] == json!({})));
+        assert!(calls.iter().all(|call| call.1["token"] == req.token));
+    }
+
+    #[test]
+    fn rejects_malformed_friend_times() {
+        let times = |start: &str, end: &str| json!({"friendId": FRIEND, "intervals": [{"start": start, "end": end}]});
+        let good = times("2026-12-08T04:00:00Z", "2026-12-08T07:00:00Z");
+        for value in [
+            json!({"acknowledged": true}),
+            json!({"acknowledged": false, "friends": [good]}),
+            json!({"acknowledged": true, "friends": [good, times("2026-12-08T07:00:00Z", "2026-12-08T07:00:00Z")]}),
+            json!({"acknowledged": true, "friends": [{"friendId": "x", "intervals": []}]}),
+            json!({"acknowledged": true, "friends": [{"friendId": FRIEND, "intervals": [["2026-12-08T04:00:00Z", "2026-12-08T07:00:00Z"]]}]}),
+        ] {
+            assert_eq!(project_sharing(value), Err(Error::Unavailable));
         }
     }
 }

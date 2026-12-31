@@ -10,7 +10,7 @@ struct InvitationHintFeature {
         var ownerID: String?
         var revision = 0
         var snapshot: HintSnapshot?
-        /// The one-time confirmation for people who used the app before hints (6.3).
+        /// The confirmation that friends see one's free time, offered once per launch until confirmed (10.3).
         var promptPresented = false
         var promptShown = false
         var isAcknowledging = false
@@ -23,6 +23,10 @@ struct InvitationHintFeature {
         case refresh
         case loaded(HintSnapshot?, owner: String, revision: Int)
         case acknowledgeTapped
+        /// 「あとで」: nothing is shared until the person confirms.
+        case postponeTapped
+        /// Opened again from a friend's profile.
+        case promptRequested
         case acknowledged(owner: String)
         case acknowledgeFailed(owner: String)
     }
@@ -61,6 +65,17 @@ struct InvitationHintFeature {
                     state.promptShown = true
                     state.promptPresented = true
                 }
+                return .none
+
+            case .postponeTapped:
+                guard !state.isAcknowledging else { return .none }
+                state.promptPresented = false
+                state.acknowledgeFailed = false
+                return .none
+
+            case .promptRequested:
+                guard state.snapshot?.acknowledged == false else { return .none }
+                state.promptPresented = true
                 return .none
 
             case .acknowledgeTapped:

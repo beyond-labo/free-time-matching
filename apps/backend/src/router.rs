@@ -49,7 +49,14 @@ fn route(method: &str, path: &[&str]) -> Result<Route> {
         ("GET" | "POST", ["safety", "blocks"])
         | ("DELETE", ["safety", "blocks", _])
         | ("POST", ["safety", "reports"]) => Safety,
-        ("GET", ["invitation-hints"]) | ("POST", ["invitation-hints", "acknowledgement"]) => Hints,
+        ("GET", ["invitation-hints" | "friend-availability"])
+        | (
+            "POST",
+            [
+                "invitation-hints" | "friend-availability",
+                "acknowledgement",
+            ],
+        ) => Hints,
         ("PUT", ["notifications", "device"]) => Device,
         ("POST", ["account-deletion-requests"]) => Deletion,
         ("GET", ["account-deletion-requests", _]) => Status,
@@ -111,7 +118,11 @@ async fn dispatch(io: &impl Io, mut input: Incoming) -> Result<(u16, Value)> {
         | ("DELETE", ["availability", _])
         | (
             "POST",
-            ["friendship-invite-code", "rotate"] | ["invitation-hints", "acknowledgement"],
+            ["friendship-invite-code", "rotate"]
+            | [
+                "invitation-hints" | "friend-availability",
+                "acknowledgement",
+            ],
         ) => Value::Null,
         _ => {
             let text = io.call("body", Value::Null).await?;

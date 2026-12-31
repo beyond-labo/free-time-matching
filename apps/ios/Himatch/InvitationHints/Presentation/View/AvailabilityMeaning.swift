@@ -1,14 +1,16 @@
 import SwiftUI
 
-/// What registering free time means since invitation hints (invitation-hints 6.1).
+/// Who sees registered free time (invitation-hints 6.1, 10.2).
 /// The screens carry one short line; the rest sits behind the i button.
 enum AvailabilityMeaning {
-    static let line = "暇は、重なる時間だけ友達に伝わります"
+    static let line = "登録した暇の日時は、友達に見えます"
     static let title = "暇の伝わり方"
     static let lines = [
         "暇は予定を入れたい時間です",
-        "友達の暇と重なる時間だけが、友達のホームに「空いていそう」と出ます",
-        "暇の一覧やカテゴリは見えません",
+        "登録した暇の日時は、友達全員に見えます",
+        "お誘いを送った時間も暇に加わり、見えるようになります",
+        "友達でない人と、ブロックした相手には見えません",
+        "ゲームやご飯などの種類は見えません",
         "暇の登録は参加OKではありません",
         "お誘いでは、内容と参加OKした時間が相手に伝わります",
     ]

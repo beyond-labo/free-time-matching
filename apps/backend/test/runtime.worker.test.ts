@@ -33,7 +33,7 @@ const invoke = (path: string, method = "GET", body?: string) =>
   worker.fetch(new Request("https://api.example/v1/" + path, { method, body, headers: { authorization: "Bearer " + token }}), { ...env });
 
 describe("Rust Worker with real signed JWT and simulated network", () => {
-  it.each(["me", "availability", "friendships", "hostings", "safety/blocks", "invitation-hints", "profile-images/" + actor])("protects %s", async path => {
+  it.each(["me", "availability", "friendships", "hostings", "safety/blocks", "invitation-hints", "friend-availability", "profile-images/" + actor])("protects %s", async path => {
     const response = await worker.fetch(new Request("https://api.example/v1/" + path), {});
     expect(response.status).toBe(401);
     expect(response.headers.get("cache-control")).toBe("private, no-store");

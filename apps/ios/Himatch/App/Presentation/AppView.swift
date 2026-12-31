@@ -316,6 +316,14 @@ private struct MainTabView: View {
 
 private struct FriendsView: View {
     @Bindable var store: StoreOf<AppFeature>
+    @Environment(\.calendar) private var calendar
+
+    /// The friend's next free time under the name (invitation-hints 10.6).
+    private func freeTime(_ friend: FriendProfile) -> String? {
+        let now = Date()
+        return InvitationHintPolicy.friendTimes(store.invitationHints.snapshot, friendID: friend.id, now: now).first
+            .map { "暇: " + AvailabilityFormatting.friendlyRange($0, calendar: calendar, now: now) }
+    }
 
     var body: some View {
         NavigationStack(path: Binding(get: { store.friendsPath }, set: { store.send(.friendsPathChanged($0)) })) {
@@ -362,7 +370,7 @@ private struct FriendsView: View {
                         ForEach(friends) { friend in
                             HStack {
                                 NavigationLink(value: friend) {
-                                    FriendLabel(friend: friend)
+                                    FriendLabel(friend: friend, detail: freeTime(friend))
                                 }
                                 Button("誘う") { store.send(.inviteFriendFromProfile(friend.id)) }
                                     .buttonStyle(.bordered)
@@ -658,6 +666,11 @@ private struct FriendDetailView: View {
                 .padding(.vertical, HimatchSpacing.xxs)
                 .accessibilityElement(children: .combine)
             }
+            FriendAvailabilitySection(
+                friend: friend, snapshot: store.invitationHints.snapshot, now: Date(),
+                onInvite: { store.send(.inviteFriendAtTime(friend.id, $0)) },
+                onShare: { store.send(.invitationHints(.promptRequested)) }
+            )
             Section {
                 Button { store.send(.inviteFriendFromProfile(friend.id)) } label: {
                     Label("自分で誘う", systemImage: "paperplane")
@@ -673,8 +686,6 @@ private struct FriendDetailView: View {
                 Button(role: .destructive) { removeConfirmationPresented = true } label: {
                     Label("友達を解除", systemImage: "person.badge.minus")
                 }
-            } footer: {
-                Text("友達の暇一覧や、友達の友達は表示しません。")
             }
         }
         .navigationTitle(friend.displayName)
@@ -843,10 +854,16 @@ private struct AccountDeletionView: View {
 
 struct FriendLabel: View {
     let friend: FriendProfile
+    var detail: String?
     var body: some View {
         HStack(spacing: HimatchSpacing.s) {
             ProfileAvatar(iconKey: friend.icon, size: 36)
-            Text(friend.displayName)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(friend.displayName)
+                if let detail {
+                    Text(detail).font(HimatchFont.supporting).foregroundStyle(.secondary)
+                }
+            }
         }
         .accessibilityElement(children: .combine)
     }
