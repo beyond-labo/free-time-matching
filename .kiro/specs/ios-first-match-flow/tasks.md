@@ -334,3 +334,9 @@ kiro:
   - _Requirements: 4.10, 4.11_
   - _Boundary: HomeDashboard, HomeSectionViews, HomeView, AppFeature_
   - 完了（2026-12-29）: 全テスト325件が通り、Simulator のデモで、申請の承認後のホームから1回のタップで登録画面が開くことを確かめた。
+- [ ] 12.13 候補が始まった後も終了まで返事できるようにする
+  - `Hosting.answerDeadline` を候補の終了にし、`ReplyChoicePolicy.remaining` で返事の選択肢を残りの時間に絞る。Siri の募集の一覧と取消も終了までにそろえる。
+  - 完了条件：Domain・Reducer・SystemActionService のテストが通り、Simulator で始まったお誘いの返事画面を確認する。
+  - _Requirements: 7.1, 7.8, 7.9, 7.11_
+  - _Boundary: ReplyChoicePolicy, InvitationReplyFeature, InvitationReplyView, SystemActionService_
+  - _Depends: 12.12, backend-hosting 7_

@@ -193,6 +193,20 @@ struct SystemActionSafetyTests: Sendable {
         await #expect(throws: SystemActionAccessError.protectedDataUnavailable) { try await service.queryHostings() }
     }
 
+    @Test func startedHostingCanBeCancelledUntilItsEnd() async throws {
+        let state = SafetyActionState(); var target = hosting()
+        target.candidateRange = .init(start: now.addingTimeInterval(-900), end: now.addingTimeInterval(900))
+        await state.setHostings([target])
+        let service = service(state)
+        var request = SystemActionInput(kind: .cancelHosting); request.hostingID = target.id
+        #expect(try await service.queryHostings().hostings.map(\.id) == [target.id])
+        guard case .ready = try await service.prepare(request) else { Issue.record("Expected ready"); return }
+        target.candidateRange = .init(start: now.addingTimeInterval(-1800), end: now)
+        await state.setHostings([target])
+        #expect(try await service.queryHostings().hostings.isEmpty)
+        guard case .invalidInput = try await service.prepare(request) else { Issue.record("Expected ended"); return }
+    }
+
     @Test func latestVersionAndMetadataInvalidateConfirmation() async throws {
         let state = SafetyActionState(); var target = hosting(); await state.setHostings([target])
         let service = service(state)

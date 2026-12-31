@@ -108,6 +108,14 @@ struct ReplyChoicePolicyTests {
         #expect(AvailabilityPolicy.isQuarterHourAligned(mid, calendar: calendar))
     }
 
+    @Test("始まった候補は、今の15分から終了までを選べる")
+    func remainingStartsAtCurrentQuarter() {
+        let candidate = range(at(1, 19), at(1, 21))
+        #expect(same(ReplyChoicePolicy.remaining(of: candidate, now: at(1, 18)), candidate))
+        #expect(same(ReplyChoicePolicy.remaining(of: candidate, now: at(1, 19, 20)), range(at(1, 19, 15), at(1, 21))))
+        #expect(same(ReplyChoicePolicy.remaining(of: candidate, now: at(1, 20, 59)), range(at(1, 20, 45), at(1, 21))))
+    }
+
     @Test("指定範囲は候補内の15分境界だけを許可する")
     func customRangeBounds() {
         let candidate = range(at(1, 19), at(1, 21))

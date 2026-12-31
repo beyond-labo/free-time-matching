@@ -67,7 +67,7 @@ kiro:
 
 #### Acceptance Criteria
 
-1. When 未回答の招待を開いた, the iOS app shall 主催者、開催形態、内容、自分が回答可能な候補時間、候補開始時刻から導出した具体的な回答期限を表示する
+1. When 未回答の招待を開いた, the iOS app shall 主催者、開催形態、内容、自分が回答可能な候補時間、候補終了時刻から導出した具体的な回答期限を表示する
 2. The iOS app shall 候補を初期選択せず、利用者が選んだ時間だけを回答として送る
 3. Before 参加 OK を送る, the iOS app shall 選択時間と表示名が主催者へ伝わり確定後は参加者へ表示されることを説明する
 4. While 募集中である, the iOS app shall 回答時間の変更と回答撤回を許可する

@@ -727,7 +727,8 @@ struct InvitationReplyFeature {
         var isSubmitting: Bool
         var errorMessage: String?
         var selectedRange: TimeIntervalRange?    // 計算プロパティ
-        var canRespond: Bool                     // 募集中かつ期限前
+        var answerableRange: TimeIntervalRange   // 候補のうち、まだ終わっていない部分（7.11）
+        var canRespond: Bool                     // 募集中かつ期限（候補の終了）前
     }
     enum Action {
         case choiceSelected(ReplyChoice)

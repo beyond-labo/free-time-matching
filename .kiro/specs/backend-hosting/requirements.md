@@ -54,7 +54,7 @@ kiro:
 
 1. The Backend shall 候補区間を UTC の半開区間、15分境界、現在から14日以内として検証し、オンライン／オフライン、任意の定型カテゴリまたは自由に書いた内容（Requirement 9）、エリアを受け取る
 2. When 招待を作成した, the Backend shall 候補区間を本人の暇へOR統合し、募集と全招待先の保存を同一トランザクションで確定する
-3. When 作成が成功した, the Backend shall 候補区間だけを募集中の範囲として保持し、開始時刻を回答期限とする
+3. When 作成が成功した, the Backend shall 候補区間だけを募集中の範囲として保持し、終了時刻を回答期限とする
 4. When 同じ actor と operation ID で再送した, the Backend shall 募集と暇を重複作成せず同じ操作結果を返す
 5. If 入力、友達関係、DB処理が失敗した, the Backend shall 暇だけ、または招待の一部だけを残さない
 
@@ -65,7 +65,7 @@ kiro:
 #### Acceptance Criteria
 
 1. The Backend shall 一覧・詳細をホスト本人または招待された本人へ限定し、第三者へ募集の存在を明かさない
-2. The Backend shall 受信者へホストの最小プロフィール、候補区間、開催形態、カテゴリまたは自由に書いた内容、エリア、本人の回答状態だけを返し、回答期限は返却した候補開始時刻から一意に導けるようにする
+2. The Backend shall 受信者へホストの最小プロフィール、候補区間、開催形態、カテゴリまたは自由に書いた内容、エリア、本人の回答状態だけを返し、回答期限は返却した候補終了時刻から一意に導けるようにする
 3. The Backend shall ホストへ自分の募集と参加OKした友達の名前・回答区間だけを返し、未回答者、辞退者、既読、友達の暇登録状況を返さない
 4. The Backend shall 受信者間で互いの回答や招待状態を公開しない
 
@@ -80,6 +80,7 @@ kiro:
 3. The Backend shall 回答だけで受信者の一般的な暇時間を登録または変更しない
 4. If 募集が取消済み、期限切れ、または expectedVersion が現在と異なる, the Backend shall 回答を変更せず競合を返す
 5. When 同じ操作IDを再送した, the Backend shall 回答を二重更新しない
+6. If 参加OKの区間がすでに終わっている, the Backend shall 回答を保存せず入力エラーを返す
 
 ### Requirement 5: 取消と暇削除の境界
 

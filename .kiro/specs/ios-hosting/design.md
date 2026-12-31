@@ -83,7 +83,7 @@ apps/ios/HimatchTests/Hosting/
 
 ## Domain Model
 
-- `Hosting`: id、hostID、mode、category、activity（自由に書いた内容。categoryと同時に持たない）、area、candidateRange、status、version。回答期限は `candidateRange.start` から導出する。
+- `Hosting`: id、hostID、mode、category、activity（自由に書いた内容。categoryと同時に持たない）、area、candidateRange、status、version。回答期限は `candidateRange.end` から導出する。
 - `HostingArea`: 定義済みエリアまたは `discussLater`。online では nil、offline では必須。
 - `ParticipationResponse`: hostingID、responderID、approvedIntervals、status、version。
 - すべての時間は半開区間。回答の approvedIntervals は候補期間内かつ本人の選択だけ。
