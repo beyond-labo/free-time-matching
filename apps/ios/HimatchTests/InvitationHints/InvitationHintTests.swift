@@ -464,8 +464,12 @@ struct AvailabilitySharingTests {
             $0.savingVisibility = false
             $0.visibilityFailed = false
         }
-        await store.skipReceivedActions(strict: false)
-        await store.finish()
+        await store.receive(\.visibilityFailed) {
+            $0.savingVisibility = nil
+            $0.visibilityFailed = true
+        }
+        await store.receive(\.refresh) { $0.revision = 2 }
+        await store.receive(\.loaded)
 
         let unloaded = TestStore(initialState: state()) { InvitationHintFeature() }
         await unloaded.send(.visibilityToggled(false))

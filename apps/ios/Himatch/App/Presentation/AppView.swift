@@ -320,6 +320,7 @@ private struct MainTabView: View {
 private struct FriendsView: View {
     @Bindable var store: StoreOf<AppFeature>
     @Environment(\.calendar) private var calendar
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// The friend's next free time under the name (invitation-hints 10.6).
     private func freeTime(_ friend: FriendProfile) -> String? {
@@ -371,7 +372,11 @@ private struct FriendsView: View {
                 Section("友達") {
                     if let friends = store.snapshot?.friends, !friends.isEmpty {
                         ForEach(friends) { friend in
-                            HStack {
+                            // Beside 「誘う」 the largest text sizes would leave the name a few characters wide.
+                            let layout = typeSize.isAccessibilitySize
+                                ? AnyLayout(VStackLayout(alignment: .leading, spacing: HimatchSpacing.xs))
+                                : AnyLayout(HStackLayout())
+                            layout {
                                 NavigationLink(value: friend) {
                                     FriendLabel(friend: friend, detail: freeTime(friend))
                                 }
