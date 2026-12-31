@@ -89,7 +89,7 @@ struct InvitationHintAdapterTests {
         #expect(Set(recorded.value.compactMap { $0.url?.path }) == ["/v1/invitation-hints", "/v1/friend-availability"])
         #expect(recorded.value.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == "Bearer access" })
         #expect(snapshot.friendTimes[friend(1)]?.count == 1) // an empty range is dropped
-        #expect(snapshot.friendTimes[friend(1)]?.first?.duration == 5 * 3600)
+        #expect(snapshot.friendTimes[friend(1)]?.first?.duration == 5.0 * 3600)
         let request = try #require(recorded.value.first)
         #expect(request.httpMethod == "GET")
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer access")
@@ -148,9 +148,9 @@ private func hintSession(_ handler: @escaping @Sendable (URLRequest, Data?) thro
 
 @Suite("Availability meaning")
 struct AvailabilityMeaningTests {
-    @Test("説明は一文と6行で、アプリの文字列に「非公開」が残らない")
+    @Test("説明は一文と7行で、アプリの文字列に「非公開」が残らない")
     func noPrivateWording() throws {
-        #expect(AvailabilityMeaning.lines.count == 6)
+        #expect(AvailabilityMeaning.lines.count == 7)
         #expect(!AvailabilityMeaning.line.contains("非公開"))
         // Scan the app's Swift sources: every string literal shown to people lives there.
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -507,7 +507,7 @@ struct FriendAvailabilityTests {
     func candidate() {
         let make = { InvitationHintPolicy.candidate(friend: profile(2), range: $0, now: monday, calendar: tokyo) }
         #expect(make(range(5, 0.5)) == nil)
-        #expect(make(range(50, 40))?.range.duration == 24 * 3600)
+        #expect(make(range(50, 40))?.range.duration == 24.0 * 3600)
         #expect(make(range(9, 3))?.title == "F2さんの暇")
     }
 
