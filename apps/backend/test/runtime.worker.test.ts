@@ -33,7 +33,7 @@ const invoke = (path: string, method = "GET", body?: string) =>
   worker.fetch(new Request("https://api.example/v1/" + path, { method, body, headers: { authorization: "Bearer " + token }}), { ...env });
 
 describe("Rust Worker with real signed JWT and simulated network", () => {
-  it.each(["me", "availability", "friendships", "hostings", "safety/blocks", "invitation-hints"])("protects %s", async path => {
+  it.each(["me", "availability", "friendships", "hostings", "safety/blocks", "invitation-hints", "profile-images/" + actor])("protects %s", async path => {
     const response = await worker.fetch(new Request("https://api.example/v1/" + path), {});
     expect(response.status).toBe(401);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
@@ -49,6 +49,20 @@ describe("Rust Worker with real signed JWT and simulated network", () => {
       expect(new Headers(init.headers).get("authorization")).toBe("Bearer " + token);
     }
     expect(JSON.parse(String(calls[1].init.body)).user_id).toBe(actor);
+  });
+  it("stores a new icon image and serves it under the caller token", async () => {
+    const jpeg = "/9j/4AAEAQL/wAALCAFAAUABAREA";
+    const key = "image:9e26166a-a14a-4933-a953-199798829ab5";
+    const calls = upstream([
+      Response.json(true), Response.json({ user_id: actor, nickname: "友達", preset_icon_key: key }), Response.json(jpeg),
+    ]);
+    const saved = await invoke("me", "PUT", JSON.stringify({ nickname: "友達", iconImage: jpeg }));
+    expect(await saved.json()).toEqual({ userId: actor, profile: { nickname: "友達", presetIconKey: key } });
+    const image = await invoke("profile-images/" + key.slice(6));
+    expect(image.headers.get("cache-control")).toBe("private, no-store");
+    expect(await image.json()).toEqual({ image: jpeg });
+    expect(calls.map(call => call.url.split("/rpc/")[1])).toEqual(["is_account_active", "save_profile_image", "profile_image"]);
+    for (const { init } of calls) expect(new Headers(init.headers).get("authorization")).toBe("Bearer " + token);
   });
   it("keeps the API private on credential and DB failures", async () => {
     const calls = upstream([Response.json({ message:"private" }, { status:500 })]);

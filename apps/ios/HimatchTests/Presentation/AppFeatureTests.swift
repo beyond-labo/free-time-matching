@@ -35,7 +35,7 @@ struct AppFeatureTests {
         let profile = UserProfile(
             userID: "00000000-0000-0000-0000-000000000001",
             nickname: "ひまり",
-            presetIcon: .sun
+            icon: .template(.sun, .indigo)
         )
         let store = TestStore(initialState: AppFeature.State()) {
             AppFeature()

@@ -214,7 +214,6 @@ private struct OnboardingStep: View {
 
 private struct ProfileSetupView: View {
     let store: StoreOf<AppFeature>
-    private let icons = PresetProfileIcon.allCases
 
     var body: some View {
         NavigationStack {
@@ -243,35 +242,8 @@ private struct ProfileSetupView: View {
                     Text("本名を使う必要はありません。本人確認は内部IDで行います。")
                 }
 
-                Section("アイコン") {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 56), spacing: HimatchSpacing.s)], spacing: HimatchSpacing.s) {
-                        ForEach(icons, id: \.self) { preset in
-                            let icon = preset.rawValue
-                            let isSelected = store.profileIcon == icon
-                            Button {
-                                store.send(.profileIconChanged(icon))
-                            } label: {
-                                Image(systemName: icon)
-                                    .font(.title2)
-                                    .foregroundStyle(HimatchColor.accent)
-                                    .frame(width: 56, height: 56)
-                                    .background(Circle().fill(isSelected ? HimatchColor.tint(HimatchColor.accent) : Color.clear))
-                                    .overlay(Circle().strokeBorder(isSelected ? HimatchColor.accent : HimatchColor.separator, lineWidth: isSelected ? 2 : 1))
-                                    .overlay(alignment: .bottomTrailing) {
-                                        if isSelected {
-                                            Image(systemName: "checkmark.circle.fill")
-                                                .font(.body)
-                                                .foregroundStyle(.white, HimatchColor.accent)
-                                                .accessibilityHidden(true)
-                                        }
-                                    }
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("アイコン \(icon)")
-                            .accessibilityAddTraits(isSelected ? .isSelected : [])
-                        }
-                    }
-                    .padding(.vertical, HimatchSpacing.xs)
+                ProfileIconSection(choice: store.profileIconChoice, allowsPhoto: !store.isDemo) {
+                    store.send(.profileIconChosen($0))
                 }
             }
             .safeAreaInset(edge: .bottom) {
@@ -463,10 +435,15 @@ private struct SettingsView: View {
             Form {
                 Section("アカウント") {
                     if let snapshot = store.snapshot {
-                        HStack(spacing: HimatchSpacing.s) {
-                            IconAvatar(systemImage: snapshot.profileIcon, size: 40)
-                            LabeledContent("表示名", value: snapshot.profileName)
+                        Button { store.send(.editProfileTapped) } label: {
+                            HStack(spacing: HimatchSpacing.s) {
+                                ProfileAvatar(iconKey: snapshot.profileIcon, size: 40)
+                                Text(snapshot.profileName).foregroundStyle(Color.primary)
+                                Spacer(minLength: HimatchSpacing.xs)
+                                Text("編集")
+                            }
                         }
+                        .accessibilityLabel("\(snapshot.profileName)、プロフィールを編集")
                     }
                     Button { store.send(.logoutTapped) } label: {
                         Label("ログアウト", systemImage: "rectangle.portrait.and.arrow.right")
@@ -512,6 +489,9 @@ private struct SettingsView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("閉じる") { store.send(.showSettings(false)) }
                 }
+            }
+            .sheet(item: $store.scope(state: \.profileEditor, action: \.profileEditor)) { editorStore in
+                ProfileEditorView(store: editorStore)
             }
             .sheet(isPresented: Binding(
                 get: { store.deleteConfirmationPresented },
@@ -672,7 +652,7 @@ private struct FriendDetailView: View {
         List {
             Section {
                 HStack(spacing: HimatchSpacing.s) {
-                    IconAvatar(systemImage: friend.icon, size: 56)
+                    ProfileAvatar(iconKey: friend.icon, size: 56)
                     Text(friend.displayName).font(HimatchFont.sectionTitle)
                 }
                 .padding(.vertical, HimatchSpacing.xxs)
@@ -865,7 +845,7 @@ struct FriendLabel: View {
     let friend: FriendProfile
     var body: some View {
         HStack(spacing: HimatchSpacing.s) {
-            IconAvatar(systemImage: friend.icon, size: 36)
+            ProfileAvatar(iconKey: friend.icon, size: 36)
             Text(friend.displayName)
         }
         .accessibilityElement(children: .combine)

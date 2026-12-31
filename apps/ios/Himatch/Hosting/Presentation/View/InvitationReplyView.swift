@@ -58,7 +58,7 @@ struct InvitationReplyView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: HimatchSpacing.xs) {
             HStack(spacing: HimatchSpacing.s) {
-                IconAvatar(systemImage: invitation.host?.icon ?? "person.fill", size: 40, tint: HimatchColor.hosting)
+                ProfileAvatar(iconKey: invitation.host?.icon, size: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(hostName)さんから").font(HimatchFont.cardTitle)
                     Text(invitation.summary).font(HimatchFont.supporting).foregroundStyle(.secondary)

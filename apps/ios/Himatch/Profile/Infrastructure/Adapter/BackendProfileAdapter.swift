@@ -6,6 +6,17 @@ final class BackendProfileAdapter: @unchecked Sendable {
         let presetIconKey: String
     }
 
+    /// Exactly one of the two icon fields is sent; a nil field is left out of the JSON.
+    private struct ProfileBody: Encodable {
+        let nickname: String
+        var presetIconKey: String?
+        var iconImage: Data?
+    }
+
+    private struct ImageResponse: Decodable {
+        let image: Data
+    }
+
     private struct ProfileResponse: Decodable {
         let userId: String
         let profile: ProfilePayload?
@@ -33,13 +44,24 @@ final class BackendProfileAdapter: @unchecked Sendable {
             },
             put: { [self] nickname, icon, token in
                 var request = try authorizedRequest(path: "v1/me", method: "PUT", accessToken: token)
-                request.httpBody = try encoder.encode(ProfilePayload(nickname: nickname, presetIconKey: icon.rawValue))
+                let body = switch icon {
+                case let .icon(icon): ProfileBody(nickname: nickname, presetIconKey: icon.key)
+                case let .newImage(jpeg): ProfileBody(nickname: nickname, iconImage: jpeg)
+                }
+                request.httpBody = try encoder.encode(body)
                 let (data, response) = try await session.data(for: request)
                 let http = try Self.http(response)
                 guard http.statusCode == 200 else { throw BackendClientError.response(http.statusCode, Self.message(data)) }
                 let payload = try decoder.decode(ProfileResponse.self, from: data)
                 guard let profile = payload.profile else { throw BackendClientError.invalidResponse }
                 return try Self.map(userID: payload.userId, payload: profile)
+            },
+            image: { [self] id, token in
+                let request = try authorizedRequest(path: "v1/profile-images/\(id.uuidString.lowercased())", method: "GET", accessToken: token)
+                let (data, response) = try await session.data(for: request)
+                let http = try Self.http(response)
+                guard http.statusCode == 200 else { throw BackendClientError.response(http.statusCode, Self.message(data)) }
+                return try decoder.decode(ImageResponse.self, from: data).image
             }
         )
     }
@@ -58,7 +80,8 @@ final class BackendProfileAdapter: @unchecked Sendable {
         UserProfile(
             userID: userID,
             nickname: try ProfilePolicy.validatedNickname(payload.nickname),
-            presetIcon: try ProfilePolicy.presetIcon(payload.presetIconKey)
+            // An icon this version does not know must not keep the user out of the app.
+            icon: ProfileIcon(key: payload.presetIconKey) ?? .standard
         )
     }
 
@@ -84,6 +107,7 @@ struct BackendErrorPayload: Decodable {
     var message: String {
         error.fields?["nickname"]
             ?? error.fields?["presetIconKey"]
+            ?? error.fields?["iconImage"]
             ?? error.message
     }
 }

@@ -25,15 +25,6 @@ struct ProfileBoundaryTests {
         }
     }
 
-    @Test("Only the four preset icons are accepted")
-    func iconValidation() throws {
-        #expect(PresetProfileIcon.allCases.count == 4)
-        #expect(try ProfilePolicy.presetIcon("leaf.fill") == .leaf)
-        #expect(throws: ProfileValidationError.invalidPresetIcon) {
-            try ProfilePolicy.presetIcon("person.crop.circle")
-        }
-    }
-
     @Test("Generated Info.plist configuration rejects missing placeholders")
     func configurationValidation() throws {
         let configuration = try AppConfiguration(values: [

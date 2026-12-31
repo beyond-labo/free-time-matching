@@ -104,7 +104,7 @@ struct BlockedPeopleView: View {
                 }
                 ForEach(people) { person in
                     HStack {
-                        IconAvatar(systemImage: person.iconKey, size: 32)
+                        ProfileAvatar(iconKey: person.iconKey, size: 32)
                         Text(person.nickname)
                         Spacer()
                         Button("解除") { store.send(.unblockTapped(person)) }

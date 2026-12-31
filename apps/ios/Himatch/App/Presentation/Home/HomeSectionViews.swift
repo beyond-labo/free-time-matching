@@ -185,7 +185,7 @@ private struct FriendPickButton: View {
     var body: some View {
         Button(action: onTap) {
             VStack(spacing: HimatchSpacing.xxs) {
-                IconAvatar(systemImage: friend.icon, size: 48, tint: isSelected ? HimatchColor.accent : HimatchColor.secondaryText)
+                ProfileAvatar(iconKey: friend.icon, size: 48)
                     .overlay(Circle().strokeBorder(isSelected ? HimatchColor.accent : .clear, lineWidth: 2.5))
                     .overlay(alignment: .bottomTrailing) {
                         if isSelected {

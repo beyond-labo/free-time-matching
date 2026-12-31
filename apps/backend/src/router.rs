@@ -12,6 +12,7 @@ pub(crate) struct Incoming {
 #[derive(Clone, Copy)]
 enum Route {
     Profile,
+    ProfileImage,
     Friendship,
     Availability,
     Hosting,
@@ -29,6 +30,7 @@ fn route(method: &str, path: &[&str]) -> Result<Route> {
     }
     Ok(match (method, path) {
         ("GET" | "PUT", ["me"]) => Profile,
+        ("GET", ["profile-images", _]) => ProfileImage,
         ("GET", ["friendships"])
         | ("DELETE", ["friendships", _])
         | (
@@ -136,6 +138,7 @@ async fn dispatch(io: &impl Io, mut input: Incoming) -> Result<(u16, Value)> {
     };
     let value = match route {
         Route::Profile => profile::handle(io, &req).await?,
+        Route::ProfileImage => profile::image(io, &req, path[1]).await?,
         Route::Friendship => friendship::handle(io, &req, path).await?,
         Route::Availability => availability::handle(io, &req, path).await?,
         Route::Hosting => hosting::handle(io, &req, path).await?,
