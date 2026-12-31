@@ -22,7 +22,7 @@ struct MatchHintSection: View {
                 let when = AvailabilityFormatting.friendlyRange(hint.range, calendar: calendar, now: now)
                 Button { onSelect(hint) } label: {
                     HStack(spacing: HimatchSpacing.s) {
-                        IconAvatar(systemImage: hint.iconKey, size: 36)
+                        ProfileAvatar(iconKey: hint.iconKey, size: 36)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(hint.nickname).font(HimatchFont.cardTitle).foregroundStyle(Color.primary).lineLimit(1)
                             Text(when).font(HimatchFont.supporting).foregroundStyle(.secondary)

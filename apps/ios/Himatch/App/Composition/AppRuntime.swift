@@ -63,6 +63,16 @@ final class AppRuntime {
 
     }
 
+    /// Uploaded icons, read with the current session and kept in memory only.
+    lazy var profileImages: ProfileImageStore = {
+        let authentication = authentication
+        let profile = profile
+        return ProfileImageStore { id in
+            guard let session = try await authentication.restoreSession() else { return nil }
+            return try await profile.image(id, session.accessToken)
+        }
+    }()
+
     lazy var systemActions: SystemActionService = {
         let authentication = authentication
         let profile = profile

@@ -21,7 +21,12 @@ struct FriendEntity: AppEntity {
     var id: String { SystemActionEntityID.make(owner: ownerUserID, target: userID) }
     var displayRepresentation: DisplayRepresentation {
         DisplayRepresentation(title: "\(nickname)", subtitle: "\(String(userID.uuidString.prefix(8)))",
-                              image: .init(systemName: PresetProfileIcon(rawValue: presetIconKey)?.rawValue ?? "person.crop.circle"))
+                              image: .init(systemName: symbolName))
+    }
+    /// Siri shows the template only; an uploaded image falls back to a person.
+    private var symbolName: String {
+        guard case let .template(template, _) = ProfileIcon(key: presetIconKey) else { return "person.crop.circle" }
+        return template.rawValue
     }
 }
 

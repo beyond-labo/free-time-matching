@@ -113,7 +113,7 @@ struct HomeView: View {
     private func profileButton(_ snapshot: AppSnapshot) -> some View {
         Button { store.send(.showSettings(true)) } label: {
             HStack(spacing: HimatchSpacing.xs) {
-                IconAvatar(systemImage: snapshot.profileIcon, size: 30)
+                ProfileAvatar(iconKey: snapshot.profileIcon, size: 30)
                 Text(snapshot.profileName).font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary).lineLimit(1)
             }
             .frame(minHeight: HimatchMetrics.minTapTarget)

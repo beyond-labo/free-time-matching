@@ -161,7 +161,8 @@ struct InvitationComposerView: View {
                     let selected = store.selectedFriendIDs.contains(friend.id)
                     Button { store.send(.friendToggled(friend.id)) } label: {
                         VStack(spacing: HimatchSpacing.xxs) {
-                            IconAvatar(systemImage: friend.icon, size: 52, tint: selected ? HimatchColor.accent : HimatchColor.secondaryText)
+                            ProfileAvatar(iconKey: friend.icon, size: 52)
+                                .overlay(Circle().strokeBorder(selected ? HimatchColor.accent : .clear, lineWidth: 2.5))
                                 .overlay(alignment: .bottomTrailing) {
                                     if selected {
                                         Image(systemName: "checkmark.circle.fill")

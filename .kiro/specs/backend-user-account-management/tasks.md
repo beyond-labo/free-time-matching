@@ -60,3 +60,9 @@ kiro:
   - _Requirements: 2.3, 2.6_
   - _Boundary: UserProfile, Operations_
   - _Depends: 2_
+
+- [x] 8. アイコンの色と画像を保存する
+  - 色付きのキー、画像の検証・保存・取得・差し替え時と退会時の消去、他人の画像の拒否を、Rust 単体テスト、Worker テスト、pgTAP で検証する。通報の運用に画像の確認と差し戻しを加える。
+  - _Requirements: 2.1, 2.7, 2.8, 2.9, 2.10, 2.11, 4.2_
+  - _Boundary: UserProfile, Database, Operations_
+  - _Depends: 2_

@@ -20,12 +20,37 @@ struct BackendAdapterTests {
         let client = BackendProfileAdapter(baseURL: URL(string: "https://api.example.com/")!, session: session).client()
 
         #expect(try await client.get("access") == nil)
-        let profile = try await client.put("ひまり", .sun, "access")
+        let profile = try await client.put("ひまり", .icon(.standard), "access")
 
         #expect(profile.nickname == "ひまり")
-        #expect(profile.presetIcon == .sun)
+        #expect(profile.icon == .template(.sun, .indigo))
         #expect(recorder.requests.map(\.httpMethod) == ["GET", "PUT"])
         #expect(recorder.requests.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == "Bearer access" })
+    }
+
+    @Test("新しい画像は1つの要求で送り、保存後は ID で取得する")
+    func profileImageContract() async throws {
+        let recorder = RequestRecorder()
+        let id = try #require(UUID(uuidString: "9E26166A-A14A-4933-A953-199798829AB5"))
+        let session = stubSession { request in
+            recorder.append(request)
+            let body = request.httpMethod == "GET"
+                ? #"{"image":"/9j/"}"#
+                : #"{"userId":"owner","profile":{"nickname":"ひまり","presetIconKey":"image:9e26166a-a14a-4933-a953-199798829ab5"}}"#
+            return (200, Data(body.utf8))
+        }
+        let client = BackendProfileAdapter(baseURL: URL(string: "https://api.example.com/")!, session: session).client()
+        let jpeg = Data([0xff, 0xd8, 0xff])
+
+        let profile = try await client.put("ひまり", .newImage(jpeg), "access")
+        #expect(profile.icon == .image(id))
+        #expect(try await client.image(id, "access") == jpeg)
+
+        let sent = try #require(recorder.requests.first?.httpBody)
+        let json = try #require(JSONSerialization.jsonObject(with: sent) as? [String: String])
+        #expect(json == ["nickname": "ひまり", "iconImage": "/9j/"])
+        #expect(recorder.requests.last?.url?.path == "/v1/profile-images/9e26166a-a14a-4933-a953-199798829ab5")
+        #expect(recorder.requests.last?.value(forHTTPHeaderField: "Authorization") == "Bearer access")
     }
 
     @Test("募集カテゴリが本人暇の明示未選択を上書きしない")

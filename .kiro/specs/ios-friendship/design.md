@@ -136,7 +136,7 @@ docs/operations/ios-first-release-readiness.md  # 友達グラフの申告の引
 
 ### 友達プロフィール
 
-- 表示名、プリセットアイコン、「自分で誘う」、通報、ブロック、友達の解除を置く。暇の一覧、友達の友達、ヒントや自動提案の許可は置かない。
+- 表示名、アイコン、「自分で誘う」、通報、ブロック、友達の解除を置く。暇の一覧、友達の友達、ヒントや自動提案の許可は置かない。
 - 一覧の行の「誘う」とプロフィールの「自分で誘う」は `inviteFriendFromProfile(friendID)` を送り、その友達を選択済みにした `InvitationComposerFeature` を開く。時間軸の選択モードには入らず、タブも切り替えない。詳細は [ios-first-match-flow の設計](../ios-first-match-flow/design.md)。
 - 通報は `safety(.reportTapped)`、ブロックは `safety(.blockTapped)` を送る。確認、結果、再試行は ios-safety-settings が持つ。
 - 開いているプロフィールは `AppFeature.State.friendsPath` が持つ。snapshot からその友達が外れたら（解除、ブロック、相手からの解除の反映）、Reducer が `friendsPath` から取り除き、一覧へ戻す。結果の表示中でも閉じるように、画面側の `dismiss` には頼らない。

@@ -15,6 +15,7 @@ struct HimatchApp: App {
     var body: some Scene {
         WindowGroup {
             AppView(store: store)
+                .environment(\.profileImages, AppRuntime.shared.profileImages)
         }
     }
 }

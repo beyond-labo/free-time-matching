@@ -64,3 +64,9 @@ kiro:
   - _Requirements: 1.3, 3.1, 4.5_
   - _Boundary: IOSCICDRevalidation, ProjectDocs_
   - _Depends: 1, 5_
+
+- [ ] 7. アイコンの色と写真、プロフィールの編集を加える
+  - テンプレートと色、写真の選択と縮小、設定からの編集、各画面での表示を実装し、単体・Reducer テストと、STG に接続した2アカウントでの写真の表示を確かめる。
+  - _Requirements: 2.2, 2.3, 2.5, 2.6, 2.7, 2.8_
+  - _Boundary: Profile, AppFeature_
+  - _Depends: 3_

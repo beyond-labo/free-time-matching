@@ -150,7 +150,7 @@ struct AnsweredInvitationRow: View {
     var body: some View {
         Button(action: onTap) {
             HStack(spacing: HimatchSpacing.s) {
-                IconAvatar(systemImage: invitation.host?.icon ?? "person.fill", size: 36, tint: HimatchColor.hosting)
+                ProfileAvatar(iconKey: invitation.host?.icon, size: 36)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(invitation.host?.displayName ?? "友達")さんから")
                         .font(.body.weight(.semibold)).foregroundStyle(Color.primary)

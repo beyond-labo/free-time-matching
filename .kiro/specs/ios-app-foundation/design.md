@@ -133,12 +133,21 @@ protocol AuthenticationPort: Sendable {
 
 Apple requestにはraw nonceのSHA-256を設定し、Supabaseにはidentity tokenとraw nonceを渡す。失敗は`cancelled`、`unavailable`、`rejected(message)`、`transport`へ正規化し、キャンセルを通信失敗として表示しない。起動時はsession復元後に`GET /v1/me`でrouteを決める。Prototype Adapterは`DEBUG`でのみデモセッションを返し、Release Compositionは構成値不足を明示的に失敗させる。
 
+### プロフィールのアイコン
+
+- `ProfileIcon` が API のキー（`leaf.fill`、`leaf.fill#green`、`image:<uuid>`）を解釈する唯一の場所。フォームでの選択は、既知のアイコンか、送信前の JPEG を持つ `ProfileIconChoice` で表す。
+- `ProfileIconSection` を新規登録と編集で共用する。写真は `PhotosPicker` で受け取り、`ProfileImageCodec` が 320px 四方・64 KiB 以下の JPEG に描き直す。DEBUG デモは画像を保存する先がないため、テンプレートだけを出す。
+- 編集は設定シートの上に開く `ProfileEditorFeature` が担う。保存の直前にセッションを読み直し、開いたときの本人と一致する場合だけ送る。結果は delegate で `AppFeature` に返し、新規登録の後だけに行う処理（通知の案内など）は起こさない。
+- 人のアイコンは `ProfileAvatar` で表示する。画像は `ProfileImageStore` が識別子ごとに1回だけ取得し、メモリにだけ持つ。展開する前に容量と縦横を確かめる。
+- 色はライトとダークで共通とし、白い記号とのコントラストを 3:1 以上にする。
+
 ## Requirements Traceability
 
 | Requirement | Components | Validation |
 |---|---|---|
 | 1.1-1.5 | OnboardingFeature, AuthenticationPort | Reducer / View tests |
 | 2.1-2.4 | ProfileSetupFeature, ProfileRepository | validation / UseCase tests |
+| 2.5-2.8 | ProfileIconSection, ProfileEditorFeature, ProfileAvatar, ProfileImageCodec, ProfileImageStore | `ProfileIconTests`, `ProfileEditorTests`, `BackendAdapterTests` |
 | 3.1-3.3 | AppFeature, MainTabView, SettingsView（シート） | route transition / settings sheet tests |
 | 4.1-4.5 | CommonUiState, reusable views | state and accessibility inspection |
 | 5.1-5.5 | AuthenticationPort, AppFeature, Composition | restore / refresh / invalidation tests |

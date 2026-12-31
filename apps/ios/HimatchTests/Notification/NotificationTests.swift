@@ -548,7 +548,7 @@ struct NotificationIntroTests {
 
     @Test("ログインの直後に出し、起動時のセッション復元では出さない")
     func shownAfterSignInOnly() async {
-        let profile = UserProfile(userID: "owner", nickname: "りく", presetIcon: .sun)
+        let profile = UserProfile(userID: "owner", nickname: "りく", icon: .standard)
         let signedIn = store(configure: { $0.route = .onboarding; $0.authenticationSession = nil })
         signedIn.dependencies.profileClient.get = { _ in profile }
         await signedIn.send(.authenticationSucceeded(session))

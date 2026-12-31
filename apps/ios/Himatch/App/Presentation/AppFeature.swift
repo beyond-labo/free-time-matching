@@ -52,7 +52,12 @@ struct AppFeature {
 
         /// Empty until a profile is loaded or a new account is offered a generated nickname.
         var profileName = ""
-        var profileIcon = PresetProfileIcon.sun.rawValue
+        var profileIcon = ProfileIcon.standard.key
+        /// A photo chosen while signing up, uploaded together with the profile.
+        var newProfileImage: Data?
+        var profileIconChoice: ProfileIconChoice {
+            newProfileImage.map(ProfileIconChoice.newImage) ?? .icon(ProfileIcon(key: profileIcon) ?? .standard)
+        }
         var profileValidationMessage: String?
 
         var homeTimeline = HomeTimelineFeature.State()
@@ -71,6 +76,7 @@ struct AppFeature {
         var calendarPresented = false
         var hostingLoadError = false
 
+        @Presents var profileEditor: ProfileEditorFeature.State?
         @Presents var composer: InvitationComposerFeature.State?
         @Presents var reply: InvitationReplyFeature.State?
         var sentInvitation: Hosting?
@@ -183,7 +189,7 @@ struct AppFeature {
         case demoAcceptanceTapped(UUID)
 #endif
         case profileNameChanged(String)
-        case profileIconChanged(String)
+        case profileIconChosen(ProfileIconChoice)
         case saveProfileTapped
         case profileSaved(AppSnapshot)
         case profileSaveFailed(String)
@@ -207,6 +213,8 @@ struct AppFeature {
         case homeRefreshed
         case registerAvailabilityTapped
         case showSettings(Bool)
+        case editProfileTapped
+        case profileEditor(PresentationAction<ProfileEditorFeature.Action>)
         case showHostingDetail(UUID?)
         case inviteFriendToggled(UUID)
         case inviteTimeSelected(HomeInviteSelection.Time)
@@ -305,6 +313,7 @@ struct AppFeature {
         firstMatchCore
             .ifLet(\.$composer, action: \.composer) { InvitationComposerFeature() }
             .ifLet(\.$reply, action: \.reply) { InvitationReplyFeature() }
+            .ifLet(\.$profileEditor, action: \.profileEditor) { ProfileEditorFeature() }
         Reduce<State, Action> { state, _ in
             guard state.route == .main else { return .none }
             evaluateFirstMatch(&state)
@@ -617,10 +626,10 @@ struct AppFeature {
                     return .none
                 }
                 state.profileName = profile.nickname
-                state.profileIcon = profile.presetIcon.rawValue
+                state.profileIcon = profile.icon.key
                 if state.snapshot == nil { state.snapshot = .empty() }
                 state.snapshot?.profileName = profile.nickname
-                state.snapshot?.profileIcon = profile.presetIcon.rawValue
+                state.snapshot?.profileIcon = profile.icon.key
                 state.route = .main
                 guard !state.isDemo, let owner = state.authenticationSession?.userID else { return .none }
                 let opened = state.pendingOpenedNotification
@@ -715,25 +724,32 @@ struct AppFeature {
                 state.profileName = value
                 return .none
 
-            case let .profileIconChanged(value):
-                state.profileIcon = value
+            case let .profileIconChosen(choice):
+                switch choice {
+                case let .icon(icon):
+                    state.profileIcon = icon.key
+                    state.newProfileImage = nil
+                case let .newImage(jpeg):
+                    state.newProfileImage = jpeg
+                }
                 return .none
 
             case .saveProfileTapped:
                 let normalized: String
-                let icon: PresetProfileIcon
                 do {
                     normalized = try ProfilePolicy.validatedNickname(state.profileName)
-                    icon = try ProfilePolicy.presetIcon(state.profileIcon)
                     state.profileValidationMessage = nil
                 } catch {
                     state.profileValidationMessage = error.localizedDescription
                     return .none
                 }
                 state.isLoading = true
+                let choice = state.profileIconChoice
                 if state.isDemo {
+                    // The demo has no server to keep a photo, so its form offers templates only.
+                    let iconKey = state.profileIcon
                     return .run { send in
-                        do { await send(.profileSaved(try await client.saveProfile(normalized, icon.rawValue))) }
+                        do { await send(.profileSaved(try await client.saveProfile(normalized, iconKey))) }
                         catch { await send(.operationFailed(error.localizedDescription)) }
                     }
                 }
@@ -746,10 +762,10 @@ struct AppFeature {
                 let currentSnapshot = state.snapshot ?? .empty()
                 return .run { send in
                     do {
-                        let profile = try await profileClient.put(normalized, icon, session.accessToken)
+                        let profile = try await profileClient.put(normalized, choice, session.accessToken)
                         var snapshot = currentSnapshot
                         snapshot.profileName = profile.nickname
-                        snapshot.profileIcon = profile.presetIcon.rawValue
+                        snapshot.profileIcon = profile.icon.key
                         await send(.profileSaved(snapshot))
                     } catch {
                         if let message = authenticationRejectionMessage(error) {
@@ -767,6 +783,7 @@ struct AppFeature {
                 state.snapshot = snapshot
                 state.profileName = snapshot.profileName
                 state.profileIcon = snapshot.profileIcon
+                state.newProfileImage = nil
                 state.profileValidationMessage = nil
                 state.isLoading = false
                 state.route = .main
@@ -1014,6 +1031,31 @@ struct AppFeature {
 
             case let .showSettings(presented):
                 state.settingsPresented = presented
+                if !presented { state.profileEditor = nil }
+                return .none
+
+            case .editProfileTapped:
+                guard let snapshot = state.snapshot, let owner = state.accountKey else { return .none }
+                state.profileEditor = ProfileEditorFeature.State(
+                    owner: owner, isDemo: state.isDemo, nickname: snapshot.profileName, iconKey: snapshot.profileIcon
+                )
+                return .none
+
+            case let .profileEditor(.presented(.delegate(.saved(nickname, iconKey)))):
+                state.profileName = nickname
+                state.profileIcon = iconKey
+                state.snapshot?.profileName = nickname
+                state.snapshot?.profileIcon = iconKey
+                state.profileEditor = nil
+                return .none
+
+            case let .profileEditor(.presented(.delegate(.authenticationRejected(message)))):
+                return .run { send in
+                    try? await authenticationClient.signOut()
+                    await send(.authenticationInvalidated(message))
+                }
+
+            case .profileEditor:
                 return .none
 
             case let .showHostingDetail(id):
@@ -1811,6 +1853,9 @@ struct AppFeature {
     /// and invalidates in-flight results by advancing the revisions (requirement 11).
     private func resetAccountScopedState(_ state: inout State) {
         state.profileName = ""
+        state.profileIcon = ProfileIcon.standard.key
+        state.newProfileImage = nil
+        state.profileEditor = nil
         state.notificationSettings = .init()
         state.notificationPromptRefused = false
         state.notificationIntro = nil
@@ -1975,7 +2020,7 @@ struct AppFeature {
     }
 }
 
-private func authenticationRejectionMessage(_ error: Error) -> String? {
+func authenticationRejectionMessage(_ error: Error) -> String? {
     guard case let BackendClientError.response(status, message) = error,
           status == 401 || status == 403
     else { return nil }
