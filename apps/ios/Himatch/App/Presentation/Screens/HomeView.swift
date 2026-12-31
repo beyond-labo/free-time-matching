@@ -53,39 +53,49 @@ struct HomeView: View {
 
     @ViewBuilder
     private func content(_ dashboard: HomeDashboard, snapshot: AppSnapshot, now: Date) -> some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: HimatchSpacing.l) {
-                if store.hostingLoadError {
-                    HStack {
-                        Label("お誘いを読み込めませんでした", systemImage: "exclamationmark.triangle")
-                            .font(HimatchFont.supporting)
-                        Spacer()
-                        Button("再読み込み") { store.send(.reloadHostings) }
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: HimatchSpacing.l) {
+                    if store.hostingLoadError {
+                        HStack {
+                            Label("お誘いを読み込めませんでした", systemImage: "exclamationmark.triangle")
+                                .font(HimatchFont.supporting)
+                            Spacer()
+                            Button("再読み込み") { store.send(.reloadHostings) }
+                        }
+                        .himatchCard(tint: HimatchColor.attention)
                     }
-                    .himatchCard(tint: HimatchColor.attention)
-                }
-                if let prompt = store.notificationPrompt {
-                    NotificationPromptCard(
-                        prompt: prompt,
-                        store: store.scope(state: \.notificationSettings, action: \.notificationSettings),
-                        onDismiss: { store.send(.notificationPromptDismissed) }
-                    )
-                }
-                ForEach(dashboard.sections, id: \.kind) { section in
-                    sectionView(section, dashboard: dashboard, snapshot: snapshot, now: now)
-                }
+                    if let prompt = store.notificationPrompt {
+                        NotificationPromptCard(
+                            prompt: prompt,
+                            store: store.scope(state: \.notificationSettings, action: \.notificationSettings),
+                            onDismiss: { store.send(.notificationPromptDismissed) }
+                        )
+                    }
+                    ForEach(dashboard.sections, id: \.kind) { section in
+                        sectionView(section, dashboard: dashboard, snapshot: snapshot, now: now) {
+                            // Wait for the button to be laid out; a hint adds it in this same update.
+                            Task { @MainActor in
+                                withAnimation { proxy.scrollTo(InviteCard.inviteButtonID) }
+                            }
+                        }
+                    }
 #if DEBUG
-                if store.isDemo, Self.hasDemoActions(snapshot) { demoControls(snapshot) }
+                    if store.isDemo, Self.hasDemoActions(snapshot) { demoControls(snapshot) }
 #endif
+                }
+                .padding(HimatchSpacing.m)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             }
-            .padding(HimatchSpacing.m)
-            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+            .refreshable { store.send(.homeRefreshed) }
         }
-        .refreshable { store.send(.homeRefreshed) }
     }
 
     @ViewBuilder
-    private func sectionView(_ section: HomeDashboard.Section, dashboard: HomeDashboard, snapshot: AppSnapshot, now: Date) -> some View {
+    private func sectionView(
+        _ section: HomeDashboard.Section, dashboard: HomeDashboard, snapshot: AppSnapshot, now: Date,
+        revealInviteButton: @escaping () -> Void
+    ) -> some View {
         switch section {
         case let .todo(items):
             VStack(alignment: .leading, spacing: HimatchSpacing.xs) {
@@ -95,7 +105,7 @@ struct HomeView: View {
         case let .invite(matchHints, candidates):
             InviteCard(
                 friends: snapshot.friends, matchHints: matchHints, availabilityCue: dashboard.availabilityCue,
-                candidates: candidates, now: now, store: store
+                candidates: candidates, now: now, store: store, onTimeChosen: revealInviteButton
             )
         case let .connectFriends(codeShared):
             ConnectFriendsCard(codeShared: codeShared, store: store)
