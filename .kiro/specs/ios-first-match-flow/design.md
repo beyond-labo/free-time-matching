@@ -229,7 +229,7 @@ apps/ios/Himatch/
   - 作成・返事・暇の登録・お知らせ・送信結果のシートを `HomeView` から移す。
   - 設定は `settingsPresented` のシートで `SettingsView` を開き、notification の `NotificationSettingsSection` を置く（15.3）。
   - 友達プロフィールとお知らせに、ヒントと許可の表示・操作を置かない（15.2、15.4）。
-  - 登録前画面の暇の説明を、invitation-hints の一文（暇は重なる時間だけ友達に伝わる）と i ボタンに置き換え、お誘いで内容と参加OKした時間が伝わることは「友達を誘う」「参加OKで集まる」の段階の短い説明で示す（1.2）。
+  - 登録前画面の暇の説明を、invitation-hints の一文（登録した暇の日時は友達に見える）と i ボタンに置き換え、お誘いで内容と参加OKした時間が伝わることは「友達を誘う」「参加OKで集まる」の段階の短い説明で示す（1.2）。
 - `App/Presentation/Screens/HomeView.swift`
   - 新しい `HomeDashboard` の区分を描画し、誘うカードの「だれと遊ぶ？」の上に `MatchHintSection` を置く（15.1）。
   - `safeAreaInset` の主操作と、時間軸の `navigationDestination` を削除する。

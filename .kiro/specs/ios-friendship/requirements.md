@@ -42,7 +42,7 @@ kiro:
 #### Acceptance Criteria
 
 1. The iOS app shall 承認済み友達、受信申請、送信申請を別の区分で表示する
-2. The iOS app shall 暇の有無、オンライン状態、最終アクセスで友達を並べ替えたり表示したりしない
+2. The iOS app shall 友達の行に最も早い暇の日時を添え（[invitation-hints](../invitation-hints/requirements.md) Requirement 10.6）、暇の有無で並べ替えない。オンライン状態と最終アクセスは表示も並べ替えもしない
 3. If 各区分にデータがない, the iOS app shall 通信失敗と区別した空状態を表示する
 4. When 受信申請を承認または拒否した, the iOS app shall サーバー応答後に該当状態を更新する
 5. When 送信申請を取り消した, the iOS app shall 二重操作を防ぎ結果を一度だけ反映する
@@ -65,8 +65,8 @@ kiro:
 
 #### Acceptance Criteria
 
-1. When 友達プロフィールを開いた, the iOS app shall 表示名、アイコン、誘う操作、通報、ブロック、友達解除を表示する。自動提案やヒントの許可の表示と操作は置かない
-2. The iOS app shall 友達の一日の暇一覧と友達の友達一覧を表示しない
+1. When 友達プロフィールを開いた, the iOS app shall 表示名、アイコン、暇、誘う操作、通報、ブロック、友達解除を表示する。自動提案やヒントの許可の表示と操作は置かない
+2. The iOS app shall 友達の暇を [invitation-hints](../invitation-hints/requirements.md) Requirement 10.7 に従って表示し、暇の種類と友達の友達一覧を表示しない
 3. When 友達解除を確認した, the iOS app shall 新しい招待と共有が停止することを説明して解除 Port を呼ぶ
 4. When その友達との募集中のお誘いがある, the iOS app shall 友達解除だけでお誘いが取り消されないことを説明し、お誘いの詳細へ案内する
 5. If プロフィール権限を失った, the iOS app shall 詳細を残さず友達一覧へ戻す

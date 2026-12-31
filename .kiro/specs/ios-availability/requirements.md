@@ -20,7 +20,7 @@ kiro:
 
 ## 第一段階での適用（2026-12-06 改訂）
 
-暇は予定を入れたい時間であり、友達の暇と重なる時間だけが友達のホームに「空いていそう」として伝わる（[invitation-hints](../invitation-hints/requirements.md) Requirement 6）。暇の一覧とカテゴリは友達に見せない。カレンダー画面とリストに自動提案と自動提案の確定予定を表示しない。既存Hostingの募集中削除guardは維持する。
+暇は予定を入れたい時間であり、登録した日時は、確認した友達どうしで見せ合う（[invitation-hints](../invitation-hints/requirements.md) Requirement 10、2026-12-31 改訂）。カテゴリは友達に見せない。カレンダー画面とリストに自動提案と自動提案の確定予定を表示しない。既存Hostingの募集中削除guardは維持する。
 
 第一段階の方針は [ロードマップ](../../steering/roadmap.md) の「誘いの後押し」とし、自動提案（automatic-friend-scheduling）は置換済みである。新しい受け入れ条件は [お誘いのヒント](../invitation-hints/requirements.md)、[通知](../notification/requirements.md)、[Backend ブロック・通報](../backend-safety/requirements.md) を正本とする。既存タスクのチェックは記載された既存契約の証拠であり、ヒント・通知・安全の新しい達成を示さない。
 
@@ -29,12 +29,12 @@ kiro:
 
 ## Introduction
 
-利用者が今後14日間をリストで確認し、必要に応じてカレンダーへ切り替えて、予定を入れたい時間を15分単位で登録・編集・区間削除する。暇は、友達の暇と重なる時間だけが「空いていそう」として友達に伝わる。同じ時間へ重ねて登録した場合はORで暇の和集合にする。
+利用者が今後14日間をリストで確認し、必要に応じてカレンダーへ切り替えて、予定を入れたい時間を15分単位で登録・編集・区間削除する。登録した暇の日時は友達に見える。同じ時間へ重ねて登録した場合はORで暇の和集合にする。
 
 ## Boundary Context
 
 - **In scope**: 自分の時間軸、暇枠、定型カテゴリ、暇の伝わり方の説明、日時検証、空・失敗状態。
-- **Out of scope**: 友達の暇表示、常時公開、サーバー認可の実装、募集照合、確定予定の変更。Release Adapter は本人限定 Backend API を利用する。
+- **Out of scope**: 友達の暇の表示（invitation-hints Requirement 10 が所有）、サーバー認可の実装、募集照合、確定予定の変更。Release Adapter は本人限定 Backend API を利用する。
 - **Adjacent expectations**: Hosting は暇枠を参照するが、参加回答と確定予定を別に所有する。
 
 ## Requirements
@@ -80,7 +80,7 @@ kiro:
 
 #### Acceptance Criteria
 
-1. When 新規枠を作成した, the iOS app shall 重なる時間だけが友達に伝わることを示す短い一文と i ボタンを登録画面に置き、i ボタンから、友達の暇と重なる時間だけが友達のホームに「空いていそう」として伝わり、暇の一覧とカテゴリは伝わらないことを説明する（[invitation-hints](../invitation-hints/requirements.md) Requirement 6.1）
+1. When 新規枠を作成した, the iOS app shall 登録した暇の日時が友達に見えることを示す短い一文と i ボタンを登録画面に置き、i ボタンから見える範囲を説明する（[invitation-hints](../invitation-hints/requirements.md) Requirement 6.1、10.2）
 2. The iOS app shall 新規・編集画面で公開設定の選択を提供せず、保存済みの公開設定の値（旧 shareOnHosting・privateUntilAccepted）を既存APIの互換性として扱い、ヒントへの使用を区別しない（invitation-hints Requirement 6.6）
 3. The iOS app shall 「あなたの暇（非公開）」「参加OKするまで非公開」など、暇が友達に一切伝わらないと読める表示を使わない（invitation-hints Requirement 6.2）
 4. The iOS app shall 暇登録を参加 OK または予定確定として表示しない

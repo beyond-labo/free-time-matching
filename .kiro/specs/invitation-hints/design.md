@@ -41,7 +41,7 @@ kiro:
 ### Goals
 
 - ヒントから送ったお誘いは普通のお誘いと同じで、招待された側に区別がない（5.2、5.3）。
-- 返すのは本人の暇と重なる時間だけ（3.1〜3.3）。
+- ヒントが返すのは本人の暇と重なる時間だけ（3.1〜3.3）。友達の暇は、双方が確認した後に別の取得で返す（10）。
 - 画面の説明は短い一文と i ボタンにする（4.6、6.1、product.md「画面の簡潔さ」）。
 - 自動提案のテーブル・関数・定期実行・API・画面を残さない（7）。
 
@@ -208,6 +208,12 @@ public.availability_meaning_acknowledge() returns jsonb   -- {"acknowledged": tr
 - 応答の項目は友達の識別子・表示名・アイコンと区間だけ（3.1、3.2）。重なりは本人の暇の内側にしかないため、本人の暇と重ならない友達の時間は出ない（3.3）。
 - 友達への通知や記録はしない（3.5）。評価のため、ヒントを1件以上返した回数と返した件数だけを日ごとに加算する（8.1、8.2）。
 
+#### 友達の暇（`202612310005_friend_availability.sql`、10）
+
+- `public.friend_availability()` は本人の JWT で動く `security definer` の関数で、対象の条件はヒントと同じ。ただし、確認は `user_profiles.availability_sharing_acknowledged_at` を双方に求める。`availability_slots` の RLS は本人限定のまま変えない。
+- `availability_sharing_acknowledged_at` には既定値を置かない。旧版のアプリは以前の説明を表示して登録させるため、新しいプロフィールでも確認済みにしない（10.4）。
+- `public.availability_sharing_acknowledge()` は本人の両方の確認の列を、空のときだけ埋める。
+
 #### 意味づけの確認
 
 - `public.user_profiles` に `availability_meaning_acknowledged_at timestamptz` を加える。列は既定値なしで追加し、既存の行を `null` のまま残してから、既定値を `now()` にする。これで、移行前の利用者は未確認、移行後にプロフィールを作る人は作成時に確認済みになる（6.3、6.4）。
@@ -283,13 +289,19 @@ enum InvitationHintPolicy {
 #### 意味づけの説明（6）
 
 - `InfoButton`（DesignSystem）: `info.circle` のアイコン、44×44pt の領域、`accessibilityLabel` は「説明」。押すと、ボタンの近くに内容の大きさの小さなポップオーバー（iPhone でも `presentationCompactAdaptation(.popover)` で下からのシートにしない）を出し、見出しと行を並べる。
-- `AvailabilityMeaning`: 「暇は予定を入れたい時間です」「友達の暇と重なる時間だけが、友達のホームに『空いていそう』と出ます」「暇の一覧やカテゴリは見えません」「暇の登録は参加OKではありません」「お誘いでは、内容と参加OKした時間が相手に伝わります」の5行。
+- `AvailabilityMeaning`: 要件 10.2 の内容と、お誘いで伝わる内容の6行。
 - 置き場所（6.1）
-  - 登録前の説明: 「暇は、重なる時間だけ友達に伝わります」の一文と i ボタン。
+  - 登録前の説明: 「登録した暇の日時は、友達に見えます」の一文と i ボタン。
   - 暇の登録画面: 今の `InfoRow`（「暇時間は非公開」）を、同じ一文と i ボタンに置き換える。
   - 予定タブの「あなたの暇」の見出し: i ボタンだけを置く。
 - 「あなたの暇（非公開）」「参加OKするまで非公開」「非公開で登録」の表示と、新規・編集の公開設定の説明を外す（6.2）。保存値の `visibility` は、既存の暇と統合するときは既存の値を、新しい範囲では既定値（`privateUntilAccepted`）を送り続け、表示しない。
-- `AvailabilityMeaningPrompt`: `acknowledged == false` を受け取ったときに1度だけ、シートで「暇の伝わり方が変わりました」と3行の要点、「わかった」のボタンを出す。押すと確認の API を呼び、成功までシートを閉じない。失敗は再試行できる（6.3）。
+- `AvailabilityMeaningPrompt`: `acknowledged == false` を受け取ったときに1度だけ、シートで「友達と暇を見せ合いましょう」と4行の要点、「見せ合う」「あとで」を出す。「見せ合う」は確認の API を呼び、成功までシートを閉じない。失敗は再試行できる。「あとで」は記録せずに閉じ、次の起動か友達のプロフィールから開き直せる（6.3、10.3）。
+
+#### 友達の暇（10）
+
+- `HintSnapshot.friendTimes` に友達ごとの区間を持つ。`BackendInvitationHintAdapter` はヒントと友達の暇を並行して取得し、両方成功したときだけ結果を返す。`acknowledged` は友達の暇の確認を使う。再取得の契機はヒントと同じで、友達タブを開いたときにも取り直す。
+- `InvitationHintPolicy` が、終わった暇の除外、誘える候補（残り1時間以上、最大24時間）、「いつ？」に足す候補を決める。`TimeCandidate.Kind.friendAvailability` は `origin` を付けない。
+- `FriendAvailabilitySection` が友達のプロフィールの「暇」の区分を表示する。
 
 #### 自動提案の削除（iOS、7.1）
 
@@ -331,13 +343,16 @@ enum InvitationHintPolicy {
   - デモ: ヒント → お誘い → デモの友達の参加OK までを Prototype シナリオで完了する。
 - Simulator: 誘うカードの「合いそう」、i ボタンのシート、VoiceOver の読み上げを確かめる。
 
+- 友達の暇: SQL（`friend_availability.test.sql`）で未確認・ブロック（両向き）・退会手続き中・解除後・友達以外の除外、区間の統合、返す項目を確かめる。Rust で項目の限定、Swift Testing で候補・表示の判断と「あとで」を確かめる。
+
 ## Security Considerations
 
-- 友達の暇は `invitation_hints` の中でだけ読み、クライアントの権限では読めない。応答は本人の暇の内側の区間だけ。
+- 友達の暇は `invitation_hints` と `friend_availability` の中でだけ読み、クライアントの権限では直接読めない。後者は、双方が確認した承認済みの友達の区間だけを返す。
 - 既知の限界: 本人が自分の暇を出し入れすると、友達の暇を探れる。MVP では許容し、説明で隠さない（research.md）。
 - ヒント由来の記録は主催者のお誘いの列にだけあり、招待先と第三者の投影に含めない（5.3）。
 
 ## Migration Strategy
 
+- 友達の暇: migration（202612310005）→ Worker → iOS の順に出す。旧版のアプリは新しい取得と確認を呼ばないため、その利用者の暇は見えないままになる。
 - 適用順: notification（202612070001）→ backend-safety（202612070002）→ お誘いの origin（backend-hosting、202612070003）→ ヒント（202612070004）→ 自動提案の削除（202612070005）。Worker は notification の migration の後に新しい配送を、削除の migration の後に自動提案のない版を配備する。
 - iOS は、ヒントと通知と Safety の API が使える Backend に対して、自動提案のない版を出す。旧 TestFlight の版は、削除の後は自動提案の画面で「利用できません」になる（7.5）。
