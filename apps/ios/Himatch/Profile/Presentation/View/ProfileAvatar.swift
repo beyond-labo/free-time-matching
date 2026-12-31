@@ -44,6 +44,23 @@ struct ProfileAvatar: View {
     }
 }
 
+extension View {
+    /// Marks a chosen icon. The gap keeps the ring visible around an icon of a similar color.
+    func iconSelection(_ isSelected: Bool) -> some View {
+        padding(4)
+            .overlay(Circle().strokeBorder(isSelected ? HimatchColor.accent : .clear, lineWidth: 2.5))
+            .overlay(alignment: .bottomTrailing) {
+                if isSelected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.body)
+                        .foregroundStyle(.white, HimatchColor.accent)
+                        .background(Circle().fill(HimatchColor.elevatedSurface))
+                        .accessibilityHidden(true)
+                }
+            }
+    }
+}
+
 /// The circle itself. Without a known icon, or until an image arrives, it shows a neutral person.
 struct ProfileIconFace: View {
     let icon: ProfileIcon?
