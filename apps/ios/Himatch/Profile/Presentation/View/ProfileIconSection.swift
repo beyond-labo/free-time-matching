@@ -81,7 +81,7 @@ struct ProfileIconSection: View {
 
     private func grid(@ViewBuilder content: () -> some View) -> some View {
         LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: 60), spacing: HimatchSpacing.xs)], spacing: HimatchSpacing.xs,
+            columns: Array(repeating: GridItem(.flexible(), spacing: HimatchSpacing.xs), count: 4), spacing: HimatchSpacing.xs,
             content: content
         )
         .padding(.vertical, HimatchSpacing.xxs)
@@ -92,16 +92,7 @@ struct ProfileIconSection: View {
     ) -> some View {
         Button(action: action) {
             label()
-                .padding(4)
-                .overlay(Circle().strokeBorder(isSelected ? HimatchColor.accent : .clear, lineWidth: 2.5))
-                .overlay(alignment: .bottomTrailing) {
-                    if isSelected {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.body)
-                            .foregroundStyle(.white, HimatchColor.accent)
-                            .accessibilityHidden(true)
-                    }
-                }
+                .iconSelection(isSelected)
                 .frame(minWidth: HimatchMetrics.minTapTarget, minHeight: HimatchMetrics.minTapTarget)
                 .contentShape(Rectangle())
         }

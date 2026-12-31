@@ -118,6 +118,8 @@ struct HomeView: View {
             }
             .frame(minHeight: HimatchMetrics.minTapTarget)
         }
+        // The toolbar's own style brightens the icon's color in dark mode.
+        .buttonStyle(.plain)
         .accessibilityLabel("\(snapshot.profileName)、設定")
     }
 
