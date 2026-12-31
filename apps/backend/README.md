@@ -16,11 +16,12 @@ Backend は `Authorization: Bearer <Supabase access token>` を Supabase の JWK
 通常のDB操作では publishable key と利用者自身の access token だけを使い、Postgres RLSを迂回しません。
 
 - `GET /v1/me`: `{ userId, profile: null | { nickname, presetIconKey } }`
-- `PUT /v1/me`: `{ nickname, presetIconKey }` を保存する
+- `PUT /v1/me`: `{ nickname, presetIconKey }` または `{ nickname, iconImage }` を保存する
+- `GET /v1/profile-images/:id`: アイコンの画像を返す
 - `POST /v1/account-deletion-requests`: `Idempotency-Key` と fresh Apple authorization code でApple認可失効とアカウント削除を同期実行する
 - `GET /v1/account-deletion-requests/:reference`: `Authorization: Deletion <statusToken>` で削除結果を取得する
 
-ニックネームはtrim後1〜20 grapheme、アイコンは `sun.max.fill`、`leaf.fill`、`gamecontroller.fill`、`figure.run` のいずれかです。
+ニックネームはtrim後1〜20 grapheme、アイコンは `sun.max.fill`、`leaf.fill`、`gamecontroller.fill`、`figure.run` のいずれかで、`leaf.fill#green` のように色を付けられます。画像は小さな JPEG だけを受け付けます（[契約](../../docs/architecture/api-contracts.md)）。
 削除受付後はプロフィールを含む通常アクセスをWorkerとRLSの両方で拒否します。
 
 DB migrationとRLSはリポジトリルートの `supabase/migrations/`、pgTAP検査は `supabase/tests/` にあります。

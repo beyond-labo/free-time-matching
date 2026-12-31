@@ -38,6 +38,7 @@ order by r.created_at desc;
 | 状況 | 対応 |
 | --- | --- |
 | 表示名だけが不適切で、ほかの迷惑行為がない | 表示名を直す（手順3） |
+| アイコンの画像だけが不適切で、ほかの迷惑行為がない | 画像を外す（手順3の後半） |
 | 嫌がらせが明らか、複数の人から通報がある、表示名を直した後も繰り返す | 利用を止める（手順4） |
 | 1人からの通報だけで、内容が分からない | 記録して様子を見る。同じ相手への次の通報で見直す |
 | 身の危険や犯罪のおそれがある | 利用を止め、記録を消さずに残す |
@@ -47,7 +48,7 @@ order by r.created_at desc;
 ## 3. 表示名を直す
 
 保存時の検査は、明らかに不適切な語と運営を装う名前だけを[小さな一覧](../../apps/backend/src/nickname.rs)で拒否します。一覧にない名前と、検査を入れる前に登録された名前は、この手順で直します。
-アプリには登録後に表示名を変える画面がないため、本人が後から変えることはできません。
+本人は設定からいつでも表示名を変えられるため、直した後に同じ名前へ戻されることがあります。
 
 「のんびりカワウソ42」のような、アプリが最初に入れる仮名と同じ形の名前に置き換えます。`<target_user_id>` と `<今の表示名>`、`<新しい表示名>` を置き換えて `SQL Editor` で実行します。
 
@@ -61,6 +62,31 @@ returning user_id, nickname;
 1行返れば完了です。0行なら、ID か今の表示名が違います。
 友達の画面には、次に読み込んだときから新しい名前が出ます。本人には通知されません。
 同じ語がまた使われそうなら、`apps/backend/src/nickname.rs` の一覧とテストに加えます。
+
+### アイコンの画像を確かめて外す
+
+画像の内容は自動では検査していません。通報された人が画像を使っているかを確かめます。
+
+```sql
+select p.user_id, p.nickname, i.created_at at time zone 'Asia/Tokyo' as uploaded_at,
+       'data:image/jpeg;base64,' || translate(encode(i.jpeg, 'base64'), E'\n', '') as image
+from public.user_profiles p
+join private.profile_images i on i.user_id = p.user_id
+where p.user_id = '<target_user_id>';
+```
+
+0行なら、画像は使っていません。`image` の値を自分のブラウザーのアドレス欄に貼ると画像が見えます。値を外部のサイトやチャットに貼らないでください。
+
+不適切なら、テンプレートのアイコンに戻します。画像は同時に消え、元に戻せません。
+
+```sql
+update public.user_profiles
+set preset_icon_key = 'sun.max.fill'
+where user_id = '<target_user_id>' and preset_icon_key like 'image:%'
+returning user_id, preset_icon_key;
+```
+
+友達の画面からは、次に読み込んだときに消えます。繰り返す場合は手順4で利用を止めます。
 
 ## 4. 利用を止める
 
@@ -103,4 +129,4 @@ update auth.users set banned_until = null where id = '<target_user_id>';
 4. 手順4で A を止める。A がサインアウトした後にサインインできないこと、サインアウトしなくても1時間ほどで使えなくなることを確かめる。
 5. 手順5で A を戻し、サインインできることを確かめる。
 
-変更記録: 2026-12-29、新設（[#38](https://github.com/beyond-labo/free-time-matching/issues/38)）。2026-12-30、表示名を直す手順を追加（[#46](https://github.com/beyond-labo/free-time-matching/issues/46)）。
+変更記録: 2026-12-29、新設（[#38](https://github.com/beyond-labo/free-time-matching/issues/38)）。2026-12-30、表示名を直す手順を追加（[#46](https://github.com/beyond-labo/free-time-matching/issues/46)）。2026-12-31、アイコンの画像を外す手順を追加。

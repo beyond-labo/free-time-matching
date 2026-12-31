@@ -10,6 +10,9 @@ sources:
   - id: apple-authentication-services
     resource: https://developer.apple.com/documentation/authenticationservices/signinwithapplebutton
     title: SignInWithAppleButton
+  - id: user-icon-feedback
+    resource: conversation://2026-12-31/profile-icon
+    title: アイコンに画像と色を選べるようにする依頼
 kiro:
   depends_on:
     - .kiro/specs/ios-first-match-flow/requirements.md
@@ -58,9 +61,13 @@ iOS 初版の入口として、暇時間が友達にどう伝わるかを登録�
 #### Acceptance Criteria
 
 1. The iOS app shall 生成された仮名を表示名の初期値として提示する
-2. When 1〜20文字の有効なニックネームとプリセットアイコンを保存した, the iOS app shall 本人のプロフィールAPIが成功した後に初期設定を完了する
+2. When 1〜20文字の有効なニックネームとアイコンを保存した, the iOS app shall 本人のプロフィールAPIが成功した後に初期設定を完了する
 3. If 表示名が空、20文字超過、またはサーバー拒否である, the iOS app shall 項目の近くに理由を表示して入力を保持し、表示名を書き換えた時点で理由を消す
 4. The iOS app shall 本人識別に内部 ID を用い、表示名の一致を本人確認として扱わない
+5. The iOS app shall アイコンとして、4種類のテンプレートと8色の組合せ、または利用者が選んだ1枚の写真を選べるようにし、選んだ結果を保存前に大きく表示する
+6. When 写真を選んだ, the iOS app shall 写真ライブラリの権限を求めずに選んだ1枚だけを受け取り、中央を正方形に切り抜いて縮小し、撮影場所などの付加情報を除いてから送る
+7. When 設定で自分のプロフィールを選んだ, the iOS app shall 登録後も表示名とアイコンを変更できる画面を開き、保存に失敗したときは入力と選んだ写真を残して理由を表示する
+8. The iOS app shall 友達・申請・お誘い・ヒント・ブロック一覧・自分のアイコンを同じ見た目で表示し、画像を取得できない間や未知のアイコンは人の形で表示する
 
 ### Requirement 3: 3タブと役割別遷移
 

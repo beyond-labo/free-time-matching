@@ -7,6 +7,9 @@ sources:
   - id: backend-user-account-research
     resource: ./research.md
     title: Backendユーザーアカウント管理調査
+  - id: user-icon-feedback
+    resource: conversation://2026-12-31/profile-icon
+    title: アイコンに画像と色を選べるようにする依頼
 kiro:
   depends_on:
     - apps/backend/host/auth.ts
@@ -67,7 +70,7 @@ Apple token失効とSupabase Auth user削除だけを特権Adapterへ隔離す�
 | 実装 | 責務 |
 |---|---|
 | `host/auth.ts` | `jose` による Supabase JWKS 検証。ES256 / RS256 と有効期限を要求。不正な JWT は 401、鍵の取得障害は 503 |
-| `src/profile.rs` | 本人の有効状態の確認、書記素数・固定アイコンの検証、本人 ID のみを使った保存と投影 |
+| `src/profile.rs` | 本人の有効状態の確認、書記素数・アイコンのキー・画像（JPEG の容量と縦横）の検証、本人 ID のみを使った保存と投影、画像の取得 |
 | `src/nickname.rs` | 表記ゆれをそろえた nickname と小さな禁止語の一覧の照合。普通の名前を巻き込みやすい短い語は、名前全体または英単語が一致したときだけ拒否する |
 | `src/deletion.rs` | 受付・冪等性、本人照合、失効と削除の順序、状況の投影 |
 | `host/apple.ts` | Apple OAuth、ID token の検証、状況トークンの HMAC |
@@ -100,7 +103,8 @@ DB の定義・RLS は `supabase/migrations/` で管理し、`.github/workflows/
 ## Contracts
 
 - `GET /v1/me` → `200 { userId, profile: null | { nickname, presetIconKey } }`。
-- `PUT /v1/me` ← `{ nickname, presetIconKey }` → 同じprofile。`nickname`はtrim後1〜20 grapheme、iconは4種類。禁止した nickname は `400 invalid_profile` とし、`fields.nickname` に理由を返す。
+- `PUT /v1/me` ← `{ nickname, presetIconKey }` または `{ nickname, iconImage }` → 同じprofile。`nickname`はtrim後1〜20 grapheme。`presetIconKey`は4種類のテンプレート、`<テンプレート>#<色>`（blue、teal、green、orange、red、pink、brown。色なしは既定のあい色）、または本人が使用中の`image:<uuid>`。`iconImage`は新しい画像のJPEGをbase64にした文字列で、64 KiB以下・縦横1024px以下とし、理由は`fields.iconImage`に返す。禁止した nickname は `400 invalid_profile` とし、`fields.nickname` に理由を返す。
+- `GET /v1/profile-images/{id}` → `200 { image }`（JPEGのbase64）。知らない識別子、差し替え済みの画像、退会手続き中の人の画像は404。
 - `POST /v1/account-deletion-requests` ← `Idempotency-Key`、`{ appleAuthorizationCode }` → `{ reference, status, statusToken }`。同時競合で既存受付を返す場合は`accepted`または`processing`を保持する。
 - `GET /v1/account-deletion-requests/{reference}` ← `Authorization: Deletion <statusToken>` → `{ reference, status, message? }`。statusは`accepted | processing | completed | actionRequired`。
 
@@ -110,6 +114,8 @@ JWTはissuer=`<SUPABASE_URL>/auth/v1`、audience=`authenticated`、role=`authent
 ## Data Models
 
 - `user_profiles`: `user_id` PK/FK、`nickname`、`preset_icon_key`、timestamps。`auth.users`削除でcascade。
+- `private.profile_images`: `id`（乱数の UUID）、`user_id`、`jpeg`（64 KiB以下）。クライアントは直接読み書きできず、`save_profile_image` と `profile_image` だけを使う。`user_profiles` のトリガーが、本人の画像でない `image:<uuid>` を拒否し、使われなくなった画像を消す。`auth.users`削除でcascade。
+- 画像も色も `preset_icon_key` の1つの値で表すため、この値をそのまま返す友達・お誘い・ヒント・ブロック一覧の関数は変えない。外部のオブジェクトストレージは使わない。1枚が小さく、本人の削除と同じトランザクションで消せることを優先した。
 - `account_deletion_requests`: auth user削除後も状況を残すためFKを持たず、`(user_id, idempotency_key)` unique、`reference`、`status`、状況tokenのhash、message、timestampsを保持する。
 - RLSは本人のSELECT/INSERT/UPDATEだけを許可し、削除受付済みなら拒否する。
 
@@ -119,6 +125,7 @@ JWTはissuer=`<SUPABASE_URL>/auth/v1`、audience=`authenticated`、role=`authent
 |---|---|---|
 | 1.1-1.4 | host/auth.ts, router.rs | JWT unit / route tests |
 | 2.1-2.6 | profile.rs, nickname.rs, Io, RLS | validation / repository tests |
+| 2.7-2.11 | profile.rs, private.profile_images | Rust / Worker tests, `supabase/tests/profile_icon.test.sql` |
 | 3.1-3.7 | deletion.rs, host/apple.ts, host/io.ts | identity / idempotency / failure tests |
 | 4.1-4.4 | migrations, Io | unit / typecheck / build |
 | 4.5-4.13 | Supabase CI, environment-gated CD, iOS release settings, Organization／Plan runbook | fresh DB / pgTAP / workflow contract / runbook review |
@@ -127,6 +134,8 @@ JWTはissuer=`<SUPABASE_URL>/auth/v1`、audience=`authenticated`、role=`authent
 
 - 特権キーは退会時の受付記録・認証済み本人の Auth 削除と、独立した Cron の通知配送 RPC にだけ使う。ログ・応答・本人プロフィール操作へ渡さない。Apple 署名鍵の利用は退会処理に限定する。
 - 不適切な表示名の検査は Worker だけで行う。利用者 JWT で PostgREST を直接呼ぶと RLS と文字数の DB 制約だけになるため、すり抜けた名前は[通報の運用](../../../docs/operations/safety-reports.md)で直す。
+- 画像の識別子を知っていることを閲覧の許可とする。識別子は画像ごとに変わり、アイコンを見てよい相手への応答にだけ含める。友達を解除した相手やブロックした相手も、すでに受け取った識別子の画像は、本人がアイコンを変えるまで取得できる。
+- 縦横の大きさは Worker で検査する。PostgREST を直接呼ぶと容量と形式の DB 制約だけになるため、iOS も展開する前に大きさを確かめる。不適切な画像は[通報の運用](../../../docs/operations/safety-reports.md)でテンプレートに戻す。
 - JWTのsubjectをrequest入力で上書きしない。
 - 状況tokenは高エントロピーsecretを鍵にしたreferenceの決定的HMACとし、冪等再送でも同じtokenを再構成する。DBにはSHA-256 hashだけを保存し、生tokenは保存・ログ出力しない。
 - Auth user削除後も既発行JWTは期限まで暗号学的に有効なため、RLSで削除受付済みを拒否する。

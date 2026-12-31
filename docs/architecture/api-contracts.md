@@ -84,7 +84,8 @@ Producer と Consumer で TypeScript interface を直接共有しません。
 ## ユーザーアカウント契約
 
 - `GET /v1/me` → `{ userId, profile: null | { nickname, presetIconKey } }`
-- `PUT /v1/me` ← `{ nickname, presetIconKey }`。nicknameはtrim後1〜20 grapheme、iconは定義済み4値。不適切な語や運営を装うnicknameは文字数違反と同じ`400 invalid_profile`で拒否し、理由を`fields.nickname`で返す。
+- `PUT /v1/me` ← `{ nickname, presetIconKey }`、または新しい画像を保存する`{ nickname, iconImage }`。nicknameはtrim後1〜20 grapheme。`presetIconKey`は定義済み4値、色付きの`<値>#<色>`、本人が使用中の`image:<uuid>`のいずれか。友達・お誘い・ヒント・ブロック一覧のアイコンも同じ形式で返す。`iconImage`は64 KiB以下・縦横1024px以下のJPEGのbase64。不適切な語や運営を装うnicknameは文字数違反と同じ`400 invalid_profile`で拒否し、理由を`fields.nickname`で返す。
+- `GET /v1/profile-images/{id}` → `{ image }`（JPEGのbase64）。`image:<uuid>`の識別子で取得し、差し替え後や不明な識別子は404。
 - `POST /v1/account-deletion-requests` ← `Idempotency-Key` headerと`{ appleAuthorizationCode }`。
 - 削除応答は`{ reference, status, statusToken, message? }`。`status`は`accepted`、`processing`、`completed`、`actionRequired`を区別する。
 - `GET /v1/account-deletion-requests/{reference}`は`Authorization: Deletion <statusToken>`で削除後も状況を取得する。

@@ -7,6 +7,9 @@ sources:
   - id: user-auth-management
     resource: conversation://2026-09-21/user-auth-management
     title: iOS初版のユーザー情報管理方針
+  - id: user-icon-feedback
+    resource: conversation://2026-12-31/profile-icon
+    title: アイコンに画像と色を選べるようにする依頼
 kiro:
   depends_on:
     - .kiro/specs/backend-user-account-management/brief.md
@@ -41,16 +44,21 @@ iOS初版でSign in with Appleから得たSupabaseセッションを検証し、
 
 ### Requirement 2: プロフィール管理
 
-**Objective:** As a 登録利用者, I want ニックネームとプリセットアイコンを保存したい, so that 本名や自由画像を登録せず利用できる
+**Objective:** As a 登録利用者, I want ニックネームと、テンプレートまたは自分の画像のアイコンを保存したい, so that 本名を登録せずに、友達が見分けられる姿で利用できる
 
 #### Acceptance Criteria
 
-1. When 認証済み利用者が自分のプロフィールを取得した, the Backend shall 未設定または本人のnicknameとpresetIconKeyを返す
+1. When 認証済み利用者が自分のプロフィールを取得した, the Backend shall 未設定または本人のnicknameとアイコンのキー（presetIconKey）を返す。キーはテンプレート、色を付けたテンプレート、画像の識別子のいずれかとする
 2. When 1〜20 graphemeのnicknameと許可済みpresetIconKeyを保存した, the Backend shall 本人IDへ関連付けて冪等に保存する
 3. If nicknameまたはpresetIconKeyが不正である, the Backend shall 保存せず項目を識別できる400応答を返す
 4. The Backend shall 行レベル認可により本人以外のプロフィール読取・作成・更新を拒否する
 5. The Backend shall プロフィール削除権限を通常の利用者へ付与しない
 6. If nicknameが明らかに不適切な語を含む、または運営を装う名前である, the Backend shall 全角・半角、大文字・小文字、カタカナ・ひらがな、間に挟んだ記号の違いによらず保存を拒否し、nicknameの理由を含む400応答を返す。保存済みの名前の取得は妨げない
+7. When 許可済みの色を付けたテンプレートを保存した, the Backend shall 友達・申請・お誘い・ヒント・ブロック一覧の応答でも同じキーを返す
+8. When 新しい画像をnicknameとともに受け取った, the Backend shall 64 KiB以下かつ縦横1024px以下のJPEGだけを受け付け、名前と画像を同時に保存して新しい識別子を発行する。条件を満たさない画像は保存せず、項目を識別できる400応答を返す
+9. The Backend shall 画像を認証済みの有効な利用者だけに識別子で返し、推測できない識別子を、アイコンを見てよい相手への応答だけに含める
+10. When 画像を別の画像かテンプレートに変えた、または退会が完了した, the Backend shall 以前の画像を消去する
+11. If 他人の画像、または存在しない画像の識別子を自分のアイコンに指定した, the Backend shall 保存を拒否する
 
 ### Requirement 3: アカウント削除
 
@@ -73,7 +81,7 @@ iOS初版でSign in with Appleから得たSupabaseセッションを検証し、
 #### Acceptance Criteria
 
 1. The repository shall JWT失敗、本人固定、プロフィール検証、逐次・同時競合の冪等削除、別人Apple credential拒否を自動テストする
-2. The database migration shall RLS、固定アイコン制約、nickname制約、Auth user削除時のプロフィールcascadeを定義する
+2. The database migration shall RLS、アイコンのキーと画像の所有者の制約、nickname制約、Auth user削除時のプロフィールcascadeを定義する
 3. The Backend shall 外部Supabase・Apple操作をPortとして差し替え可能にする
 4. The repository shall 実資格情報をソース、テストfixture、Wrangler設定へ保存しない
 5. When pull requestまたはmain pushを検証する, the repository shall 外部資格情報を使わず空のローカルPostgresへ全migrationを適用し、DB lintとpgTAPを実行する

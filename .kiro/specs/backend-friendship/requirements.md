@@ -54,7 +54,7 @@ kiro:
 
 #### Acceptance Criteria
 
-1. When 有効な他者コードを解決した, the Friendship API shall 相手の user ID、表示名、プリセットアイコンだけを返す
+1. When 有効な他者コードを解決した, the Friendship API shall 相手の user ID、表示名、アイコンだけを返す
 2. When 解決済み相当の有効コードで申請を送信した, the Friendship API shall 送信者と受信者を JWT とコードから確定し pending 申請を一件作成する
 3. If 同じ二者間に pending 申請または友達関係がある, the Friendship API shall 二重の申請または友達関係を作成しない
 4. When 同一 operation ID の送信を再試行した, the Friendship API shall 同じ結果を返し状態を重複更新しない
