@@ -61,7 +61,7 @@ HOW TO TEST WITH A FRIEND
 Because approval may take a few hours, this video shows the full flow, including report, block and account deletion: <VIDEO_URL>
 
 SAFETY
-- Only approved friends can interact. There is no public search, chat or photo sharing.
+- Only approved friends can interact. There is no public search or chat. The only photo is an optional profile icon, seen by friends and people in a friend request. We can remove an icon after a report.
 - Report and block: friend's profile, or a received invitation.
 - Account deletion: Settings.
 - Terms, privacy policy, community rules and contact form: sign-in screen and Settings.
