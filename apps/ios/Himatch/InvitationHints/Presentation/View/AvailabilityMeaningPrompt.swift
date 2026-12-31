@@ -12,12 +12,14 @@ struct AvailabilityMeaningPrompt: View {
     ]
 
     let store: StoreOf<InvitationHintFeature>
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: HimatchSpacing.m) {
-            Text(Self.title).font(HimatchFont.sectionTitle).accessibilityAddTraits(.isHeader)
             ScrollView {
                 VStack(alignment: .leading, spacing: HimatchSpacing.m) {
+                    Text(Self.title).font(HimatchFont.sectionTitle).accessibilityAddTraits(.isHeader)
+                        .fixedSize(horizontal: false, vertical: true)
                     ForEach(Self.points, id: \.self) { point in
                         Label(point, systemImage: "checkmark.circle")
                             .fixedSize(horizontal: false, vertical: true)
@@ -41,7 +43,7 @@ struct AvailabilityMeaningPrompt: View {
                 .disabled(store.isAcknowledging)
         }
         .padding(HimatchSpacing.l)
-        .presentationDetents([.medium, .large])
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
         .interactiveDismissDisabled()
     }
 }
