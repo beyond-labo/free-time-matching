@@ -118,6 +118,7 @@ struct InviteCard: View {
                                 .font(.title3.weight(.semibold))
                                 .frame(width: 48, height: 48)
                                 .background(Circle().strokeBorder(HimatchColor.separator, style: StrokeStyle(lineWidth: 1.5, dash: [4])))
+                                .padding(4)
                             Text("追加").font(HimatchFont.caption)
                         }
                         .frame(minWidth: 60)
@@ -201,15 +202,7 @@ private struct FriendPickButton: View {
         Button(action: onTap) {
             VStack(spacing: HimatchSpacing.xxs) {
                 ProfileAvatar(iconKey: friend.icon, size: 48)
-                    .overlay(Circle().strokeBorder(isSelected ? HimatchColor.accent : .clear, lineWidth: 2.5))
-                    .overlay(alignment: .bottomTrailing) {
-                        if isSelected {
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(.body)
-                                .foregroundStyle(.white, HimatchColor.accent)
-                                .background(Circle().fill(HimatchColor.elevatedSurface))
-                        }
-                    }
+                    .iconSelection(isSelected)
                 Text(friend.displayName)
                     .font(HimatchFont.caption.weight(isSelected ? .semibold : .regular))
                     .lineLimit(1)

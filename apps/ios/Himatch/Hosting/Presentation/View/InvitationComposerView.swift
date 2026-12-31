@@ -173,14 +173,7 @@ struct InvitationComposerView: View {
                     Button { store.send(.friendToggled(friend.id)) } label: {
                         VStack(spacing: HimatchSpacing.xxs) {
                             ProfileAvatar(iconKey: friend.icon, size: 52)
-                                .overlay(Circle().strokeBorder(selected ? HimatchColor.accent : .clear, lineWidth: 2.5))
-                                .overlay(alignment: .bottomTrailing) {
-                                    if selected {
-                                        Image(systemName: "checkmark.circle.fill")
-                                            .foregroundStyle(.white, HimatchColor.accent)
-                                            .accessibilityHidden(true)
-                                    }
-                                }
+                                .iconSelection(selected)
                             Text(friend.displayName).font(.caption).lineLimit(1)
                         }
                         .frame(minWidth: 60, minHeight: HimatchMetrics.minTapTarget)
