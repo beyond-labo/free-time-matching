@@ -114,12 +114,12 @@ struct HomeView: View {
         Button { store.send(.showSettings(true)) } label: {
             HStack(spacing: HimatchSpacing.xs) {
                 ProfileAvatar(iconKey: snapshot.profileIcon, size: 30)
+                    // Flattened, because the toolbar's glass brightens the icon's color in dark mode.
+                    .drawingGroup()
                 Text(snapshot.profileName).font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary).lineLimit(1)
             }
             .frame(minHeight: HimatchMetrics.minTapTarget)
         }
-        // The toolbar's own style brightens the icon's color in dark mode.
-        .buttonStyle(.plain)
         .accessibilityLabel("\(snapshot.profileName)、設定")
     }
 

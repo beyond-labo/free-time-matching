@@ -110,6 +110,7 @@ struct InviteCard: View {
                                 .font(.title3.weight(.semibold))
                                 .frame(width: 48, height: 48)
                                 .background(Circle().strokeBorder(HimatchColor.separator, style: StrokeStyle(lineWidth: 1.5, dash: [4])))
+                                .padding(4)
                             Text("追加").font(HimatchFont.caption)
                         }
                         .frame(minWidth: 60)
