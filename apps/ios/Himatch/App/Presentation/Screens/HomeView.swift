@@ -53,35 +53,45 @@ struct HomeView: View {
 
     @ViewBuilder
     private func content(_ dashboard: HomeDashboard, snapshot: AppSnapshot, now: Date) -> some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: HimatchSpacing.l) {
-                if store.hostingLoadError {
-                    HStack {
-                        Label("お誘いを読み込めませんでした", systemImage: "exclamationmark.triangle")
-                            .font(HimatchFont.supporting)
-                        Spacer()
-                        Button("再読み込み") { store.send(.reloadHostings) }
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: HimatchSpacing.l) {
+                    if store.hostingLoadError {
+                        HStack {
+                            Label("お誘いを読み込めませんでした", systemImage: "exclamationmark.triangle")
+                                .font(HimatchFont.supporting)
+                            Spacer()
+                            Button("再読み込み") { store.send(.reloadHostings) }
+                        }
+                        .himatchCard(tint: HimatchColor.attention)
                     }
-                    .himatchCard(tint: HimatchColor.attention)
-                }
-                if let prompt = store.notificationPrompt {
-                    NotificationPromptCard(
-                        prompt: prompt,
-                        store: store.scope(state: \.notificationSettings, action: \.notificationSettings),
-                        onDismiss: { store.send(.notificationPromptDismissed) }
-                    )
-                }
-                ForEach(dashboard.sections, id: \.kind) { section in
-                    sectionView(section, dashboard: dashboard, snapshot: snapshot, now: now)
-                }
+                    if let prompt = store.notificationPrompt {
+                        NotificationPromptCard(
+                            prompt: prompt,
+                            store: store.scope(state: \.notificationSettings, action: \.notificationSettings),
+                            onDismiss: { store.send(.notificationPromptDismissed) }
+                        )
+                    }
+                    ForEach(dashboard.sections, id: \.kind) { section in
+                        sectionView(section, dashboard: dashboard, snapshot: snapshot, now: now)
+                    }
 #if DEBUG
-                if store.isDemo, Self.hasDemoActions(snapshot) { demoControls(snapshot) }
+                    if store.isDemo, Self.hasDemoActions(snapshot) { demoControls(snapshot) }
 #endif
+                }
+                .padding(HimatchSpacing.m)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             }
-            .padding(HimatchSpacing.m)
-            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+            .refreshable { store.send(.homeRefreshed) }
+            // The next step must not stay under the tab bar once friends and a time are chosen (4.12).
+            .onChange(of: store.homeInvite.missingItem == nil) { _, isReady in
+                guard isReady else { return }
+                // Wait for the button to be laid out; a hint adds it in this same update.
+                Task { @MainActor in
+                    withAnimation { proxy.scrollTo(InviteCard.inviteButtonID) }
+                }
+            }
         }
-        .refreshable { store.send(.homeRefreshed) }
     }
 
     @ViewBuilder

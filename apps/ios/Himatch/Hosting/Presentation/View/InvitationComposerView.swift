@@ -6,6 +6,7 @@ import SwiftUI
 struct InvitationComposerView: View {
     @Bindable var store: StoreOf<InvitationComposerFeature>
     @Environment(\.calendar) private var calendar
+    @FocusState private var isActivityFocused: Bool
 
     var body: some View {
         NavigationStack {
@@ -188,7 +189,7 @@ struct InvitationComposerView: View {
     private var meetingSection: some View {
         VStack(alignment: .leading, spacing: HimatchSpacing.s) {
             SectionHeader("会い方")
-            HStack(spacing: HimatchSpacing.xs) {
+            FlowLayout(spacing: HimatchSpacing.xs) {
                 ForEach(HostingMode.allCases, id: \.self) { mode in
                     SelectableChip(title: mode.displayName, systemImage: mode == .online ? "video" : "figure.2", isSelected: store.mode == mode) {
                         store.send(.modeSelected(mode))
@@ -216,6 +217,7 @@ struct InvitationComposerView: View {
                 text: Binding(get: { store.activityText }, set: { store.send(.activityChanged($0)) })
             )
             .submitLabel(.done)
+            .focused($isActivityFocused)
             .padding(.horizontal, HimatchSpacing.s)
             .frame(minHeight: HimatchMetrics.minTapTarget)
             .background(RoundedRectangle(cornerRadius: HimatchRadius.control, style: .continuous).fill(HimatchColor.elevatedSurface))
@@ -282,9 +284,12 @@ struct InvitationComposerView: View {
             }
             .buttonStyle(.himatchPrimary)
             .disabled(!store.canSubmit)
-            Text("選んだ友達全員に、相手の暇の有無に関係なく届きます。この時間はあなたの暇にも入ります。")
-                .font(HimatchFont.caption).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            // Hidden while typing, so the footer leaves room for the choices under the field (5.11).
+            if !isActivityFocused {
+                Text("選んだ友達全員に、相手の暇の有無に関係なく届きます。この時間はあなたの暇にも入ります。")
+                    .font(HimatchFont.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(.horizontal, HimatchSpacing.m)
         .padding(.vertical, HimatchSpacing.s)

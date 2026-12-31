@@ -76,6 +76,9 @@ struct TodoRow: View {
 
 /// だれと → いつ → 誘う, the only invitation entry on Home (4.1–4.7).
 struct InviteCard: View {
+    /// Scroll target for the invite button.
+    static let inviteButtonID = "invite-button"
+
     let friends: [FriendProfile]
     var matchHints: [InvitationHint] = []
     var availabilityCue: HomeDashboard.AvailabilityCue?
@@ -145,6 +148,7 @@ struct InviteCard: View {
                 }
                 .buttonStyle(.himatchPrimary)
                 .disabled(selection.missingItem != nil)
+                .id(Self.inviteButtonID)
             }
         }
         .himatchCard()

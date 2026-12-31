@@ -311,12 +311,13 @@ kiro:
   - 実装と完了条件は notification タスク3.6に従う。
   - _Requirements: 15.7_
   - _Boundary: MainTabView, AppFeature, FirstMatchRecord_
-- [ ] 12.12 「なにする」を自由に書けるようにし、会い方の必須操作を減らす
+- [x] 12.12 「なにする」を自由に書けるようにし、会い方の必須操作を減らす
   - `InvitationComposerFeature` の `activityText`、定型カテゴリの選択肢、エリアの初期値「あとで相談」、画面の順の変更と、返事・送信結果・詳細・一覧での内容の表示を実装する。
   - 完了条件：Reducer と Adapter のテストが通り、Simulator で入力・送信・表示とキーボード表示中の送信ボタンを確認する。
   - _Requirements: 5.1, 5.4, 5.6_
   - _Boundary: InvitationComposerFeature, InvitationComposerView, InvitationReplyView, InvitationSentView, BackendHostingAdapter_
   - _Depends: backend-hosting 6_
+  - 完了（2026-12-31）: CI の全テストと、iPhone 18 Pro / iOS 27.2 の Simulator のデモで、入力・41文字の停止・送信・各画面の表示を確かめた。届いた側の自由な内容の表示は、デモのデータが定型カテゴリだけのため未確認。
 - [ ] 12.7 ビルド・テスト・Simulator での確認を行う
   - Debug と Release のビルド、全 Swift Testing、Simulator でのデモ一巡（登録前画面、誘うカードの「合いそう」とヒントの時間候補、ヒントから送信、参加OKの受け取り、予定タブ、設定シートの通知の区分、友達プロフィール）、最大の Dynamic Type と VoiceOver の読み上げを確認する。
   - 再評価で未完了に戻したタスク（4.2、7、10.2、11.4、11.6、11.7、11.11）の受け入れ条件がこの確認で満たされたら、それぞれを完了に戻す。
@@ -340,3 +341,9 @@ kiro:
   - _Requirements: 7.1, 7.8, 7.9, 7.11_
   - _Boundary: ReplyChoicePolicy, InvitationReplyFeature, InvitationReplyView, SystemActionService_
   - _Depends: 12.12, backend-hosting 7_
+- [ ] 12.14 誘う操作と選択肢が隠れる・欠ける問題を直す
+  - ホームで友達と時間が選ばれたら誘うボタンを見える位置へ動かす。作成画面では「なにする」の入力中に下部の説明を省き、会い方の選択肢を折り返す。
+  - 完了条件：Simulator で、友達と時間の選択後（ヒントからの選択を含む）の誘うボタン、キーボード表示中の選択肢、最大の文字サイズの会い方を確認する。
+  - _Requirements: 4.12, 5.11, 11.5_
+  - _Boundary: HomeView, HomeSectionViews, InvitationComposerView_
+  - _Depends: 12.12_
