@@ -2,8 +2,8 @@ import AppIntents
 import Foundation
 
 enum SystemActionIntentText {
-    static func conditions(mode: HostingMode?, category: ActivityCategory?, area: HostingArea?) -> String {
-        var values = [mode?.rawValue ?? "", category?.rawValue ?? "カテゴリ指定なし"]
+    static func conditions(mode: HostingMode?, category: ActivityCategory?, area: HostingArea?, activity: String? = nil) -> String {
+        var values = [mode?.rawValue ?? "", activity ?? category?.rawValue ?? "カテゴリ指定なし"]
         if mode == .offline { values.append(area?.rawValue ?? "あとで相談") }
         return values.filter { !$0.isEmpty }.joined(separator: "、")
     }
@@ -17,7 +17,7 @@ enum SystemActionIntentText {
     static func confirmation(_ prepared: PreparedSystemAction, friends: [FriendEntity]) -> String {
         let input = prepared.input
         let dates = input.start.flatMap { start in input.end.map { interval(start: start, end: $0, timeZoneIdentifier: input.timeZoneIdentifier) } } ?? "選択した日時"
-        let conditions = conditions(mode: input.mode, category: input.category, area: input.area)
+        let conditions = conditions(mode: input.mode, category: input.category, area: input.area, activity: input.activity)
         if input.kind == .cancelHosting { return "\(dates)、\(conditions)の募集を取り消しますか？" }
         return "\(dates)、\(conditions)で、\(friends.map(\.nickname).joined(separator: "、"))の全員に招待を送りますか？"
     }

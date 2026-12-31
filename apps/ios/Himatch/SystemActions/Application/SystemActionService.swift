@@ -56,6 +56,7 @@ actor SystemActionService {
             input.mode = hosting.mode
             input.area = hosting.area
             input.category = hosting.category
+            input.activity = hosting.activity
             version = hosting.version
         } else {
             guard let start = input.start, let end = input.end,

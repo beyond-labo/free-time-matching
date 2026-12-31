@@ -55,10 +55,11 @@ struct OwnedHostingEntity: AppEntity {
     var mode: HostingMode
     var category: ActivityCategory?
     var area: HostingArea?
+    var activity: String? = nil
     var id: String { SystemActionEntityID.make(owner: ownerUserID, target: hostingID) }
     var displayRepresentation: DisplayRepresentation {
         DisplayRepresentation(title: "\(SystemActionIntentText.interval(start: start, end: end))",
-                              subtitle: "\(SystemActionIntentText.conditions(mode: mode, category: category, area: area))")
+                              subtitle: "\(SystemActionIntentText.conditions(mode: mode, category: category, area: area, activity: activity))")
     }
 }
 
@@ -67,7 +68,7 @@ struct OwnedHostingEntityQuery: EntityStringQuery {
         hostings.filter { $0.isHostedByMe && $0.status == .recruiting }.map {
             OwnedHostingEntity(ownerUserID: ownerUserID, hostingID: $0.id,
                                start: $0.candidateRange.start, end: $0.candidateRange.end,
-                               mode: $0.mode, category: $0.category, area: $0.area)
+                               mode: $0.mode, category: $0.category, area: $0.area, activity: $0.activity)
         }
     }
     func entities(for identifiers: [String]) async throws -> [OwnedHostingEntity] {
@@ -78,7 +79,7 @@ struct OwnedHostingEntityQuery: EntityStringQuery {
         try await suggestedEntities().filter {
             SystemActionIntentText.interval(start: $0.start, end: $0.end).localizedCaseInsensitiveContains(string)
                 || $0.mode.rawValue.localizedCaseInsensitiveContains(string)
-                || ($0.category?.rawValue.localizedCaseInsensitiveContains(string) ?? false)
+                || (($0.activity ?? $0.category?.rawValue)?.localizedCaseInsensitiveContains(string) ?? false)
         }
     }
     func suggestedEntities() async throws -> [OwnedHostingEntity] {

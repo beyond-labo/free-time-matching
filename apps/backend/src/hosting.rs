@@ -1,5 +1,6 @@
 use crate::*;
 use std::collections::BTreeSet;
+use unicode_segmentation::UnicodeSegmentation;
 
 const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
 
@@ -49,6 +50,28 @@ fn operation(input: &Value) -> Result<&str> {
 }
 fn valid_category(value: &Value) -> bool {
     value.is_null() || matches!(value.as_str(), Some("game" | "meal" | "call" | "work"))
+}
+/// ホストが自由に書く内容。表示に使う40文字の上限は iOS と同じく書記素で数える。
+fn activity(input: &Value) -> Result<Option<&str>> {
+    let raw = match &input["activity"] {
+        Value::Null => return Ok(None),
+        value => value
+            .as_str()
+            .ok_or_else(|| bad("内容を確認してください。"))?
+            .trim(),
+    };
+    if !input["category"].is_null() {
+        return Err(bad("内容とカテゴリは同時に指定できません。"));
+    }
+    if !(1..=40).contains(&raw.graphemes(true).take(41).count())
+        || raw.chars().any(char::is_control)
+    {
+        return Err(bad("内容は1〜40文字で入力してください。"));
+    }
+    if nickname::is_offensive(raw) {
+        return Err(bad("不適切な言葉が含まれるため、この内容は使えません。"));
+    }
+    Ok(Some(raw))
 }
 fn valid_area(value: &Value) -> bool {
     matches!(
@@ -140,6 +163,9 @@ fn create(input: &Value) -> Result<Value> {
         "p_availability_category":metadata["category"],"p_availability_visibility":metadata["visibility"],
         "p_operation_id":operation(input)?
     });
+    if let Some(activity) = activity(input)? {
+        args["p_activity"] = json!(activity);
+    }
     // Absence leaves the RPC default and idempotency payload unchanged.
     if let Some(origin) = input.get("origin") {
         if origin != "hint" {
@@ -217,6 +243,7 @@ fn project(row: &Value) -> Result<Value> {
         || !(row["area"].is_null() || valid_area(&row["area"]))
         || row.get("category").is_none()
         || !valid_category(&row["category"])
+        || !(row["activity"].is_null() || row["activity"].is_string())
     {
         return Err(unavailable());
     }
@@ -224,6 +251,7 @@ fn project(row: &Value) -> Result<Value> {
         "start":row["start"].as_str().ok_or_else(unavailable)?,
         "end":row["end"].as_str().ok_or_else(unavailable)?,
         "mode":row["mode"],"area":row["area"],"category":row["category"],
+        "activity":row["activity"],
         "status":row["status"],"version":version(&row["version"])?});
     let own = &row["myInvitation"];
     if !own.is_null() {
@@ -305,7 +333,7 @@ mod tests {
     }
     fn host_view() -> Value {
         json!({"id":ID,"start":START,"end":END,"mode":"online","area":null,
-            "category":"game","status":"open","version":1,"acceptedParticipants":[]})
+            "category":"game","activity":null,"status":"open","version":1,"acceptedParticipants":[]})
     }
     fn person() -> Value {
         json!({"userId":FRIEND,"nickname":"友達","presetIconKey":"sun.max.fill"})
@@ -364,6 +392,39 @@ mod tests {
             );
         }
         assert!(io.calls.borrow().is_empty());
+    }
+    #[test]
+    fn free_text_activity_is_trimmed_saved_and_shown() {
+        let mut data = input();
+        data["category"] = Value::Null;
+        data["activity"] = json!(" 新しいボドゲ🎲 ");
+        let mut row = host_view();
+        row["category"] = Value::Null;
+        row["activity"] = json!("新しいボドゲ🎲");
+        let io = Mock::new(vec![Ok(row.clone())]);
+        let result = run(handle(&io, &request("POST", "", data), &["hostings"])).unwrap();
+        assert_eq!(result, json!({"hosting":row}));
+        assert_eq!(
+            io.calls.borrow()[0].1["body"]["p_activity"],
+            "新しいボドゲ🎲"
+        );
+    }
+    #[test]
+    fn activity_limits_are_checked_before_writing() {
+        let with = |value: Value| activity(&json!({"activity":value})).is_ok();
+        assert!(with(json!("あ".repeat(40))) && with(json!("👨‍👩‍👧".repeat(40))));
+        assert!(with(json!("文化祭の運営")) && with(Value::Null));
+        for value in [
+            json!("あ".repeat(41)),
+            json!(""),
+            json!("  "),
+            json!("映画\nご飯"),
+            json!("死ね"),
+            json!(1),
+        ] {
+            assert!(!with(value.clone()), "{value}");
+        }
+        assert!(activity(&json!({"activity":"映画","category":"game"})).is_err());
     }
     #[test]
     fn only_distinct_friend_targets_are_allowed() {

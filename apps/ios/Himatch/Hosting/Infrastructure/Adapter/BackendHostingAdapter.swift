@@ -15,6 +15,7 @@ final class BackendHostingAdapter: @unchecked Sendable {
         let operationId: UUID
         /// Omitted for ordinary hostings, as older clients send them.
         var origin: String? = nil
+        var activity: String? = nil
     }
     struct AvailabilityMetadata: Encodable { let category: String?; let visibility: String }
     struct ResponseInput: Encodable {
@@ -33,7 +34,7 @@ final class BackendHostingAdapter: @unchecked Sendable {
         let status: HostingInvitation.Status; let version: Int; let intervals: [IntervalPayload]?
     }
     private struct HostingPayload: Decodable {
-        let id: UUID; let start: Date; let end: Date; let mode: String; let area: String?; let category: String?
+        let id: UUID; let start: Date; let end: Date; let mode: String; let area: String?; let category: String?; let activity: String?
         let status: String; let version: Int; let acceptedParticipants: [ParticipantPayload]?; let myInvitation: InvitationPayload?
         let host: HostPayload?
     }
@@ -81,7 +82,8 @@ final class BackendHostingAdapter: @unchecked Sendable {
                 visibility: (draft.availabilityMetadata?.visibility ?? draft.availabilityVisibility ?? .privateUntilAccepted).rawValue
             ),
             operationId: operationID,
-            origin: draft.origin == .hint ? "hint" : nil
+            origin: draft.origin == .hint ? "hint" : nil,
+            activity: draft.activity
         ))
         let data = try await responseData(for: request)
         return try Self.map(decoder.decode(HostingResponse.self, from: data).hosting)
@@ -161,7 +163,8 @@ final class BackendHostingAdapter: @unchecked Sendable {
             candidateRange: TimeIntervalRange(id: value.id, start: value.start, end: value.end),
             requiredDuration: value.end.timeIntervalSince(value.start), friends: [], participants: participants,
             status: status, version: value.version, myInvitation: invitation, isHostedByMe: invitation == nil,
-            host: value.host.map { FriendProfile(id: $0.userId, displayName: $0.nickname, icon: $0.presetIconKey) }
+            host: value.host.map { FriendProfile(id: $0.userId, displayName: $0.nickname, icon: $0.presetIconKey) },
+            activity: value.activity
         )
     }
     private static func modeValue(_ value: HostingMode) -> String { value == .online ? "online" : "offline" }

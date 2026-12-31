@@ -40,7 +40,7 @@ Hosting は募集と受信者別の回答を所有する。Worker は JWT を検
 
 `apps/backend/src/router.rs` が JWT 検証とステータス選択を担当する。`src/hosting.rs` は候補時間・招待先・操作ID・回答を検証し、`Io` を介して本人 JWT 付きで `hosting_create`、`hosting_snapshot`、`hosting_get`、`hosting_respond`、`hosting_cancel` を呼ぶ。公開項目だけを組み直し、受信者の `myInvitation` がある場合は他の参加者を応答へ含めない。入力制約違反は400、権限のない対象は404、更新競合は409とする。
 
-- `POST /v1/hostings` は `{ start, end, mode, area?, category?, targets: [{type:"friend",id}], availabilityMetadata: {category,visibility}, origin?: "hint", operationId }` を受ける。`origin` がなければ通常のお誘い（`manual`）とし、`hint` 以外の値は入力エラーにする（Requirement 8.1、8.3）。返却は `{ hosting }` で、募集ID、状態、候補区間、versionを含む。回答期限は候補開始時刻 `start` から導く。本人暇の更新結果は別レスポンスへ含めず、iOS が作成成功後に暇一覧を再取得する。
+- `POST /v1/hostings` は `{ start, end, mode, area?, category?, activity?, targets: [{type:"friend",id}], availabilityMetadata: {category,visibility}, origin?: "hint", operationId }` を受ける。`origin` がなければ通常のお誘い（`manual`）とし、`hint` 以外の値は入力エラーにする（Requirement 8.1、8.3）。返却は `{ hosting }` で、募集ID、状態、候補区間、versionを含む。回答期限は候補開始時刻 `start` から導く。本人暇の更新結果は別レスポンスへ含めず、iOS が作成成功後に暇一覧を再取得する。
 - `GET /v1/hostings` と `GET /v1/hostings/{id}` は本人の役割に応じた投影を返す。ホスト向けは参加OK回答だけ、受信者向けは本人の回答だけを含む。
 - `PUT /v1/hostings/{id}/response` は `{status, intervals, operationId, expectedVersion}`、`POST /v1/hostings/{id}/cancel` は `{operationId, expectedVersion}` を受ける。状態変更は DB が判定する。
 - `targets` の variant は現時点で friend のみ。将来 group を追加するときはサーバーが認可して個人へ展開し、一意な招待先へ正規化する。
@@ -51,6 +51,12 @@ Hosting は募集と受信者別の回答を所有する。Worker は JWT を検
 - 作成RPCは本人行を直列化し、Availability の `availability_union_interval` を同一トランザクションで呼ぶ。友達関係の全件検証後に募集と招待を保存し、失敗時は全体をロールバックする。
 - RLSとRPCの本人判定を重ねる。ホスト投影は参加OK以外の受信者行を返さず、未回答・辞退・友達の暇を推測できる件数も返さない。
 - 募集の有効期限は候補開始とし、読取時にも期限切れとして扱う。募集中の候補に触れる Availability 減算はDBで拒否する。
+
+## 自由に書いた内容
+
+- `public.hostings.activity`（text、null 可）に保存する。制約で `category` と同時に入らないようにする。DB の上限400は保存量の歯止めで、利用者への40文字の上限は `src/hosting.rs` の `activity` が書記素で数える（Requirement 9.1、9.2）。
+- `hosting_create` の末尾の任意の引数 `p_activity` で受け、指定があるときだけ再送の payload に加える（9.4）。`private.hosting_projection` がホストと招待された人の両方へ `activity` を返す（9.1）。
+- 不適切な語は `src/nickname.rs` の `is_offensive` で調べる。表示名の `is_rejected` は、これに運営を装う語の検査を加えたものである（9.3）。
 
 ## ヒント由来の記録
 

@@ -39,8 +39,8 @@ struct InvitationComposerFeature {
     enum MissingItem: Equatable, Sendable {
         case friends
         case time
+        case activityTooLong
         case mode
-        case area
         case availabilityMetadata
 
         var message: String {
@@ -48,7 +48,7 @@ struct InvitationComposerFeature {
             case .friends: "誘う友達を選んでください"
             case .time: "いつにするか選んでください"
             case .mode: "オンラインか会うかを選んでください"
-            case .area: "会うエリアを選んでください"
+            case .activityTooLong: "なにするは\(ActivityText.limit)文字までで入力してください"
             case .availabilityMetadata: "重なるあなたの暇の設定を選んでください"
             }
         }
@@ -77,7 +77,8 @@ struct InvitationComposerFeature {
         var selectedFriendIDs: Set<UUID> = []
         var mode: HostingMode?
         var area: HostingArea?
-        var category: ActivityCategory?
+        /// 「なにする」 as typed. A preset chip fills in its own name.
+        var activityText = ""
         var availability: [AvailabilitySlot]
         var availabilityMetadata = HostingAvailabilityMetadata(category: nil, visibility: .privateUntilAccepted)
         var availabilityConflict: AvailabilityConflict?
@@ -101,7 +102,7 @@ struct InvitationComposerFeature {
             self.now = now
             self.operationID = operationID
             self.mode = lastMeeting?.mode
-            self.area = lastMeeting?.mode == .offline ? lastMeeting?.area : nil
+            self.area = lastMeeting?.mode == .offline ? lastMeeting?.area ?? .discussLater : nil
             switch start {
             case .blank, .customTime:
                 break
@@ -129,11 +130,14 @@ struct InvitationComposerFeature {
         var missingItem: MissingItem? {
             if selectedFriendIDs.isEmpty { return .friends }
             if range == nil { return .time }
-            guard let mode else { return .mode }
-            if mode == .offline, area == nil { return .area }
+            if ActivityText.isTooLong(activityText) { return .activityTooLong }
+            if mode == nil { return .mode }
             if let availabilityConflict, availabilityConflict.chosen == nil { return .availabilityMetadata }
             return nil
         }
+
+        /// The chip that matches the text.
+        var category: ActivityCategory? { ActivityText.category(activityText) }
 
         /// The time is still exactly the hint candidate it was opened or picked with.
         var sendsHintTime: Bool {
@@ -193,6 +197,7 @@ struct InvitationComposerFeature {
         case allFriendsToggled
         case modeSelected(HostingMode)
         case areaSelected(HostingArea)
+        case activityChanged(String)
         case categoryToggled(ActivityCategory)
         case availabilityMetadataChosen(ActivityCategory?, AvailabilityVisibility)
         case submitTapped
@@ -273,15 +278,22 @@ struct InvitationComposerFeature {
 
             case let .modeSelected(mode):
                 state.mode = mode
-                if mode == .online { state.area = nil }
+                // 「あとで相談」 is enough to send; a known area is one more tap (5.4).
+                state.area = mode == .online ? nil : state.area ?? .discussLater
                 return changed(&state, resolve: false)
 
             case let .areaSelected(area):
                 state.area = area
                 return changed(&state, resolve: false)
 
+            case let .activityChanged(text):
+                // The text field also reports focus changes without an edit.
+                guard text != state.activityText else { return .none }
+                state.activityText = text
+                return changed(&state, resolve: false)
+
             case let .categoryToggled(category):
-                state.category = state.category == category ? nil : category
+                state.activityText = state.category == category ? "" : category.rawValue
                 return changed(&state, resolve: false)
 
             case let .availabilityMetadataChosen(category, visibility):
@@ -305,7 +317,8 @@ struct InvitationComposerFeature {
                     availabilityCategory: state.availabilityMetadata.category,
                     availabilityVisibility: state.availabilityMetadata.visibility,
                     operationID: state.operationID,
-                    origin: state.sendsHintTime ? .hint : .manual
+                    origin: state.sendsHintTime ? .hint : .manual,
+                    activity: ActivityText.custom(state.activityText)
                 )
                 return .send(.delegate(.submit(draft)))
 

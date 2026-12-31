@@ -28,6 +28,9 @@ sources:
   - id: user-home-old-base
     resource: conversation://2026-12-05/home-old-base
     title: 旧ベースのホームの見直しを採用し、自動提案をホームの外に置き、友達別の許可を選択画面にする決定
+  - id: user-free-activity
+    resource: conversation://2026-12-31/invite-activity-text
+    title: 遊ぶ内容を自由に決めたいというフィードバックへの対応の依頼
 kiro:
   depends_on:
     - .kiro/steering/product.md
@@ -102,12 +105,12 @@ kiro:
 ### Requirement 5: お誘いの作成入力
 **Objective:** As a ホスト, I want 必要なことだけ決めて送りたい, so that 内部の設定項目に迷わずお誘いを送れる
 #### Acceptance Criteria
-1. The iOS app shall お誘い作成画面を「だれと」「いつ」「会い方」「なにする（任意）」の順に1画面で構成し、誘うカードから開いた場合は選んだ友達と時間を要約して表示し、その場で変更できるようにする
+1. The iOS app shall お誘い作成画面を「だれと」「いつ」「なにする（任意）」「会い方」の順に1画面で構成し、誘うカードから開いた場合は選んだ友達と時間を要約して表示し、その場で変更できるようにする
 2. The iOS app shall 「いつ」で時間候補と、今後14日の日付・15分単位の開始と終了の選択を提供し、選んだ日時を文で表示する
 3. The iOS app shall 「だれと」で承認済み友達を個別に選択・解除でき、全員の選択と解除を1回の操作で行えるようにする
-4. The iOS app shall 「会い方」でオンラインと会うを選ばせ、会うを選んだときだけ定義済みエリアまたは「あとで相談」を選ばせる
+4. The iOS app shall 「会い方」でオンラインと会うを選ばせ、会うを選んだときだけ定義済みエリアまたは「あとで相談」を選べるようにする。エリアの初期値は「あとで相談」とし、選び直さなくても送れるようにする
 5. The iOS app shall 初回の会い方を未選択にし、2回目以降は本人が前回送ったお誘いの会い方とエリアを初期値にする
-6. The iOS app shall カテゴリを任意とし、未選択のまま送れるようにする
+6. The iOS app shall 「なにする」に遊ぶ内容を自由に書ける1行の入力欄を置き、定型カテゴリは押すと入力欄に入る選択肢として添える。内容は任意とし、空のまま送れるようにする。40文字を超える間は送信を無効にして理由を表示する[^user-free-activity]
 7. The iOS app shall 本人の暇へ追加される範囲のカテゴリと公開設定の入力を常時表示せず、新しく追加される範囲を未選択カテゴリとする
 8. If 候補範囲がカテゴリの異なる既存の暇と重なるまたは接する, the iOS app shall 統合後の暇のカテゴリを送信前に選ばせ、選ぶまで送信を無効にする。公開設定は選ばせない（[ios-availability](../ios-availability/requirements.md) Requirement 3.2）
 9. While 必須項目が不足している, the iOS app shall 送信ボタンを無効にし、不足している項目を文で表示する
@@ -202,6 +205,7 @@ kiro:
 6. While 通知を勧める条件を満たしている, the iOS app shall ホームの区分の上に、通知を勧めるカードを表示する（[notification](../notification/requirements.md) Requirement 6.8、6.9）[^issue-35]
 7. When 新規登録またはログインの直後にメイン画面を表示した, the iOS app shall [notification](../notification/requirements.md) Requirement 6.11 の条件で、通知を勧めるモーダルをどのタブの上にも表示できるようにする
 
+[^user-free-activity]: 2026-12-31 の依頼。TestFlight 版への「誘うまでの導線と成功率が悪そう。遊ぶ内容を自由に決めたい」というフィードバックへの対応。
 [^issue-35]: 2026-12-25 にユーザーが着手を許可した issue #35。
 [^user-first-match]: 2026-11-08 の依頼。体験の軸は現行仕様のまま画面と動線を洗練し、動線プロトタイプ → 仕様 → 実装の順で進め、壊れているデモは改善と一緒に直す、と決定した。
 [^prototype-first-match]: 2台の端末で起動から参加OKまでを操作できる HTML プロトタイプ。要件の表示順と入力構成の元にした。

@@ -26,8 +26,8 @@ struct InvitationSentView: View {
                     VStack(alignment: .leading, spacing: HimatchSpacing.xs) {
                         LabeledContent("いつ", value: AvailabilityFormatting.friendlyRange(invitation.candidateRange, calendar: calendar, now: now))
                         LabeledContent("会い方", value: invitation.meetingDescription)
-                        if let category = invitation.category {
-                            LabeledContent("なにする", value: category.rawValue)
+                        if let activity = invitation.activityTitle {
+                            LabeledContent("なにする", value: activity)
                         }
                     }
                     .himatchCard()
@@ -62,8 +62,8 @@ extension Hosting {
         }
     }
 
-    /// "ご飯・会う（渋谷）"
+    /// "ご飯・会う（渋谷）" / "新しいボドゲ・オンライン"
     var summary: String {
-        [category?.rawValue, meetingDescription].compactMap { $0 }.joined(separator: "・")
+        [activityTitle, meetingDescription].compactMap { $0 }.joined(separator: "・")
     }
 }

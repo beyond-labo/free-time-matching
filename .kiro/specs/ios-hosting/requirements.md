@@ -7,6 +7,9 @@ sources:
   - id: user-ios-first-release
     resource: conversation://2026-09-20/ios-first-release
     title: iOS 初版の必要要件・画面仕様案
+  - id: user-free-activity
+    resource: conversation://2026-12-31/invite-activity-text
+    title: 遊ぶ内容を自由に決めたいというフィードバックへの対応の依頼
 kiro:
   depends_on:
     - .kiro/specs/ios-first-match-flow/requirements.md
@@ -27,7 +30,7 @@ kiro:
 ## Boundary Context
 
 - **In scope**: 募集作成、実Backend招待・回答・取消の iOS 状態、受信箱、お誘いが届いたことの iOS へのプッシュ通知、漏えいしないレスポンス表示。
-- **Out of scope**: 予定の最終確定・離脱、常時マッチング、お誘いの受信以外のプッシュ通知（返事・取消・期限切れ）、アプリアイコンのバッジ、Android の通知、自由投稿、場所・URL。
+- **Out of scope**: 予定の最終確定・離脱、常時マッチング、お誘いの受信以外のプッシュ通知（返事・取消・期限切れ）、アプリアイコンのバッジ、Android の通知、お誘いの内容以外の自由投稿、場所・URL。
 - **Adjacent expectations**: Availability と Friendship を参照し、Safety のブロック結果を確定前契約で再確認する。
 
 ## Requirements
@@ -39,7 +42,7 @@ kiro:
 #### Acceptance Criteria
 
 1. The iOS app shall [ios-first-match-flow](../ios-first-match-flow/requirements.md) のホームの誘うカード（選んだ友達と時間候補またはほかの日時）、予定タブの暇の「この時間で誘う」、カレンダーの選択範囲、友達一覧・友達プロフィールから作成画面へ進み、日時・友達・会い方を確認してお誘いを作成する。作成画面の構成と入力の初期値は同仕様の Requirement 4・5 に従う
-2. The iOS app shall 会い方（オンライン／会う。内部値はオンライン／オフライン）、任意の定型カテゴリ、今後14日内の15分単位の候補区間、承認済み友達を指定できるようにし、会うでは定義済みエリアまたは「あとで相談」を選べるようにする。会い方は初回未選択、2回目以降は本人の前回値を初期値にする
+2. The iOS app shall 会い方（オンライン／会う。内部値はオンライン／オフライン）、任意の内容（自由な1行または定型カテゴリ[^user-free-activity]）、今後14日内の15分単位の候補区間、承認済み友達を指定できるようにし、会うでは定義済みエリアまたは「あとで相談」を選べるようにする。会い方は初回未選択、2回目以降は本人の前回値を初期値にする
 3. The iOS app shall 必要時間の入力を求めず、選択した候補区間をそのまま送る
 4. If ホストの暇が候補区間の全部または一部にない, the iOS app shall 募集開始と同じ成功・失敗単位で本人の暇へOR登録する
 5. When 募集開始を確認した, the iOS app shall 選んだ承認済み友達全員へ相手の暇登録の有無に関係なく招待することを説明する
@@ -64,7 +67,7 @@ kiro:
 
 #### Acceptance Criteria
 
-1. When 未回答の招待を開いた, the iOS app shall 主催者、開催形態、カテゴリ、自分が回答可能な候補時間、候補開始時刻から導出した具体的な回答期限を表示する
+1. When 未回答の招待を開いた, the iOS app shall 主催者、開催形態、内容、自分が回答可能な候補時間、候補開始時刻から導出した具体的な回答期限を表示する
 2. The iOS app shall 候補を初期選択せず、利用者が選んだ時間だけを回答として送る
 3. Before 参加 OK を送る, the iOS app shall 選択時間と表示名が主催者へ伝わり確定後は参加者へ表示されることを説明する
 4. While 募集中である, the iOS app shall 回答時間の変更と回答撤回を許可する
@@ -99,7 +102,7 @@ kiro:
 3. If 退会、ブロック、期限切れ、権限喪失で操作できない, the iOS app shall 機密情報を表示せず必要最小限の理由を示す
 4. The iOS app shall Push を主要状態の正本にせず、拒否されても回答まで進める
 5. When 承認済みの友達が自分を宛先に含むお誘いを作成した, the system shall 招待された人ごとに、その人が通知を有効にした iOS 端末へプッシュ通知を1回配信する。配信の失敗・拒否・端末の未登録があっても、お誘いの作成結果と受信箱・ホームの表示を変えない（[backend-hosting](../backend-hosting/requirements.md) Requirement 7）
-6. The system shall お誘いのプッシュ通知の本文にホスト名、候補日時、会い方、カテゴリ、エリアを含めず、新しいお誘いが届いたことだけを伝える
+6. The system shall お誘いのプッシュ通知の本文にホスト名、候補日時、会い方、内容、エリアを含めず、新しいお誘いが届いたことだけを伝える
 7. When お誘いのプッシュ通知を開いた, the iOS app shall 6.2 に従って認証と最新状態を確認してからお知らせを開き、取消・期限切れ・権限を失ったお誘いには返事の操作を出さない
 8. The iOS app shall お誘いのプッシュ通知の有効化・停止を、設定シートの通知の区分の端末単位の設定（[notification](../notification/requirements.md) Requirement 6）で扱い、お誘い専用の許可設定を追加しない
 
@@ -113,3 +116,5 @@ kiro:
 2. While 操作を送信中である, the iOS app shall 同じ主操作の重複送信を防ぐ
 3. If transport の結果が不明である, the iOS app shall 同じ operationID で状態照会または再試行する
 4. The iOS app shall Prototype Adapter の結果をサーバー認可、漏えい防止、同時実行の合格証拠として扱わない
+
+[^user-free-activity]: 2026-12-31 の依頼。保存と検証の契約は [backend-hosting](../backend-hosting/requirements.md) Requirement 9 に従う。

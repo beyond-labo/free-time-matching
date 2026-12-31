@@ -61,8 +61,14 @@ struct InvitationReplyView: View {
                 IconAvatar(systemImage: invitation.host?.icon ?? "person.fill", size: 40, tint: HimatchColor.hosting)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(hostName)さんから").font(HimatchFont.cardTitle)
-                    Text(invitation.summary).font(HimatchFont.supporting).foregroundStyle(.secondary)
+                    Text(invitation.meetingDescription).font(HimatchFont.supporting).foregroundStyle(.secondary)
                 }
+            }
+            if let activity = invitation.activityTitle {
+                Text(activity)
+                    .font(HimatchFont.sectionTitle)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel("なにする \(activity)")
             }
             Text(AvailabilityFormatting.friendlyRange(invitation.candidateRange, calendar: calendar, now: store.now))
                 .font(HimatchFont.emphasizedValue)
