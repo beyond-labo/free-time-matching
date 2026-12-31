@@ -119,6 +119,9 @@ struct HomeView: View {
         }
     }
 
+    /// A longer name is truncated; otherwise the toolbar folds 設定 and お知らせ into 「…」.
+    private static let profileNameMaxWidth: CGFloat = 96
+
     /// The user's own icon and name open 設定 (13.1).
     private func profileButton(_ snapshot: AppSnapshot) -> some View {
         Button { store.send(.showSettings(true)) } label: {
@@ -126,7 +129,9 @@ struct HomeView: View {
                 ProfileAvatar(iconKey: snapshot.profileIcon, size: 30)
                     // Flattened, because the toolbar's glass brightens the icon's color in dark mode.
                     .drawingGroup()
-                Text(snapshot.profileName).font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary).lineLimit(1)
+                WidthLimit(maxWidth: Self.profileNameMaxWidth) {
+                    Text(snapshot.profileName).font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary).lineLimit(1)
+                }
             }
             .frame(minHeight: HimatchMetrics.minTapTarget)
         }

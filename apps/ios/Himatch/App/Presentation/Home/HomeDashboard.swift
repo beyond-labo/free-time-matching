@@ -58,7 +58,8 @@ struct HomeDashboard: Equatable {
 
         let ownOpen = openInvitations(snapshot)
         if snapshot.friends.isEmpty {
-            sections.append(.connectFriends(codeShared: record.inviteCodeShared))
+            // An arrived request already stands in 「やること」, so there is nothing left to wait for (3.2).
+            sections.append(.connectFriends(codeShared: record.inviteCodeShared && incoming.isEmpty))
         } else {
             // Hints only show here and never add to the notice count (invitation-hints 4.1, 4.5).
             sections.append(.invite(
