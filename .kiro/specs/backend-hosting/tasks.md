@@ -56,3 +56,19 @@ kiro:
   - _Requirements: 8.1, 8.2, 8.3_
   - _Boundary: HostingData, HostingApi_
   - _Depends: 1_
+
+- [x] 6. 自由に書いた内容を保存して返す
+  - migration `202612310001_hosting_activity.sql`、`src/hosting.rs` の検証と投影、`src/nickname.rs` の語の一覧の分割を行う。
+  - 完了条件: pgTAP で保存・両者への投影・再送・排他制約を、Rust のテストで文字数・制御文字・不適切な語・カテゴリとの排他を確認する。
+  - 検証（2026-12-31）: Rust のテスト61件と、素の PostgreSQL 16 に全 migration を適用した pgTAP（`hosting_activity.test.sql` 13件と既存の全テスト）が通った。STG は未実施。
+  - _Requirements: 2.1, 3.2, 9.1, 9.2, 9.3, 9.4_
+  - _Boundary: HostingData, HostingApi_
+  - _Depends: 1, 5_
+
+- [x] 7. 回答期限を候補の終了時刻にする
+  - migration `202612310002_hosting_reply_until_end.sql` で、投影の状態、回答、取消、募集中の暇の保護の判定を開始時刻から終了時刻へ変える。終わった区間の参加OKを拒否する。
+  - 完了条件: pgTAP で、開始後の回答・撤回・取消・暇の保護と、終了後の期限切れを確認する。
+  - 検証（2026-12-31）: 素の PostgreSQL 16 に全 migration を適用した pgTAP（`hosting_reply_until_end.test.sql` 14件と既存の全テスト）が通った。STG は未実施。
+  - _Requirements: 2.3, 3.2, 4.4, 4.6, 5.1_
+  - _Boundary: HostingData_
+  - _Depends: 6_

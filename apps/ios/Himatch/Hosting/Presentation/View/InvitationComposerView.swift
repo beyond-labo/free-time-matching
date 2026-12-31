@@ -1,7 +1,7 @@
 import ComposableArchitecture
 import SwiftUI
 
-/// 「友達を誘う」: だれと・いつ・会い方・なにする on one screen, with the send button fixed at the bottom (5.1–5.11).
+/// 「友達を誘う」: だれと・いつ・なにする・会い方 on one screen, with the send button fixed at the bottom (5.1–5.11).
 /// Opened from Home's invite card, the chosen friends and time start folded into one summary card.
 struct InvitationComposerView: View {
     @Bindable var store: StoreOf<InvitationComposerFeature>
@@ -14,12 +14,13 @@ struct InvitationComposerView: View {
                     if let summary = store.summary { summaryCard(summary) }
                     if !(store.summary?.showsWho ?? false) { whoSection }
                     if !(store.summary?.showsWhen ?? false) { whenSection }
-                    meetingSection
                     whatSection
+                    meetingSection
                     if store.availabilityConflict != nil { conflictSection }
                 }
                 .padding(HimatchSpacing.m)
             }
+            .scrollDismissesKeyboard(.interactively)
             .background(HimatchColor.background)
             .safeAreaInset(edge: .bottom) { footer }
             .navigationTitle("友達を誘う")
@@ -182,7 +183,7 @@ struct InvitationComposerView: View {
         .himatchCard()
     }
 
-    // MARK: 会い方・なにする
+    // MARK: なにする・会い方
 
     private var meetingSection: some View {
         VStack(alignment: .leading, spacing: HimatchSpacing.s) {
@@ -210,6 +211,20 @@ struct InvitationComposerView: View {
     private var whatSection: some View {
         VStack(alignment: .leading, spacing: HimatchSpacing.s) {
             SectionHeader("なにする", subtitle: "任意")
+            TextField(
+                "例：新しいボドゲ、映画、カフェ",
+                text: Binding(get: { store.activityText }, set: { store.send(.activityChanged($0)) })
+            )
+            .submitLabel(.done)
+            .padding(.horizontal, HimatchSpacing.s)
+            .frame(minHeight: HimatchMetrics.minTapTarget)
+            .background(RoundedRectangle(cornerRadius: HimatchRadius.control, style: .continuous).fill(HimatchColor.elevatedSurface))
+            .overlay(RoundedRectangle(cornerRadius: HimatchRadius.control, style: .continuous).strokeBorder(HimatchColor.separator, lineWidth: 1))
+            .accessibilityLabel("なにする")
+            if ActivityText.isTooLong(store.activityText) {
+                Text("\(ActivityText.normalized(store.activityText).count)/\(ActivityText.limit)文字")
+                    .font(HimatchFont.caption).foregroundStyle(HimatchColor.danger)
+            }
             FlowLayout(spacing: HimatchSpacing.xs) {
                 ForEach(ActivityCategory.allCases, id: \.self) { category in
                     SelectableChip(title: category.rawValue, systemImage: category.systemImage, isSelected: store.category == category) {

@@ -21,7 +21,8 @@ select r.id as report_id,
        r.reporter_id,
        h.start_at at time zone 'Asia/Tokyo' as hosting_start,
        h.mode as hosting_mode,
-       h.category as hosting_category
+       h.category as hosting_category,
+       h.activity as hosting_activity
 from private.safety_reports r
 left join public.user_profiles target on target.user_id = r.target_user_id
 left join public.hostings h on h.id = r.hosting_id
@@ -30,6 +31,7 @@ order by r.created_at desc;
 ```
 
 `reason` は `spam`（迷惑行為）、`harassment`（嫌がらせ）、`other`（その他）です。
+`hosting_activity` は主催者が自由に書いた内容です。表示名と同じく、明らかに不適切な語だけを保存時に拒否します。
 `target_user_id` が空の通報は、相手がすでに退会しています。
 対応の状態は DB に残らないため、`report_id`、判断、日付を運営だけが読めるメモに残します。表示名や通報者を issue やチャットに書きません。
 

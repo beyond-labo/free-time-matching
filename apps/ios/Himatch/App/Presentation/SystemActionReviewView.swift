@@ -192,7 +192,7 @@ struct SystemActionReviewView: View {
         let value = operation.input
         let dates = [value.start, value.end].compactMap { $0 }.map { dateText($0, zone: value.timeZoneIdentifier) }.joined(separator: " 〜 ")
         let targets = value.friendIDs.compactMap { id in friends.first { $0.id == id }?.displayName }.joined(separator: "、")
-        return [dates, value.mode?.rawValue, value.category?.rawValue, value.area?.rawValue, targets.isEmpty ? nil : targets].compactMap { $0 }.joined(separator: "\n")
+        return [dates, value.mode?.rawValue, value.activity ?? value.category?.rawValue, value.area?.rawValue, targets.isEmpty ? nil : targets].compactMap { $0 }.joined(separator: "\n")
     }
 
     private func dateText(_ date: Date, zone: String) -> String {

@@ -61,8 +61,14 @@ struct InvitationReplyView: View {
                 ProfileAvatar(iconKey: invitation.host?.icon, size: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(hostName)さんから").font(HimatchFont.cardTitle)
-                    Text(invitation.summary).font(HimatchFont.supporting).foregroundStyle(.secondary)
+                    Text(invitation.meetingDescription).font(HimatchFont.supporting).foregroundStyle(.secondary)
                 }
+            }
+            if let activity = invitation.activityTitle {
+                Text(activity)
+                    .font(HimatchFont.sectionTitle)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel("なにする \(activity)")
             }
             Text(AvailabilityFormatting.friendlyRange(invitation.candidateRange, calendar: calendar, now: store.now))
                 .font(HimatchFont.emphasizedValue)
@@ -86,7 +92,7 @@ struct InvitationReplyView: View {
                 store.send(.choiceSelected(.custom))
             }
             if store.choice == .custom {
-                let candidate = invitation.candidateRange
+                let candidate = store.answerableRange
                 HStack(spacing: HimatchSpacing.s) {
                     Picker("開始", selection: Binding(get: { store.customRange.start }, set: { store.send(.customStartChanged($0)) })) {
                         ForEach(ReplyChoicePolicy.customStarts(in: candidate), id: \.self) {

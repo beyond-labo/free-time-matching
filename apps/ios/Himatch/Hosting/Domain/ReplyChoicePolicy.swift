@@ -21,6 +21,14 @@ enum ReplyChoicePolicy {
     static let halvesThreshold: TimeInterval = 2 * 60 * 60
     private static let quarter = AvailabilityPolicy.quarterHour
 
+    /// The part of the window that can still be offered. Once it has begun, the quarter hour in progress comes first,
+    /// so there is something to offer right up to the deadline.
+    static func remaining(of candidate: TimeIntervalRange, now: Date) -> TimeIntervalRange {
+        guard now > candidate.start, now < candidate.end else { return candidate }
+        let elapsed = (now.timeIntervalSince(candidate.start) / quarter).rounded(.down)
+        return TimeIntervalRange(start: candidate.start.addingTimeInterval(elapsed * quarter), end: candidate.end)
+    }
+
     static func presets(for candidate: TimeIntervalRange) -> [(choice: ReplyChoice, range: TimeIntervalRange)] {
         var result: [(ReplyChoice, TimeIntervalRange)] = [(.whole, TimeIntervalRange(start: candidate.start, end: candidate.end))]
         if candidate.duration >= halvesThreshold {

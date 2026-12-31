@@ -14,9 +14,9 @@ select ok(has_function_privilege('authenticated','public.availability_union_inte
 select ok(not has_function_privilege('anon','public.availability_union_interval(timestamptz,timestamptz,text,text,uuid)','execute'),'anonymous caller cannot add free time');
 select ok(has_function_privilege('authenticated','public.availability_subtract_interval(timestamptz,timestamptz,uuid)','execute'),'signed-in caller can remove free time');
 select ok(not has_function_privilege('anon','public.availability_subtract_interval(timestamptz,timestamptz,uuid)','execute'),'anonymous caller cannot remove free time');
-select ok(has_function_privilege('authenticated','public.hosting_create(timestamptz,timestamptz,text,text,text,jsonb,text,text,uuid,text)','execute'),'signed-in caller can create a hosting');
-select ok(not has_function_privilege('anon','public.hosting_create(timestamptz,timestamptz,text,text,text,jsonb,text,text,uuid,text)','execute'),'anonymous caller cannot create a hosting');
-select ok(not has_function_privilege('service_role','public.hosting_create(timestamptz,timestamptz,text,text,text,jsonb,text,text,uuid,text)','execute'),'service role still cannot create a hosting');
+select ok(has_function_privilege('authenticated','public.hosting_create(timestamptz,timestamptz,text,text,text,jsonb,text,text,uuid,text,text)','execute'),'signed-in caller can create a hosting');
+select ok(not has_function_privilege('anon','public.hosting_create(timestamptz,timestamptz,text,text,text,jsonb,text,text,uuid,text,text)','execute'),'anonymous caller cannot create a hosting');
+select ok(not has_function_privilege('service_role','public.hosting_create(timestamptz,timestamptz,text,text,text,jsonb,text,text,uuid,text,text)','execute'),'service role still cannot create a hosting');
 select ok(has_function_privilege('authenticated','public.hosting_respond(uuid,text,jsonb,uuid,integer)','execute'),'signed-in caller can respond');
 select ok(not has_function_privilege('anon','public.hosting_respond(uuid,text,jsonb,uuid,integer)','execute'),'anonymous caller cannot respond');
 select ok(has_function_privilege('authenticated','public.hosting_cancel(uuid,uuid,integer)','execute'),'signed-in caller can cancel');

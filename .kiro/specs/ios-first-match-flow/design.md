@@ -665,14 +665,15 @@ struct InvitationComposerFeature {
         var selectedFriendIDs: Set<UUID>
         var mode: HostingMode?
         var area: HostingArea?
-        var category: ActivityCategory?
+        var activityText: String                // 「なにする」の入力欄
+        var category: ActivityCategory?         // 計算プロパティ。入力欄が定型カテゴリの名前と同じとき
         var availabilityConflict: AvailabilityConflict?
         var operationID: UUID
         var isSubmitting: Bool
         var errorMessage: String?
         var missingItem: MissingItem?           // 計算プロパティ
     }
-    enum MissingItem: Equatable { case friends, time, mode, area, availabilityMetadata }
+    enum MissingItem: Equatable { case friends, time, activityTooLong, mode, availabilityMetadata }
     enum Action {
         case editWhoTapped
         case editWhenTapped
@@ -685,6 +686,7 @@ struct InvitationComposerFeature {
         case allFriendsToggled
         case modeSelected(HostingMode)
         case areaSelected(HostingArea)
+        case activityChanged(String)
         case categoryToggled(ActivityCategory)
         case availabilityMetadataChosen(ActivityCategory?, AvailabilityVisibility)
         case submitTapped
@@ -695,9 +697,10 @@ struct InvitationComposerFeature {
     }
 }
 ```
-- 画面の順は「だれと」「いつ」「会い方」「なにする（任意）」（5.1）。`MissingItem` の判定順も friends → time に揃え、不足の文はこの順で最初の1つを出す（5.9）。
+- 画面の順は「だれと」「いつ」「なにする（任意）」「会い方」（5.1）。誘うカードから開くと、内容の入力欄が要約のすぐ下に来る。`MissingItem` の判定順も friends → time に揃え、不足の文はこの順で最初の1つを出す（5.9）。
 - `.home` で開いたときは友達と時間を設定し、`summary = Summary(showsWho: true, showsWhen: true)` とする。要約カードに選んだ友達の名前と日時の文を出し、それぞれの「変える」（`editWhoTapped`・`editWhenTapped`）で該当の区分を展開する（5.1）。`time == .custom` のときは `showsWhen = false` にして日時の選択欄を開いた状態で始める（4.5）。
-- 初期化 `State(start:friends:availability:candidates:lastMeeting:now:operationID:)` は従来どおり `mode` と `area` を `lastMeeting` から設定する（初回は `nil`）。
+- 初期化 `State(start:friends:availability:candidates:lastMeeting:now:operationID:)` は従来どおり `mode` と `area` を `lastMeeting` から設定する（初回は `nil`）。会うを選んだときのエリアの初期値は `.discussLater`（5.4）。
+- 「なにする」は `ActivityText` が前後の空白を除き、改行を空白にして1行にする。定型カテゴリの名前と同じなら `category`、それ以外は `activity` として送り、両方は送らない（5.6）。
 - `availabilityConflict` は既存の `availabilityClosure` と同じ判定で作る。競合がないときの暇メタデータはカテゴリ未選択とする（5.7）。公開設定の保存値は既存 API の互換として従来の値を送り、画面に出さない（invitation-hints 6.2）。競合時は `availabilityMetadataChosen` まで `missingItem == .availabilityMetadata`（5.8）。範囲が変わったら競合を再判定し選択を解除する。
 - 入力が変わるたびに `operationID` を新しくする（既存の冪等性契約を維持）。送信中は閉じる操作と下にスワイプして閉じる操作を受け付けず、失敗後の再送は同じ `operationID` を使う（5.12、main の実装のまま）。`submitTapped` は `missingItem == nil` かつ `!isSubmitting` のときだけ `delegate(.submit(draft))` を返す。
 - `HostingDraft.mode` は `mode!`、`area` は `.offline` のときだけ設定する。`HostingMode.offline` の表示名を「会う」とする。
@@ -724,7 +727,8 @@ struct InvitationReplyFeature {
         var isSubmitting: Bool
         var errorMessage: String?
         var selectedRange: TimeIntervalRange?    // 計算プロパティ
-        var canRespond: Bool                     // 募集中かつ期限前
+        var answerableRange: TimeIntervalRange   // 候補のうち、まだ終わっていない部分（7.11）
+        var canRespond: Bool                     // 募集中かつ期限（候補の終了）前
     }
     enum Action {
         case choiceSelected(ReplyChoice)

@@ -125,7 +125,7 @@ Availability の応答は `Cache-Control: private, no-store` とし、端末や�
 
 すべての endpoint は Bearer access token を要求する。招待先は `{ type: "friend", id: UUID }` の配列とし、将来のグループは別 variant を追加してサーバーで個人へ展開する。現時点では承認済み友達のみ受け、選んだ全員へ暇登録の有無に関係なく送る。
 
-- `POST /v1/hostings` ← `{ start, end, mode, area?, category?, targets, availabilityMetadata: { category, visibility }, origin?, operationId }`。本人暇のOR登録と募集・全招待を同一トランザクションで保存し、募集ID、状態、候補区間、versionを返す。回答期限は候補開始時刻 `start` と一致する。`origin` はお誘いのヒントから作ったときだけ `"hint"` を送り、省略は通常のお誘いとする。それ以外の値は `400`。`origin` は評価の集計だけが読み、どの投影にも含めない。
+- `POST /v1/hostings` ← `{ start, end, mode, area?, category?, activity?, targets, availabilityMetadata: { category, visibility }, origin?, operationId }`。本人暇のOR登録と募集・全招待を同一トランザクションで保存し、募集ID、状態、候補区間、versionを返す。回答期限は候補終了時刻 `end` と一致する。`activity` は自由に書いた内容で、1〜40文字の1行とし、`category` と同時に指定できない。投影はホストと招待された人の両方に `activity`（なければ `null`）を返す。`origin` はお誘いのヒントから作ったときだけ `"hint"` を送り、省略は通常のお誘いとする。それ以外の値は `400`。`origin` は評価の集計だけが読み、どの投影にも含めない。
 - `GET /v1/hostings` と `GET /v1/hostings/{id}` → 本人の役割に応じた募集・招待投影。ホストには参加OKした相手と回答区間だけを返し、未回答・辞退・既読・友達の暇登録状況を返さない。
 - `PUT /v1/hostings/{id}/response` ← `{ status: "accepted"|"declined", intervals, operationId, expectedVersion }`。参加OKには候補内の15分単位の一部区間を要求し、回答だけでは受信者の一般的な暇を増やさない。
 - `POST /v1/hostings/{id}/cancel` ← `{ operationId, expectedVersion }`。ホスト本人だけが募集中を取り消す。暇は残り、取消後は候補範囲の区間削除が可能になる。
@@ -134,7 +134,7 @@ Availability の応答は `Cache-Control: private, no-store` とし、端末や�
 
 募集の構造不正は `400 invalid_hosting`、DB 制約違反は `400 hosting_invalid`、本人に見せられない募集や招待先は `404 hosting_unavailable`、操作IDの異なる内容への再利用・version競合は `409 hosting_conflict` とする。区間削除が募集中に触れる場合は `409 availability_hosting_conflict` を返す。区間 API の構造不正は `400 invalid_availability`、DB 制約違反は `400 availability_unavailable`、操作IDの異なる内容への再利用は `409 availability_conflict` とする。
 
-候補開始が回答期限。各操作は actor と操作IDで冪等にし、既存状態の変更は version で競合を検出する。第三者には募集の存在を明かさず、全応答は `Cache-Control: private, no-store` とする。予定の最終確定とPush配信はこの契約に含めない。
+候補終了が回答期限で、開始後も終了までは回答・変更・取消を受け付ける。すでに終わった区間の参加OKは拒否する。各操作は actor と操作IDで冪等にし、既存状態の変更は version で競合を検出する。第三者には募集の存在を明かさず、全応答は `Cache-Control: private, no-store` とする。予定の最終確定とPush配信はこの契約に含めない。
 
 ## 通知契約
 

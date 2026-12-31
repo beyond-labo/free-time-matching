@@ -5,7 +5,7 @@ pub(crate) const REJECTED: &str = "不適切な言葉や運営と間違われる
 // 普通の名前を巻き込まないことを優先した小さな一覧。漏れは通報の運用で補う。
 // 日本語は normalize 後の形（ひらがな・小文字）で書く。
 
-/// 名前のどこにあっても拒否する語。
+/// どこにあっても拒否する不適切な語。表示名とお誘いの内容の両方に使う。
 const ANYWHERE: &[&str] = &[
     "死ね",
     "殺す",
@@ -26,14 +26,13 @@ const ANYWHERE: &[&str] = &[
     "ぺにす",
     "れいぷ魔",
     "児童ぽるの",
-    "運営",
-    "管理者",
-    "事務局",
     "fuck",
     "nigger",
     "nigga",
 ];
-/// 短く、別の語の一部にもなるため、名前全体（末尾の数字を除く）が一致したときだけ拒否する語。
+/// 名前のどこにあっても、運営に見えるため拒否する語。
+const OPERATOR_ANYWHERE: &[&str] = &["運営", "管理者", "事務局"];
+/// 短く、別の語の一部にもなるため、全体（末尾の数字を除く）が一致したときだけ拒否する語。
 /// 例: 「れいぷ」は「プレイプラン」、「きちがい」は「行きちがい」に含まれる。
 const WHOLE: &[&str] = &[
     "しね",
@@ -45,6 +44,9 @@ const WHOLE: &[&str] = &[
     "やりちん",
     "きちがい",
     "ひとらー",
+];
+/// 名前全体（末尾の数字を除く）が一致したとき、運営に見えるため拒否する語。
+const OPERATOR_WHOLE: &[&str] = &[
     "公式",
     "管理人",
     "さぽーと",
@@ -89,12 +91,31 @@ fn normalize(value: &str) -> String {
         .collect()
 }
 
+/// 空白・記号・絵文字・見えない文字を挟んだ書き方も同じ語として扱う。
+fn join(normalized: &str) -> String {
+    normalized.chars().filter(|c| c.is_alphanumeric()).collect()
+}
+fn without_number(joined: &str) -> &str {
+    joined.trim_end_matches(|c: char| c.is_ascii_digit())
+}
+
 /// 運営が既存の表示名を直す手順は docs/operations/safety-reports.md にある。
 pub(crate) fn is_rejected(nickname: &str) -> bool {
-    let normalized = normalize(nickname);
-    // 空白・記号・絵文字・見えない文字を挟んだ書き方も同じ語として扱う。
-    let joined: String = normalized.chars().filter(|c| c.is_alphanumeric()).collect();
-    let whole = joined.trim_end_matches(|c: char| c.is_ascii_digit());
+    let joined = join(&normalize(nickname));
+    is_offensive(nickname)
+        || OPERATOR_ANYWHERE.iter().any(|word| joined.contains(word))
+        || OPERATOR_WHOLE.contains(&without_number(&joined))
+        || (["あいまの", "aimano"]
+            .iter()
+            .any(|app| joined.contains(app))
+            && OFFICIAL.iter().any(|word| joined.contains(word)))
+}
+
+/// 不適切な語だけを調べる。「文化祭の運営」のような普通の内容は通す。
+pub(crate) fn is_offensive(text: &str) -> bool {
+    let normalized = normalize(text);
+    let joined = join(&normalized);
+    let whole = without_number(&joined);
     let searched = HARMLESS
         .iter()
         .fold(joined.clone(), |text, word| text.replace(word, " "));
@@ -105,10 +126,6 @@ pub(crate) fn is_rejected(nickname: &str) -> bool {
         || normalized
             .split(|c: char| !c.is_ascii_alphabetic())
             .any(|word| LATIN_WORDS.contains(&word))
-        || (["あいまの", "aimano"]
-            .iter()
-            .any(|app| joined.contains(app))
-            && OFFICIAL.iter().any(|word| joined.contains(word)))
 }
 
 #[cfg(test)]
@@ -158,6 +175,16 @@ mod tests {
             "admin01",
         ] {
             assert!(is_rejected(name), "{name} は拒否する");
+        }
+    }
+
+    #[test]
+    fn offensive_check_ignores_words_about_the_operator() {
+        for text in ["死ね", "セ ッ ク ス", "f.u.c.k", "I love sex"] {
+            assert!(is_offensive(text), "{text} は拒否する");
+        }
+        for text in ["文化祭の運営", "公式", "スタッフ", "パチンコ", "ボドゲ"] {
+            assert!(!is_offensive(text), "{text} は使える");
         }
     }
 

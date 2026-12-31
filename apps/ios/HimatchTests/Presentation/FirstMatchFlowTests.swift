@@ -112,7 +112,7 @@ struct InvitationComposerFeatureTests {
         #expect(value.missingItem == .time)
     }
 
-    @Test("不足項目は友達・時間・会い方・エリアの順で解消される")
+    @Test("不足項目は友達・時間・会い方の順で解消される")
     func missingItemsInOrder() async {
         let store = store(state(.blank))
         #expect(store.state.missingItem == .friends)
@@ -129,14 +129,62 @@ struct InvitationComposerFeatureTests {
         #expect(store.state.missingItem == .mode)
         await store.send(.modeSelected(.offline)) {
             $0.mode = .offline
+            $0.area = .discussLater
             $0.operationID = UUID(2)
         }
-        #expect(store.state.missingItem == .area)
+        #expect(store.state.missingItem == nil)
         await store.send(.areaSelected(.shibuya)) {
             $0.area = .shibuya
             $0.operationID = UUID(3)
         }
         #expect(store.state.missingItem == nil)
+    }
+
+    @Test("なにするに書いた言葉をそのまま送る")
+    func freeTextActivity() async throws {
+        var initial = state(.home(friendIDs: [tanaka.id], time: .candidate(candidates()[0])))
+        initial.mode = .online
+        let store = store(initial)
+        store.exhaustivity = .off
+        await store.send(.activityChanged(" 新しいボドゲ\nとご飯 ")) { $0.operationID = UUID(0) }
+        await store.send(.activityChanged(" 新しいボドゲ\nとご飯 "))
+        #expect(store.state.operationID == UUID(0))
+        #expect(store.state.category == nil)
+        await store.send(.submitTapped)
+        await store.receive({ action in
+            guard case let .delegate(.submit(draft)) = action else { return false }
+            return draft.activity == "新しいボドゲ とご飯" && draft.category == nil
+        })
+    }
+
+    @Test("定型の選択肢は言葉を入れ、続けて書き足せる。そのままなら定型として送る")
+    func presetFillsActivity() async {
+        var initial = state(.home(friendIDs: [tanaka.id], time: .candidate(candidates()[0])))
+        initial.mode = .online
+        let store = store(initial)
+        store.exhaustivity = .off
+        await store.send(.categoryToggled(.game)) { $0.activityText = "ゲーム" }
+        #expect(store.state.category == .game)
+        await store.send(.activityChanged("ゲーム大会"))
+        #expect(store.state.category == nil)
+        await store.send(.categoryToggled(.meal)) { $0.activityText = "ご飯" }
+        await store.send(.categoryToggled(.meal)) { $0.activityText = "" }
+        await store.send(.categoryToggled(.meal))
+        await store.send(.submitTapped)
+        await store.receive({ action in
+            guard case let .delegate(.submit(draft)) = action else { return false }
+            return draft.activity == nil && draft.category == .meal
+        })
+    }
+
+    @Test("なにするが40文字を超えると送れない")
+    func activityLimit() async {
+        var initial = state(.home(friendIDs: [tanaka.id], time: .candidate(candidates()[0])))
+        initial.mode = .online
+        initial.activityText = String(repeating: "👨‍👩‍👧", count: 40)
+        #expect(initial.missingItem == nil)
+        initial.activityText += "あ"
+        #expect(initial.missingItem == .activityTooLong)
     }
 
     @Test("誘うカードから開くと友達と時間を要約し、残りは会い方だけ")
@@ -263,12 +311,36 @@ struct InvitationReplyFeatureTests {
         await store.receive(.delegate(.respond(.declined, [])))
     }
 
+    @Test("始まった後も終了までは、残りの時間で返事できる")
+    func startedInvitationOffersTheRest() {
+        var state = InvitationReplyFeature.State(invitation: invitation(), now: t(1, 20, 20))
+        #expect(state.canRespond)
+        #expect(state.presets.map(\.choice) == [.whole])
+        state.choice = .whole
+        #expect(state.selectedRange?.start == t(1, 20, 15))
+        #expect(state.selectedRange?.end == t(1, 22))
+        #expect(state.canAccept)
+    }
+
+    @Test("始まった後に開くと、送った返事の残りの時間を復元する")
+    func startedInvitationRestoresTheRest() {
+        let whole = invitation(mine: HostingInvitation(status: .accepted, version: 2, intervals: [TimeIntervalRange(start: t(1, 19), end: t(1, 22))]))
+        let state = InvitationReplyFeature.State(invitation: whole, now: t(1, 20, 20))
+        #expect(state.choice == .whole)
+        #expect(state.customRange.start == t(1, 20, 15))
+        let over = invitation(mine: HostingInvitation(status: .accepted, version: 2, intervals: [TimeIntervalRange(start: t(1, 19), end: t(1, 20))]))
+        let ended = InvitationReplyFeature.State(invitation: over, now: t(1, 20, 20))
+        #expect(ended.choice == nil)
+        #expect(ended.hasAccepted)
+        #expect(ended.canRespond)
+    }
+
     @Test("取消済みや期限後は返事できない")
     func closedCannotRespond() async {
         var state = InvitationReplyFeature.State(invitation: invitation(status: .cancelled), now: now)
         state.choice = .whole
         #expect(!state.canAccept)
-        let late = InvitationReplyFeature.State(invitation: invitation(), now: t(1, 19, 5))
+        let late = InvitationReplyFeature.State(invitation: invitation(), now: t(1, 22))
         #expect(!late.canRespond)
         let store = TestStore(initialState: state) { InvitationReplyFeature() }
         await store.send(.acceptTapped)

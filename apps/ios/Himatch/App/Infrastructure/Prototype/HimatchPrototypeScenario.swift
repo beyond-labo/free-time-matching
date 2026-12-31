@@ -152,7 +152,8 @@ actor HimatchPrototypeScenario {
             requiredDuration: draft.duration,
             friends: draft.friends,
             participants: [],
-            status: .recruiting
+            status: .recruiting,
+            activity: draft.activity
         )
         state.hostings.insert(hosting, at: 0)
         mergeHostAvailability(hosting.candidateRange, metadata: draft.availabilityMetadata)

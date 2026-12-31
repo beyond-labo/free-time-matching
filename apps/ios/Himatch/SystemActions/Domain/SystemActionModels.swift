@@ -20,6 +20,8 @@ struct SystemActionInput: Equatable, Codable, Sendable {
     var area: HostingArea? = nil
     var category: ActivityCategory? = nil
     var availabilityMetadata: SystemActionMetadata? = nil
+    /// The free text of the hosting to cancel, shown when confirming.
+    var activity: String? = nil
 }
 
 struct PreparedSystemAction: Equatable, Codable, Sendable {
