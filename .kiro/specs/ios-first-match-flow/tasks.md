@@ -311,6 +311,12 @@ kiro:
   - 実装と完了条件は notification タスク3.6に従う。
   - _Requirements: 15.7_
   - _Boundary: MainTabView, AppFeature, FirstMatchRecord_
+- [ ] 12.12 「なにする」を自由に書けるようにし、会い方の必須操作を減らす
+  - `InvitationComposerFeature` の `activityText`、定型カテゴリの選択肢、エリアの初期値「あとで相談」、画面の順の変更と、返事・送信結果・詳細・一覧での内容の表示を実装する。
+  - 完了条件：Reducer と Adapter のテストが通り、Simulator で入力・送信・表示とキーボード表示中の送信ボタンを確認する。
+  - _Requirements: 5.1, 5.4, 5.6_
+  - _Boundary: InvitationComposerFeature, InvitationComposerView, InvitationReplyView, InvitationSentView, BackendHostingAdapter_
+  - _Depends: backend-hosting 6_
 - [ ] 12.7 ビルド・テスト・Simulator での確認を行う
   - Debug と Release のビルド、全 Swift Testing、Simulator でのデモ一巡（登録前画面、誘うカードの「合いそう」とヒントの時間候補、ヒントから送信、参加OKの受け取り、予定タブ、設定シートの通知の区分、友達プロフィール）、最大の Dynamic Type と VoiceOver の読み上げを確認する。
   - 再評価で未完了に戻したタスク（4.2、7、10.2、11.4、11.6、11.7、11.11）の受け入れ条件がこの確認で満たされたら、それぞれを完了に戻す。

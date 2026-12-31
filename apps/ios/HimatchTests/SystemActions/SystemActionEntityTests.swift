@@ -13,6 +13,7 @@ struct SystemActionEntityTests {
         #expect(!text.contains("新宿"))
         #expect(SystemActionIntentText.conditions(mode: .online, category: nil, area: nil) == "オンライン、カテゴリ指定なし")
         #expect(SystemActionIntentText.conditions(mode: .offline, category: nil, area: nil).contains("あとで相談"))
+        #expect(SystemActionIntentText.conditions(mode: .online, category: nil, area: nil, activity: "ボドゲ") == "オンライン、ボドゲ")
     }
 
     @Test func invalidDatesSelectOnlyTheParameterThatNeedsCorrection() {

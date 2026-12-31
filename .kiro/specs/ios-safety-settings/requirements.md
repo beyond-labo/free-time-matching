@@ -13,6 +13,9 @@ sources:
   - id: apple-account-deletion
     resource: https://developer.apple.com/support/offering-account-deletion-in-your-app
     title: Offering account deletion in your app
+  - id: user-free-activity
+    resource: conversation://2026-12-31/invite-activity-text
+    title: 遊ぶ内容を自由に決めたいというフィードバックへの対応の依頼
 kiro:
   depends_on:
     - .kiro/specs/backend-safety/requirements.md
@@ -110,7 +113,9 @@ kiro:
 
 #### Acceptance Criteria
 
-1. The iOS app shall 他人へ表示する自由入力を1〜20文字の表示名に限定し、カテゴリ・アイコン・エリアは定義済み値だけ送る
+1. The iOS app shall 他人へ表示する自由入力を1〜20文字の表示名と、40文字までのお誘いの内容（[backend-hosting](../backend-hosting/requirements.md) Requirement 9[^user-free-activity]）に限定し、カテゴリ・アイコン・エリアは定義済み値だけ送る
 2. The iOS app shall 通報補足を他の利用者へ表示しない
 3. The iOS app shall 通報対象 ID、募集 ID、理由、operationID を運営 Port へ送る
 4. The iOS app shall 運営による非表示・利用停止を受信した場合に安全な代替表示へ更新する
+
+[^user-free-activity]: 2026-12-31 の依頼。TestFlight 版への「遊ぶ内容を自由に決めたい」というフィードバックへの対応。

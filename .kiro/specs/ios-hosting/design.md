@@ -34,7 +34,7 @@ Hosting Domain が手動のお誘いと受信者別の返事を所有し、Root 
 
 ### Out of Boundary
 
-- 最終予定確定、お誘いの受信以外のプッシュ、アイコンのバッジ、Android、レート制限、運営処理、自由投稿。招待の認可と通知の依頼は backend-hosting、通知の許可・端末登録・APNs 送信・開封の処理は notification が所有する。
+- 最終予定確定、お誘いの受信以外のプッシュ、アイコンのバッジ、Android、レート制限、運営処理、お誘いの内容以外の自由投稿。招待の認可と通知の依頼は backend-hosting、通知の許可・端末登録・APNs 送信・開封の処理は notification が所有する。
 
 ### Allowed Dependencies
 
@@ -83,7 +83,7 @@ apps/ios/HimatchTests/Hosting/
 
 ## Domain Model
 
-- `Hosting`: id、hostID、mode、category、area、candidateRange、status、version。回答期限は `candidateRange.start` から導出する。
+- `Hosting`: id、hostID、mode、category、activity（自由に書いた内容。categoryと同時に持たない）、area、candidateRange、status、version。回答期限は `candidateRange.start` から導出する。
 - `HostingArea`: 定義済みエリアまたは `discussLater`。online では nil、offline では必須。
 - `ParticipationResponse`: hostingID、responderID、approvedIntervals、status、version。
 - すべての時間は半開区間。回答の approvedIntervals は候補期間内かつ本人の選択だけ。
@@ -100,7 +100,7 @@ stateDiagram-v2
 
 `HimatchClient` の Hosting 操作は `loadHostings`、`createHosting`、`respondInvitation(operationID, expectedVersion)`、`cancelHosting(operationID, expectedVersion)` を提供する。`AppFeature` は書き込み開始時の owner を結果 Action に付け、アカウント切替後の結果を破棄する。お誘い作成は選択区間と暇属性を渡し、Backend が暇OR統合と全送信先への送信を一度に確定する。
 
-`HostingDraft.availabilityMetadata` は本人暇のcategoryとvisibilityを明示する。metadataのcategoryがnilなら未選択として送信し、募集カテゴリへフォールバックしない。画面の作成とSiriの作成は明示metadataを渡す。旧呼出しのmetadata未指定と明示未選択を区別する。
+`HostingDraft.availabilityMetadata` は本人暇のcategoryとvisibilityを明示する。metadataのcategoryがnilなら未選択として送信し、募集カテゴリへフォールバックしない。`HostingDraft.activity` は自由に書いた内容で、表示は `Hosting.activityTitle` が activity、category の順に選ぶ。画面の作成とSiriの作成は明示metadataを渡す。旧呼出しのmetadata未指定と明示未選択を区別する。
 
 Siriの作成・取消はAppRuntimeの本人束縛Clientでセッションの本人を検証し、同じtokenで既存Adapterへ送る。Siri経路はmutation応答で成功判定し、後続の暇GETを省略する。通常Rootのsnapshot取得は維持する。入力補完・確認・結果不明の保護記録はios-siri-actions、表示更新・認証後復帰はApp Integrationの責務とする。operationIDと同じpayloadの再送、expectedVersionの契約は変更しない。
 

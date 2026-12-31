@@ -4,8 +4,8 @@ select plan(13);
 select has_column('public','hostings','origin','hostings record where they came from');
 select col_default_is('public','hostings','origin','manual','ordinary is the default');
 select is((select count(*)::integer from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='hosting_create'),1,'one create signature for PostgREST');
-select ok(has_function_privilege('authenticated','public.hosting_create(timestamptz,timestamptz,text,text,text,jsonb,text,text,uuid,text)','execute'),'signed-in caller can create');
-select ok(not has_function_privilege('anon','public.hosting_create(timestamptz,timestamptz,text,text,text,jsonb,text,text,uuid,text)','execute'),'anonymous caller cannot create');
+select ok(has_function_privilege('authenticated','public.hosting_create(timestamptz,timestamptz,text,text,text,jsonb,text,text,uuid,text,text)','execute'),'signed-in caller can create');
+select ok(not has_function_privilege('anon','public.hosting_create(timestamptz,timestamptz,text,text,text,jsonb,text,text,uuid,text,text)','execute'),'anonymous caller cannot create');
 
 insert into auth.users(id) values ('67000000-0000-4000-8000-000000000001'),('67000000-0000-4000-8000-000000000002');
 insert into public.user_profiles(user_id,nickname,preset_icon_key) values

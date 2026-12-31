@@ -54,6 +54,11 @@ struct Hosting: Equatable, Codable, Identifiable, Sendable {
     var myInvitation: HostingInvitation? = nil
     var isHostedByMe: Bool = true
     var host: FriendProfile? = nil
+    /// What to do in the host's own words. Never set together with `category`.
+    var activity: String? = nil
+
+    /// What to do, as shown to the host and the invitees.
+    var activityTitle: String? { activity ?? category?.rawValue }
 
     /// Invitees must answer before the candidate interval begins.
     var answerDeadline: Date { candidateRange.start }
@@ -73,6 +78,27 @@ struct ConfirmedPlan: Equatable, Codable, Identifiable, Sendable {
     var category: ActivityCategory?
     var mode: HostingMode
     var participants: [FriendProfile]
+}
+
+/// 「なにする」 is one line of text; the preset categories are shortcuts that fill it in.
+enum ActivityText {
+    /// Counted in characters as people see them, like the backend.
+    static let limit = 40
+
+    /// Trims and joins pasted lines, so that the text always fits on one line.
+    static func normalized(_ text: String) -> String {
+        text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
+    static func category(_ text: String) -> ActivityCategory? { ActivityCategory(rawValue: normalized(text)) }
+
+    /// The text to send when it is not just a preset category.
+    static func custom(_ text: String) -> String? {
+        let value = normalized(text)
+        return value.isEmpty || category(value) != nil ? nil : value
+    }
+
+    static func isTooLong(_ text: String) -> Bool { normalized(text).count > limit }
 }
 
 enum HostingPolicy {

@@ -56,3 +56,11 @@ kiro:
   - _Requirements: 8.1, 8.2, 8.3_
   - _Boundary: HostingData, HostingApi_
   - _Depends: 1_
+
+- [x] 6. 自由に書いた内容を保存して返す
+  - migration `202612310001_hosting_activity.sql`、`src/hosting.rs` の検証と投影、`src/nickname.rs` の語の一覧の分割を行う。
+  - 完了条件: pgTAP で保存・両者への投影・再送・排他制約を、Rust のテストで文字数・制御文字・不適切な語・カテゴリとの排他を確認する。
+  - 検証（2026-12-31）: Rust のテスト61件と、素の PostgreSQL 16 に全 migration を適用した pgTAP（`hosting_activity.test.sql` 13件と既存の全テスト）が通った。STG は未実施。
+  - _Requirements: 2.1, 3.2, 9.1, 9.2, 9.3, 9.4_
+  - _Boundary: HostingData, HostingApi_
+  - _Depends: 1, 5_

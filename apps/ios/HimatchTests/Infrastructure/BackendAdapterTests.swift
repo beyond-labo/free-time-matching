@@ -69,6 +69,25 @@ struct BackendAdapterTests {
         #expect(bodies[1]["origin"] as? String == "hint")
     }
 
+    @Test("自由に書いた内容を activity で送り、応答から読む")
+    func freeTextActivity() async throws {
+        let recorder = RequestRecorder()
+        let session = stubSession { request in
+            recorder.append(request)
+            return (200, Data(#"{"hosting":{"id":"00000000-0000-4000-8000-000000000010","start":"2026-10-05T01:00:00.000Z","end":"2026-10-05T02:00:00.000Z","mode":"online","category":null,"activity":"新しいボドゲ","status":"open","version":1,"acceptedParticipants":[]}}"#.utf8))
+        }
+        let adapter = BackendHostingAdapter(baseURL: URL(string: "https://api.example.com/")!, session: session)
+        let draft = HostingDraft(mode: .online, start: Date(timeIntervalSince1970: 2_000_000_000), duration: 3600,
+                                 friends: [FriendProfile(id: UUID(), displayName: "りく", icon: "sun.max.fill")],
+                                 activity: "新しいボドゲ")
+        let created = try await adapter.create(draft, operationID: draft.operationID, accessToken: "token")
+        #expect(created.summary == "新しいボドゲ・オンライン")
+        let body = try #require(recorder.requests.first?.httpBody)
+        let json = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        #expect(json["activity"] as? String == "新しいボドゲ")
+        #expect(json["category"] == nil || json["category"] is NSNull)
+    }
+
     @Test("Deletion adapter sends UTF-8 Apple code and idempotency key")
     func deletionContract() async throws {
         let recorder = RequestRecorder()

@@ -28,6 +28,8 @@ struct HostingDraft: Equatable, Sendable {
     var operationID: UUID = UUID()
     /// `.hint` only when the time was a hint's candidate and was sent unchanged (invitation-hints 5.2).
     var origin: HostingOrigin = .manual
+    /// Free text for what to do. Never set together with `category`.
+    var activity: String? = nil
 }
 
 /// Where a hosting came from, recorded on the host's own hosting only (backend-hosting Requirement 8).
