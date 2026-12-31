@@ -32,7 +32,7 @@ actor SystemActionService {
         let id = try await owner(expected: ownerUserID)
         let result = try await dependencies.businessClientForOwner(id).loadHostings()
         _ = try await owner(expected: id)
-        return (id, result.hostings.filter { $0.isHostedByMe && $0.status == .recruiting && $0.candidateRange.start > dependencies.now() })
+        return (id, result.hostings.filter { $0.isHostedByMe && $0.status == .recruiting && $0.candidateRange.end > dependencies.now() })
     }
 
     func prepare(_ original: SystemActionInput, operationID: UUID? = nil) async throws -> ActionPreparation {
@@ -50,7 +50,7 @@ actor SystemActionService {
             guard let hostingID = input.hostingID else { return .needsDisambiguation }
             let result = try await client.loadHostings()
             guard let hosting = result.hostings.first(where: { $0.id == hostingID && $0.isHostedByMe && $0.status == .recruiting }),
-                  hosting.candidateRange.start > dependencies.now() else { return .invalidInput("募集を取り消せません。") }
+                  hosting.candidateRange.end > dependencies.now() else { return .invalidInput("募集を取り消せません。") }
             input.start = hosting.candidateRange.start
             input.end = hosting.candidateRange.end
             input.mode = hosting.mode

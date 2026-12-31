@@ -18,24 +18,32 @@ struct InvitationReplyFeature {
         init(invitation: Hosting, now: Date) {
             self.invitation = invitation
             self.now = now
-            let candidate = invitation.candidateRange
+            let candidate = ReplyChoicePolicy.remaining(of: invitation.candidateRange, now: now)
             let defaultEnd = min(candidate.end, candidate.start.addingTimeInterval(3600))
             customRange = TimeIntervalRange(start: candidate.start, end: defaultEnd)
-            if invitation.myInvitation?.status == .accepted, let current = invitation.myInvitation?.intervals?.first {
+            if invitation.myInvitation?.status == .accepted, let current = invitation.myInvitation?.intervals?.first,
+               current.end > candidate.start {
+                // The part that is already over cannot be sent again.
+                let start = max(current.start, candidate.start)
                 choice = ReplyChoicePolicy.presets(for: candidate).first {
-                    $0.range.start == current.start && $0.range.end == current.end
+                    $0.range.start == start && $0.range.end == current.end
                 }?.choice ?? .custom
-                customRange = TimeIntervalRange(start: current.start, end: current.end)
+                customRange = TimeIntervalRange(start: start, end: current.end)
             }
         }
 
+        /// The candidate window, without the part that is already over (7.11).
+        var answerableRange: TimeIntervalRange {
+            ReplyChoicePolicy.remaining(of: invitation.candidateRange, now: now)
+        }
+
         var presets: [(choice: ReplyChoice, range: TimeIntervalRange)] {
-            ReplyChoicePolicy.presets(for: invitation.candidateRange)
+            ReplyChoicePolicy.presets(for: answerableRange)
         }
 
         var selectedRange: TimeIntervalRange? {
             guard let choice else { return nil }
-            return ReplyChoicePolicy.range(for: choice, candidate: invitation.candidateRange, custom: customRange)
+            return ReplyChoicePolicy.range(for: choice, candidate: answerableRange, custom: customRange)
         }
 
         var hasAccepted: Bool { invitation.myInvitation?.status == .accepted }
@@ -82,7 +90,7 @@ struct InvitationReplyFeature {
                 return .none
 
             case let .customStartChanged(start):
-                let candidate = state.invitation.candidateRange
+                let candidate = state.answerableRange
                 guard start >= candidate.start, start < candidate.end else { return .none }
                 var end = state.customRange.end
                 if end <= start { end = min(candidate.end, start.addingTimeInterval(3600)) }
@@ -91,7 +99,7 @@ struct InvitationReplyFeature {
                 return .none
 
             case let .customEndChanged(end):
-                let candidate = state.invitation.candidateRange
+                let candidate = state.answerableRange
                 guard end > state.customRange.start, end <= candidate.end else { return .none }
                 state.customRange = TimeIntervalRange(start: state.customRange.start, end: end)
                 state.choice = .custom

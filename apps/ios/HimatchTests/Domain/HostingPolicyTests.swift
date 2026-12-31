@@ -38,8 +38,8 @@ struct HostingPolicyTests {
         #expect(hosting.status == .recruiting)
     }
 
-    @Test("回答期限は募集候補の開始時刻")
-    func answerDeadlineUsesCandidateStart() {
+    @Test("回答期限は募集候補の終了時刻")
+    func answerDeadlineUsesCandidateEnd() {
         let start = Date(timeIntervalSince1970: 2_000_000_000)
         let hosting = Hosting(
             id: UUID(),
@@ -53,7 +53,7 @@ struct HostingPolicyTests {
             status: .recruiting
         )
 
-        #expect(hosting.answerDeadline == start)
+        #expect(hosting.answerDeadline == start.addingTimeInterval(3600))
     }
 
     @Test("招待回答は候補を初期選択せず、選んだ範囲だけを送る")

@@ -60,8 +60,8 @@ struct Hosting: Equatable, Codable, Identifiable, Sendable {
     /// What to do, as shown to the host and the invitees.
     var activityTitle: String? { activity ?? category?.rawValue }
 
-    /// Invitees must answer before the candidate interval begins.
-    var answerDeadline: Date { candidateRange.start }
+    /// Invitees can answer until the candidate interval ends, so the rest of a started one stays open.
+    var answerDeadline: Date { candidateRange.end }
 }
 
 struct HostingInvitation: Equatable, Codable, Sendable {

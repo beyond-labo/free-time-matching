@@ -92,7 +92,7 @@ struct InvitationReplyView: View {
                 store.send(.choiceSelected(.custom))
             }
             if store.choice == .custom {
-                let candidate = invitation.candidateRange
+                let candidate = store.answerableRange
                 HStack(spacing: HimatchSpacing.s) {
                     Picker("開始", selection: Binding(get: { store.customRange.start }, set: { store.send(.customStartChanged($0)) })) {
                         ForEach(ReplyChoicePolicy.customStarts(in: candidate), id: \.self) {

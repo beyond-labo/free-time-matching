@@ -311,12 +311,36 @@ struct InvitationReplyFeatureTests {
         await store.receive(.delegate(.respond(.declined, [])))
     }
 
+    @Test("始まった後も終了までは、残りの時間で返事できる")
+    func startedInvitationOffersTheRest() {
+        var state = InvitationReplyFeature.State(invitation: invitation(), now: t(1, 20, 20))
+        #expect(state.canRespond)
+        #expect(state.presets.map(\.choice) == [.whole])
+        state.choice = .whole
+        #expect(state.selectedRange?.start == t(1, 20, 15))
+        #expect(state.selectedRange?.end == t(1, 22))
+        #expect(state.canAccept)
+    }
+
+    @Test("始まった後に開くと、送った返事の残りの時間を復元する")
+    func startedInvitationRestoresTheRest() {
+        let whole = invitation(mine: HostingInvitation(status: .accepted, version: 2, intervals: [TimeIntervalRange(start: t(1, 19), end: t(1, 22))]))
+        let state = InvitationReplyFeature.State(invitation: whole, now: t(1, 20, 20))
+        #expect(state.choice == .whole)
+        #expect(state.customRange.start == t(1, 20, 15))
+        let over = invitation(mine: HostingInvitation(status: .accepted, version: 2, intervals: [TimeIntervalRange(start: t(1, 19), end: t(1, 20))]))
+        let ended = InvitationReplyFeature.State(invitation: over, now: t(1, 20, 20))
+        #expect(ended.choice == nil)
+        #expect(ended.hasAccepted)
+        #expect(ended.canRespond)
+    }
+
     @Test("取消済みや期限後は返事できない")
     func closedCannotRespond() async {
         var state = InvitationReplyFeature.State(invitation: invitation(status: .cancelled), now: now)
         state.choice = .whole
         #expect(!state.canAccept)
-        let late = InvitationReplyFeature.State(invitation: invitation(), now: t(1, 19, 5))
+        let late = InvitationReplyFeature.State(invitation: invitation(), now: t(1, 22))
         #expect(!late.canRespond)
         let store = TestStore(initialState: state) { InvitationReplyFeature() }
         await store.send(.acceptTapped)

@@ -140,6 +140,7 @@ kiro:
 8. While 募集中で期限前である, the iOS app shall 送った返事の時間の変更と参加OKの取消を、予定タブの返事したお誘いから行えるようにする
 9. If 期限切れまたは取消済みである, the iOS app shall 返事の操作を表示せず、その状態を表示する
 10. If 返事の送信に失敗した, the iOS app shall 選んだ時間を保持して再試行できるようにする
+11. While 候補が始まっていて終了前である, the iOS app shall 今を含む15分から終了までを返事の候補全体として扱い、終わった時間を選択肢に出さない
 
 ### Requirement 8: 参加OKの受け取り
 **Objective:** As a ホスト, I want 参加OKが届いたことと誰がいつ来られるかをすぐ知りたい, so that 次の連絡に進める
