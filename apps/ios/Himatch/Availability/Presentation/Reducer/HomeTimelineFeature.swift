@@ -48,6 +48,11 @@ struct HomeTimelineFeature {
 
             var canQuickSave: Bool { issue == nil && !isSaving }
 
+            /// Whether deleting this range would remove any of the registered free time.
+            func containsAvailability(_ availability: [AvailabilitySlot]) -> Bool {
+                availability.contains { $0.interval.start < range.end && $0.interval.end > range.start }
+            }
+
             static func == (lhs: Self, rhs: Self) -> Bool {
                 lhs.range == rhs.range && lhs.issue == rhs.issue
                     && lhs.isSaving == rhs.isSaving && lhs.saveError == rhs.saveError
@@ -65,9 +70,15 @@ struct HomeTimelineFeature {
         var selectedItem: Item?
         var selection: Selection?
         var selectionMode: SelectionMode = .availability
+        /// The range waiting for the user to confirm its deletion.
+        var pendingSubtraction: QuarterRange?
         /// The slot registered by the last quick save, marked on the grid until the next selection.
         var lastSavedItem: Item?
         var quickSaveSuccessCount = 0
+
+        var isConfirmingSubtraction: Bool {
+            pendingSubtraction != nil && pendingSubtraction == selection?.range
+        }
 
         var isSavingSelection: Bool { selection?.isSaving == true }
 
@@ -104,6 +115,13 @@ struct HomeTimelineFeature {
             selectedItem = item
         }
 
+        /// Drops the selection and what was going to be done with it, so the next one starts from 「暇を登録」.
+        mutating func endSelection() {
+            selection = nil
+            selectionMode = .availability
+            pendingSubtraction = nil
+        }
+
         fileprivate func dayOffset(of date: Date, today: Date, calendar: Calendar) -> Int? {
             let offset = calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: date)).day ?? 0
             return (0..<Self.dayCount).contains(offset) ? offset : nil
@@ -134,6 +152,8 @@ struct HomeTimelineFeature {
         case selectionCleared
         case selectionModeChanged(State.SelectionMode)
         case quickSaveTapped
+        case subtractionConfirmed(QuarterRange)
+        case subtractionConfirmationDismissed
         case adjustDetailsTapped
         case newAvailabilityTapped
         case itemTapped(State.Item)
@@ -210,6 +230,7 @@ struct HomeTimelineFeature {
                 guard let offset = state.dayOffset(of: date, today: today, calendar: calendar) else { return .none }
                 state.mode = .day
                 state.selectDay(offset)
+                state.leaveDeletionMode()
                 state.select(TimelineSelection.quarter(containing: date, day: date, calendar: calendar))
                 return .none
 
@@ -218,6 +239,7 @@ struct HomeTimelineFeature {
                 state.today = today
                 guard let offset = state.dayOffset(of: anchor, today: today, calendar: calendar) else { return .none }
                 state.selectDay(offset)
+                state.leaveDeletionMode()
                 state.select(TimelineSelection.normalized(anchor: anchor, focus: focus, day: anchor, calendar: calendar))
                 return .none
 
@@ -232,11 +254,12 @@ struct HomeTimelineFeature {
                 return .none
 
             case .selectionCleared:
-                state.selection = nil
+                state.endSelection()
                 return .none
 
             case let .selectionModeChanged(mode):
                 state.selectionMode = mode
+                state.pendingSubtraction = nil
                 state.presentation = .calendar
                 return .none
 
@@ -251,8 +274,18 @@ struct HomeTimelineFeature {
                     return .send(.delegate(.startHosting(selection.range)))
                 case .deleting:
                     guard !selection.isSaving else { return .none }
-                    return .send(.delegate(.subtractAvailability(selection.range, selection.operationID)))
+                    state.pendingSubtraction = selection.range
+                    return .none
                 }
+
+            case let .subtractionConfirmed(range):
+                state.pendingSubtraction = nil
+                guard let selection = state.selection, state.selectionMode == .deleting, selection.range == range else { return .none }
+                return .send(.delegate(.subtractAvailability(range, selection.operationID)))
+
+            case .subtractionConfirmationDismissed:
+                state.pendingSubtraction = nil
+                return .none
 
             case .adjustDetailsTapped:
                 guard let selection = state.selection else { return .none }
@@ -283,9 +316,9 @@ struct HomeTimelineFeature {
         switch action {
         case .presentationChanged, .modeChanged, .daySelected, .previousTapped, .nextTapped, .todayTapped,
             .quarterTapped, .rangeSelectionChanged, .selectionEdgeStepped, .selectionEdgeDragged,
-             .selectionCleared, .selectionModeChanged, .quickSaveTapped, .adjustDetailsTapped, .newAvailabilityTapped:
+             .selectionCleared, .selectionModeChanged, .quickSaveTapped, .subtractionConfirmed, .adjustDetailsTapped, .newAvailabilityTapped:
             return true
-        case .refreshWindow, .itemTapped, .itemDismissed, .deleteAvailabilityConfirmed, .delegate:
+        case .refreshWindow, .subtractionConfirmationDismissed, .itemTapped, .itemDismissed, .deleteAvailabilityConfirmed, .delegate:
             return false
         }
     }
@@ -295,7 +328,13 @@ private extension HomeTimelineFeature.State {
     /// Replaces the selection range. Unchanged ranges keep the parent's validation result.
     mutating func select(_ range: QuarterRange) {
         lastSavedItem = nil
+        pendingSubtraction = nil
         if selection?.range == range { return }
         selection = Selection(range: range)
+    }
+
+    /// A newly picked range never inherits 「暇を削除」. Adjusting the edges of the current one keeps it.
+    mutating func leaveDeletionMode() {
+        if selectionMode == .deleting { selectionMode = .availability }
     }
 }

@@ -17,10 +17,11 @@ struct AvailabilityCalendarView: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            if let selection = store.homeTimeline.selection, store.snapshot != nil {
+            if let selection = store.homeTimeline.selection, let snapshot = store.snapshot {
                 SelectionConfirmationBar(
                     store: store.scope(state: \.homeTimeline, action: \.homeTimeline),
-                    selection: selection
+                    selection: selection,
+                    containsAvailability: selection.containsAvailability(snapshot.availability)
                 )
             } else {
                 HStack(spacing: HimatchSpacing.s) {
