@@ -953,7 +953,7 @@ struct AppFeature {
                 state.isAvailabilityLoading = false
                 let savedRange = state.homeTimeline.selection?.range
                 applyBusinessSnapshot(snapshot, to: &state)
-                state.homeTimeline.selection = nil
+                state.homeTimeline.endSelection()
                 let actualSlotID = snapshot.availability.first(where: {
                     guard let savedRange else { return false }
                     return $0.interval.start <= savedRange.start && $0.interval.end >= savedRange.end
@@ -970,7 +970,7 @@ struct AppFeature {
             case let .availabilitySubtracted(snapshot):
                 state.availabilityRevision += 1
                 applyBusinessSnapshot(snapshot, to: &state)
-                state.homeTimeline.selection = nil
+                state.homeTimeline.endSelection()
                 return refreshMatching(state)
 
             case .availabilityDeletionBlocked:
@@ -985,7 +985,7 @@ struct AppFeature {
                 let savedStart = state.availabilityEditor?.start
                 applyBusinessSnapshot(snapshot, to: &state)
                 state.availabilityEditor = nil
-                state.homeTimeline.selection = nil
+                state.homeTimeline.endSelection()
                 if let savedStart {
                     state.homeTimeline.focus(on: savedStart, item: nil, now: now, calendar: calendar)
                 }
@@ -1167,7 +1167,7 @@ struct AppFeature {
                 }
                 state.composer = nil
                 state.homeInvite = HomeInviteSelection()
-                state.homeTimeline.selection = nil
+                state.homeTimeline.endSelection()
                 state.calendarPresented = false
                 return refreshMatching(state)
 
@@ -1878,7 +1878,7 @@ struct AppFeature {
         state.inviteCodeInput = ""
         state.inviteCodeError = nil
         state.safety = .init()
-        state.homeTimeline.selection = nil
+        state.homeTimeline.endSelection()
         state.homeInvite = HomeInviteSelection()
         state.hostingDetailID = nil
         state.settingsPresented = false

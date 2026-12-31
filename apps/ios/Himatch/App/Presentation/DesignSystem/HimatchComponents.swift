@@ -4,6 +4,7 @@ import SwiftUI
 
 /// Filled, full-width call to action. One per screen region.
 struct HimatchPrimaryButtonStyle: ButtonStyle {
+    var tint: Color = HimatchColor.accent
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
@@ -15,7 +16,7 @@ struct HimatchPrimaryButtonStyle: ButtonStyle {
             .padding(.horizontal, HimatchSpacing.m)
             .background(
                 RoundedRectangle(cornerRadius: HimatchRadius.control, style: .continuous)
-                    .fill(isEnabled ? HimatchColor.accent : Color(uiColor: .systemGray3))
+                    .fill(isEnabled ? tint : Color(uiColor: .systemGray3))
             )
             .opacity(configuration.isPressed ? 0.85 : 1)
             .contentShape(Rectangle())
@@ -46,6 +47,8 @@ struct HimatchSecondaryButtonStyle: ButtonStyle {
 
 extension ButtonStyle where Self == HimatchPrimaryButtonStyle {
     static var himatchPrimary: HimatchPrimaryButtonStyle { HimatchPrimaryButtonStyle() }
+
+    static func himatchPrimary(tint: Color) -> HimatchPrimaryButtonStyle { HimatchPrimaryButtonStyle(tint: tint) }
 }
 
 extension ButtonStyle where Self == HimatchSecondaryButtonStyle {
@@ -277,5 +280,22 @@ struct InfoRow: View {
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - Layout
+
+/// Takes the content's own width up to `maxWidth`. Unlike `frame(maxWidth:)`, it also narrows the content
+/// where the container asks for its ideal size, as a toolbar does.
+struct WidthLimit: Layout {
+    let maxWidth: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let limited = ProposedViewSize(width: min(proposal.width ?? maxWidth, maxWidth), height: proposal.height)
+        return subviews.first?.sizeThatFits(limited) ?? .zero
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }

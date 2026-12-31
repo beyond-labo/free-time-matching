@@ -388,10 +388,7 @@ private struct FriendsView: View {
                                 .foregroundStyle(.secondary)
                         }
                         .accessibilityElement(children: .combine)
-                        ShareLink(item: InviteLink.shareMessage(code: code.value)) {
-                            Label("コードを共有", systemImage: "square.and.arrow.up")
-                        }
-                        .simultaneousGesture(TapGesture().onEnded { store.send(.inviteCodeShared) })
+                        InviteShareButton(title: "コードを共有", code: code.value) { store.send(.inviteCodeShared) }
                         Button("コードを再発行", role: .destructive) {
                             store.send(.rotateInviteCode)
                         }
@@ -586,10 +583,7 @@ private struct AddFriendView: View {
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .center)
                             .padding(.vertical, HimatchSpacing.xs)
-                        ShareLink(item: InviteLink.shareMessage(code: code.value)) {
-                            Label("コードを送る", systemImage: "square.and.arrow.up")
-                        }
-                        .simultaneousGesture(TapGesture().onEnded { store.send(.inviteCodeShared) })
+                        InviteShareButton(title: "コードを送る", code: code.value) { store.send(.inviteCodeShared) }
                         .frame(minHeight: HimatchMetrics.minTapTarget)
                     } header: {
                         Text("あなたの招待コード")
