@@ -147,6 +147,6 @@ UIで隠すだけでは Q-01/Q-02 を満たさない。API 実装時は認可済
 - 予定タブ（`PlansDashboard`）は、お誘い中と、返事した届いたお誘い（参加OKまたは見送りで終了前のもの）を出し、募集中で期限前なら返事画面から変更・撤回できる。
 - お知らせは Push に依存しない一覧として、要対応・進行中・終了の区分を維持する。
 - お誘いのプッシュ通知は notification の端末登録で届く。通知を開くと notification の開封の処理が受信者と現在の本人を照合し、ios-app-integration の対応表（`hosting_invitation` → お知らせ）に従って、暇・お誘いを再取得してからお知らせを開く（Requirement 6.7）。
-- 設定シートの「通知」の区分はトグルと i ボタンだけを置き、i ボタンのシートで、お誘いが届いたときに通知することと、通知に内容が出ないことを示す（Requirement 6.8）。お誘い専用の許可は置かない。
+- 設定シートの「通知」の区分はトグルと i ボタンだけを置き、i ボタンのシートで、お誘いが届いたときに通知することと、通知に相手の名前と遊ぶ内容が出ることを示す（Requirement 6.8）。お誘い専用の許可は置かない。
 
 区分、遷移、表示の詳細は [ios-first-match-flow の設計](../ios-first-match-flow/design.md)「HomeDashboard」「PlansDashboard」「HostingDetailView」に従う。

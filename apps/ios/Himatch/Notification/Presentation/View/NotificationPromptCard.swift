@@ -74,7 +74,7 @@ struct NotificationPromptCard: View {
 
     private var detail: String {
         switch prompt {
-        case .recommend: "相手の名前や日時は通知に出ません。"
+        case .recommend: "通知には、相手の名前と遊ぶ内容が出ます。"
         case .openSystemSettings: "オフのままでも、お誘いはホームで確認できます。"
         }
     }

@@ -102,7 +102,7 @@ kiro:
 3. If 退会、ブロック、期限切れ、権限喪失で操作できない, the iOS app shall 機密情報を表示せず必要最小限の理由を示す
 4. The iOS app shall Push を主要状態の正本にせず、拒否されても回答まで進める
 5. When 承認済みの友達が自分を宛先に含むお誘いを作成した, the system shall 招待された人ごとに、その人が通知を有効にした iOS 端末へプッシュ通知を1回配信する。配信の失敗・拒否・端末の未登録があっても、お誘いの作成結果と受信箱・ホームの表示を変えない（[backend-hosting](../backend-hosting/requirements.md) Requirement 7）
-6. The system shall お誘いのプッシュ通知の本文にホスト名、候補日時、会い方、内容、エリアを含めず、新しいお誘いが届いたことだけを伝える
+6. The system shall お誘いのプッシュ通知で、ホスト名と遊ぶ内容を伝える。候補日時、会い方、エリアは含めない（[notification](../notification/requirements.md) Requirement 5）
 7. When お誘いのプッシュ通知を開いた, the iOS app shall 6.2 に従って認証と最新状態を確認してからお知らせを開き、取消・期限切れ・権限を失ったお誘いには返事の操作を出さない
 8. The iOS app shall お誘いのプッシュ通知の有効化・停止を、設定シートの通知の区分の端末単位の設定（[notification](../notification/requirements.md) Requirement 6）で扱い、お誘い専用の許可設定を追加しない
 

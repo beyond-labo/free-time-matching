@@ -2,7 +2,31 @@
 use crate::*;
 use futures_util::future::join_all;
 
+const APP_TITLE: &str = "アイマノ";
 const INVITATION_BODY: &str = "新しいお誘いが届きました。アプリで確認してください。";
+
+/// The displayed title and body. Without content, as from an older database or for a hosting the
+/// recipient can no longer see, the text names nobody.
+fn invitation_text(content: &Value) -> (String, String) {
+    let text = |key: &str| content[key].as_str().filter(|s| !s.trim().is_empty());
+    let Some(host) = text("hostName") else {
+        return (APP_TITLE.into(), INVITATION_BODY.into());
+    };
+    let what = text("activity").or(match text("category") {
+        Some("game") => Some("ゲーム"),
+        Some("meal") => Some("ご飯"),
+        Some("call") => Some("通話"),
+        Some("work") => Some("作業"),
+        _ => None,
+    });
+    (
+        format!("{host}さんからお誘い"),
+        match what {
+            Some(what) => format!("{what}\nアプリで返事できます。"),
+            None => "アプリで日時を確認して、返事できます。".into(),
+        },
+    )
+}
 
 fn destination(value: &Value) -> Option<(&str, &str)> {
     let token = value["token"].as_str()?;
@@ -48,7 +72,8 @@ struct Delivery<'a> {
     environment: &'a str,
     recipient: &'a str,
     kind: &'a str,
-    body: &'static str,
+    title: String,
+    body: String,
 }
 
 impl<'a> Delivery<'a> {
@@ -57,8 +82,8 @@ impl<'a> Delivery<'a> {
         let id = item["id"].as_str().filter(|s| delivery_id(s))?;
         let recipient = item["recipientId"].as_str().filter(|s| delivery_id(s))?;
         let kind = item["kind"].as_str()?;
-        let body = match kind {
-            "hosting_invitation" => INVITATION_BODY,
+        let (title, body) = match kind {
+            "hosting_invitation" => invitation_text(&item["content"]),
             _ => return None,
         };
         Some(Self {
@@ -67,6 +92,7 @@ impl<'a> Delivery<'a> {
             environment,
             recipient,
             kind,
+            title,
             body,
         })
     }
@@ -78,7 +104,8 @@ impl<'a> Delivery<'a> {
                 "apns",
                 json!({
                     "id": self.id, "token": self.token, "environment": self.environment,
-                    "recipientId": self.recipient, "kind": self.kind, "body": self.body
+                    "recipientId": self.recipient, "kind": self.kind,
+                    "title": self.title, "body": self.body
                 }),
             )
             .await;
@@ -226,6 +253,36 @@ mod tests {
     }
 
     #[test]
+    fn invitation_text_names_the_host_and_what_to_do() {
+        let text = |content: Value| invitation_text(&content);
+        assert_eq!(
+            text(
+                json!({"hostName":"はる","activity":"新しいボドゲ","category":null,"area":"shibuya"})
+            ),
+            (
+                "はるさんからお誘い".into(),
+                "新しいボドゲ\nアプリで返事できます。".into()
+            )
+        );
+        assert!(
+            text(json!({"hostName":"はる","activity":null,"category":"meal"}))
+                .1
+                .starts_with("ご飯\n")
+        );
+        assert_eq!(
+            text(json!({"hostName":"はる","activity":null,"category":null})).1,
+            "アプリで日時を確認して、返事できます。"
+        );
+        for unknown in [
+            Value::Null,
+            json!({"activity":"新しいボドゲ"}),
+            json!({"hostName":" "}),
+        ] {
+            assert_eq!(text(unknown), (APP_TITLE.into(), INVITATION_BODY.into()));
+        }
+    }
+
+    #[test]
     fn one_failed_send_does_not_prevent_other_finishes() {
         let io = Mock::new(vec![
             Ok(json!([delivery(1), delivery(2), delivery(3)])),
@@ -243,6 +300,7 @@ mod tests {
         for (i, expected) in ["retry", "sent", "invalid_token"].iter().enumerate() {
             let (op, push) = &log[1 + 2 * i];
             assert_eq!(op, "apns");
+            assert_eq!(push["title"], APP_TITLE);
             assert_eq!(push["body"], INVITATION_BODY);
             assert!(push.get("privateMessage").is_none());
             let finish = &log[2 + 2 * i].1;

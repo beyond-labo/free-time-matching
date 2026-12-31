@@ -834,7 +834,7 @@ struct AppFeature {
                             }
                             try await authenticationClient.signOut()
                             await send(.logoutCompleted)
-                            if deviceDisableFailed { await send(.operationFailed("ログアウトしました。端末の通知停止は確認できませんでした。通知本文に相手名や暇時間は含まれません。")) }
+                            if deviceDisableFailed { await send(.operationFailed("ログアウトしました。端末の通知停止は確認できませんでした。この端末に、相手の名前と遊ぶ内容が出る通知が届くことがあります。")) }
                         } catch {
                             await send(.operationFailed(error.localizedDescription))
                         }

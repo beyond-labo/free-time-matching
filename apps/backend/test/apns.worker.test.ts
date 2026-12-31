@@ -4,13 +4,13 @@ import { ApnsNotificationAdapter, type NotificationDelivery } from "../host/apns
 
 const delivery: NotificationDelivery = {
   id: "00000000-0000-4000-8000-000000000001",
-  token: "ab".repeat(32), environment: "sandbox", kind: "hosting_invitation", body: "新しいお誘いが届きました。アプリで確認してください。",
+  token: "ab".repeat(32), environment: "sandbox", kind: "hosting_invitation", title: "はるさんからお誘い", body: "新しいボドゲ\nアプリで返事できます。",
   recipientId: "00000000-0000-4000-8000-0000000000aa",
 };
 afterEach(() => vi.unstubAllGlobals());
 
 describe("notification delivery", () => {
-  it("signs APNs credentials and sends a generic alert with a stable collapse ID", async () => {
+  it("signs APNs credentials and sends the given alert with a stable collapse ID", async () => {
     const keys = await generateKeyPair("ES256", { extractable: true });
     const privateKey = await exportPKCS8(keys.privateKey);
     const requests: { url: string; init: RequestInit }[] = [];
@@ -32,7 +32,7 @@ describe("notification delivery", () => {
     expect(verified.payload.iat).toBeTypeOf("number");
     expect(new Headers(requests[1]!.init.headers).get("authorization")).toBe(headers.get("authorization"));
     expect(JSON.parse(requests[0]!.init.body as string)).toEqual({
-      aps: { alert: { title: "アイマノ", body: "新しいお誘いが届きました。アプリで確認してください。" }, sound: "default" },
+      aps: { alert: { title: "はるさんからお誘い", body: "新しいボドゲ\nアプリで返事できます。" }, sound: "default" },
       kind: "hosting_invitation",
       recipientId: delivery.recipientId,
     });
