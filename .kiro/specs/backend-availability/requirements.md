@@ -26,7 +26,7 @@ kiro:
 
 ## 第一段階での適用（2026-12-06 改訂）
 
-本人限定APIとRLS、旧shareOnHostingの入力互換性を維持する。暇は、確認した友達どうしで日時を見せ合い、重なる時間はヒントとしても伝わる（2026-12-31 改訂）。友達向けの読み取り境界は [invitation-hints](../invitation-hints/requirements.md) が所有し、`visibility` の値に関係なく、意味づけを確認した利用者の暇を使う（同 Requirement 3・6）。自動提案が加えていたRPC wrapperとstatement hookは自動提案の削除で外し、既存の振る舞いを維持する。
+本人限定APIとRLS、旧shareOnHostingの入力互換性を維持する。暇の日時は、本人が設定でオフにしない限り友達に見え、重なる時間はヒントとしても伝わる（2026-12-31 改訂）。友達向けの読み取り境界は [invitation-hints](../invitation-hints/requirements.md) が所有し、`visibility` の値に関係なく、見せる設定の利用者の暇を使う（同 Requirement 3・6）。自動提案が加えていたRPC wrapperとstatement hookは自動提案の削除で外し、既存の振る舞いを維持する。
 
 第一段階の方針は [ロードマップ](../../steering/roadmap.md) の「誘いの後押し」とし、自動提案（automatic-friend-scheduling）は置換済みである。新しい受け入れ条件は [お誘いのヒント](../invitation-hints/requirements.md)、[通知](../notification/requirements.md)、[Backend ブロック・通報](../backend-safety/requirements.md) を正本とする。既存タスクのチェックは記載された既存契約の証拠であり、ヒント・通知・安全の新しい達成を示さない。
 

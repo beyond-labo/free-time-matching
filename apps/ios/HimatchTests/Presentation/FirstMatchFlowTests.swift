@@ -370,6 +370,10 @@ struct HomeDashboardTests {
         var record = FirstMatchRecord()
         record.inviteCodeShared = true
         #expect(make(snapshot(friends: 0), record: record).sections == [.connectFriends(codeShared: true)])
+
+        var requested = snapshot(friends: 0)
+        requested.requests = [FriendRequest(id: UUID(1), person: friend("ゆい"), direction: .incoming)]
+        #expect(make(requested, record: record).sections.last == .connectFriends(codeShared: false))
     }
 
     @Test("友達がいると誘うカードに時間候補を載せ、暇や候補だけの区分は出さない")

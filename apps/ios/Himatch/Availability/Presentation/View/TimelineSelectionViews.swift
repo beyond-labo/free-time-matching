@@ -47,7 +47,7 @@ struct TimelineSelectionOverlay: View {
                 .accessibilityAction(named: "開始を15分遅くする") { store.send(.selectionEdgeStepped(.start, quarters: 1)) }
                 .accessibilityAction(named: "終了を15分延ばす") { store.send(.selectionEdgeStepped(.end, quarters: 1)) }
                 .accessibilityAction(named: "終了を15分縮める") { store.send(.selectionEdgeStepped(.end, quarters: -1)) }
-                .accessibilityAction(named: "暇を登録") { store.send(.quickSaveTapped) }
+                .accessibilityAction(named: primaryActionName) { store.send(.quickSaveTapped) }
                 .accessibilityAction(named: "詳細を調整") { store.send(.adjustDetailsTapped) }
                 .accessibilityAction(named: "選択を取消") { store.send(.selectionCleared) }
 
@@ -132,6 +132,14 @@ struct TimelineSelectionOverlay: View {
         }
     }
 
+    private var primaryActionName: String {
+        switch store.selectionMode {
+        case .availability: return "暇を登録"
+        case .hosting: return "友達を選んで誘う"
+        case .deleting: return "選択区間を削除"
+        }
+    }
+
     private var modeSymbol: String {
         switch store.selectionMode {
         case .availability: return "calendar.badge.plus"
@@ -148,6 +156,8 @@ struct TimelineSelectionOverlay: View {
 struct SelectionConfirmationBar: View {
     let store: StoreOf<HomeTimelineFeature>
     let selection: HomeTimelineFeature.State.Selection
+    /// Whether the range overlaps registered free time; there is nothing to delete otherwise.
+    let containsAvailability: Bool
 
     @Environment(\.calendar) private var calendar
 
@@ -189,6 +199,12 @@ struct SelectionConfirmationBar: View {
                     .foregroundStyle(HimatchColor.danger)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if store.selectionMode == .deleting, !containsAvailability, !selection.isSaving {
+                Label("この範囲に登録した暇はありません。", systemImage: "info.circle")
+                    .font(HimatchFont.supporting)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             HStack(spacing: HimatchSpacing.s) {
                 Button { store.send(.quickSaveTapped) } label: {
                     if selection.isSaving {
@@ -197,9 +213,21 @@ struct SelectionConfirmationBar: View {
                         Label(primaryTitle, systemImage: modeSymbol)
                     }
                 }
-                .buttonStyle(.himatchPrimary)
+                .buttonStyle(.himatchPrimary(tint: store.selectionMode == .deleting ? HimatchColor.danger : HimatchColor.accent))
                 .disabled(!canPerform)
                 .accessibilityHint(selection.issue?.message ?? modeDescription)
+                .confirmationDialog(
+                    "この範囲の暇を削除しますか？",
+                    isPresented: Binding(
+                        get: { store.isConfirmingSubtraction },
+                        set: { if !$0 { store.send(.subtractionConfirmationDismissed) } }
+                    ),
+                    titleVisibility: .visible
+                ) {
+                    Button("削除", role: .destructive) { store.send(.subtractionConfirmed(selection.range)) }
+                } message: {
+                    Text(rangeText)
+                }
 
                 Button("詳細を調整") { store.send(.adjustDetailsTapped) }
                     .buttonStyle(.himatchSecondary(tint: HimatchColor.accent, fullWidth: false))
@@ -222,7 +250,7 @@ struct SelectionConfirmationBar: View {
     private var canPerform: Bool {
         switch store.selectionMode {
         case .availability, .hosting: selection.issue == nil && !selection.isSaving
-        case .deleting: !selection.isSaving
+        case .deleting: containsAvailability && !selection.isSaving
         }
     }
 

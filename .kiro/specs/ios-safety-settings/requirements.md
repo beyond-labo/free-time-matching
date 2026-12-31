@@ -88,7 +88,7 @@ kiro:
 
 #### Acceptance Criteria
 
-1. The iOS app shall 設定にプロフィール、ログアウト、アカウント削除、通知、問い合わせ、利用規約、プライバシー、コミュニティルール、バージョン、運営情報を表示する
+1. The iOS app shall 設定にプロフィール、ログアウト、アカウント削除、通知、友達に暇を見せるか（[invitation-hints](../invitation-hints/requirements.md) Requirement 10.4）、問い合わせ、利用規約、プライバシー、コミュニティルール、バージョン、運営情報を表示する
 2. While 利用停止中である, the iOS app shall 問い合わせ、ログアウト、アカウント削除への到達を維持する
 3. The iOS app shall 実際に連絡可能な問い合わせ先をアプリ内と公開 Support URL の準備事項として示す
 4. The iOS app shall 友達グラフを Contacts / linked to user / App Functionality として申告する引継ぎをプライバシー文書へ残す

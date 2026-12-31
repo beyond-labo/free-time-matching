@@ -58,7 +58,8 @@ struct HomeDashboard: Equatable {
 
         let ownOpen = openInvitations(snapshot)
         if snapshot.friends.isEmpty {
-            sections.append(.connectFriends(codeShared: record.inviteCodeShared))
+            // An arrived request already stands in 「やること」, so there is nothing left to wait for (3.2).
+            sections.append(.connectFriends(codeShared: record.inviteCodeShared && incoming.isEmpty))
         } else {
             // Hints only show here and never add to the notice count (invitation-hints 4.1, 4.5).
             sections.append(.invite(
@@ -75,12 +76,12 @@ struct HomeDashboard: Equatable {
         )
     }
 
-    /// `hints` is nil until they load and after a failure; only a confirmed empty answer means "no match yet".
+    /// `hints` is nil until they load and after a failure; only an empty answer means "no match yet".
     private static func availabilityCue(_ snapshot: AppSnapshot, hints: HintSnapshot?, now: Date) -> AvailabilityCue? {
         guard !snapshot.friends.isEmpty,
               InvitationHintPolicy.homeHints(hints, friends: snapshot.friends, now: now).isEmpty else { return nil }
         guard snapshot.availability.contains(where: { $0.interval.end > now }) else { return .register }
-        return hints?.acknowledged == true ? .noMatchYet : nil
+        return hints != nil ? .noMatchYet : nil
     }
 
     /// 「いつ？」: the chosen friends' hints and free time first, then the fixed candidates (invitation-hints 4.3, 10.9).

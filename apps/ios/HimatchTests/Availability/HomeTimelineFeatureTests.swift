@@ -279,6 +279,68 @@ struct HomeTimelineFeatureTests {
         await store.receive(.delegate(.startAvailability(anchor: nil)))
     }
 
+    @Test("区間の削除は確認してから親へ渡し、やめると選択を残す")
+    func subtractionNeedsConfirmation() async {
+        let picked = range(3, 10, 0, 3, 10, 45)
+        let store = makeStore(state(dayIndex: 2, selection: picked))
+        store.exhaustivity = .off
+        await store.send(.selectionModeChanged(.deleting))
+
+        await store.send(.quickSaveTapped)
+        #expect(store.state.isConfirmingSubtraction)
+        await store.send(.subtractionConfirmationDismissed)
+        #expect(!store.state.isConfirmingSubtraction)
+        #expect(store.state.selection?.range == picked)
+
+        await store.send(.quickSaveTapped)
+        await store.send(.subtractionConfirmed(picked))
+        #expect(!store.state.isConfirmingSubtraction)
+        await store.receive(\.delegate.subtractAvailability)
+    }
+
+    @Test("確認中に範囲が変わったら、前の範囲を削除しない")
+    func staleSubtractionIsIgnored() async {
+        let picked = range(3, 10, 0, 3, 10, 45)
+        let store = makeStore(state(dayIndex: 2, selection: picked))
+        store.exhaustivity = .off
+        await store.send(.selectionModeChanged(.deleting))
+        await store.send(.quickSaveTapped)
+        await store.send(.selectionEdgeStepped(.end, quarters: 1))
+        #expect(!store.state.isConfirmingSubtraction)
+        store.exhaustivity = .on
+        await store.send(.subtractionConfirmed(picked))
+    }
+
+    @Test("新しく選んだ範囲は「暇を登録」から始まり、端の調整では削除のままにする")
+    func newSelectionLeavesDeletionMode() async {
+        let store = makeStore(state(dayIndex: 2, selection: range(3, 10, 0, 3, 10, 45)))
+        store.exhaustivity = .off
+        await store.send(.selectionModeChanged(.deleting))
+        await store.send(.selectionEdgeStepped(.end, quarters: 1))
+        #expect(store.state.selectionMode == .deleting)
+
+        await store.send(.quarterTapped(date(3, 14, 0)))
+        #expect(store.state.selectionMode == .availability)
+
+        await store.send(.selectionModeChanged(.deleting))
+        await store.send(.rangeSelectionChanged(anchor: date(3, 15, 0), focus: date(3, 16, 0)))
+        #expect(store.state.selectionMode == .availability)
+
+        await store.send(.selectionModeChanged(.deleting))
+        await store.send(.selectionCleared)
+        #expect(store.state.selectionMode == .availability)
+    }
+
+    @Test("登録した暇と重なる範囲だけを削除の対象とみなす")
+    func containsAvailability() {
+        let slot = AvailabilitySlot(
+            id: UUID(), interval: TimeIntervalRange(start: date(3, 10, 0), end: date(3, 11, 0)),
+            category: nil, visibility: .privateUntilAccepted
+        )
+        #expect(HomeTimelineFeature.State.Selection(range: range(3, 10, 45, 3, 11, 30)).containsAvailability([slot]))
+        #expect(!HomeTimelineFeature.State.Selection(range: range(3, 11, 0, 3, 11, 30)).containsAvailability([slot]))
+    }
+
     @Test("枠の選択と削除確定")
     func selectAndDeleteItem() async {
         let id = UUID(uuidString: "00000000-0000-0000-0000-0000000000B1")!

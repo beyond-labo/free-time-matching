@@ -233,7 +233,7 @@ apps/ios/Himatch/
 - `App/Presentation/Screens/HomeView.swift`
   - 新しい `HomeDashboard` の区分を描画し、誘うカードの「だれと遊ぶ？」の上に `MatchHintSection` を置く（15.1）。
   - `safeAreaInset` の主操作と、時間軸の `navigationDestination` を削除する。
-  - 上部の先頭に自分のアイコンと表示名（設定を開く）、末尾にお知らせを置く。
+  - 上部の先頭に自分のアイコンと表示名（設定を開く）、末尾にお知らせを置く。長い表示名は幅を制限して末尾を省略し、設定とお知らせが「…」に畳まれないようにする（2.6、13.1）。
   - `hostingDetailID` の `navigationDestination` を加える。
 - `Hosting/Presentation/Reducer/InvitationComposerFeature.swift`
   - `InvitationStart.home(friendIDs:time:)` を追加する。
@@ -296,7 +296,7 @@ stateDiagram-v2
     invite --> invite: お誘いを送った（お誘い中の行が増える）
 ```
 
-- `connect` と `connectWaiting` は誘うカードの位置に案内を出す（3.1、3.2）。共有済みかは端末内の `inviteCodeShared` で判定し、共有シートを開いた時点で記録する。
+- `connect` と `connectWaiting` は誘うカードの位置に案内を出す（3.1、3.2）。共有済みかは端末内の `inviteCodeShared` で判定し、`InviteShareButton` が共有の完了を受け取ったときだけ記録する（共有をやめたときは記録しない）。届いた申請がある間は「やること」に出るため、待機の表示を出さない。
 - 段階数や完了数の表示、閉じる操作、完了の記録はない（3.4）。
 
 ## Requirements Traceability
@@ -536,7 +536,7 @@ struct HomeDashboard: Equatable {
 - 区分順は `todo`、（plan-confirmation が加える決まった予定）、`invite` または `connectFriends`、`openInvitations`（2.1）。該当がない区分は入れない。
 - `todo` の順は、友達申請（受信順）、返事が必要なお誘い（候補の開始が近い順）。返事が必要の判定は既存の `needsAnswer`（募集中・期限前・未回答）を使う。回答済み・終了済みの届いたお誘いはホームに出さず、`PlansDashboard` に回す（7.8）。
 - plan-confirmation は `TodoItem` に「予定を決める」を、`Section` に決まった予定を追加する。この仕様では作らない（Out of Boundary）。
-- 友達0人なら `connectFriends(codeShared: record.inviteCodeShared)`、1人以上なら `invite(matchHints:candidates:)`（3.1〜3.3）。候補は `TimeCandidatePolicy.candidates` に、自分の募集中のお誘いの候補範囲を `activeHostingRanges` として、`InvitationHintPolicy.timeCandidates(hints, selectedFriendIDs:, now:)` を `hints` として渡す。
+- 友達0人なら `connectFriends(codeShared: record.inviteCodeShared && 届いた申請がない)`、1人以上なら `invite(matchHints:candidates:)`（3.1〜3.3）。候補は `TimeCandidatePolicy.candidates` に、自分の募集中のお誘いの候補範囲を `activeHostingRanges` として、`InvitationHintPolicy.timeCandidates(hints, selectedFriendIDs:, now:)` を `hints` として渡す。
 - `matchHints` は `InvitationHintPolicy.homeHints(hints, friends:, now:)` の結果をそのまま入れる。件数・並び・除外の規則は invitation-hints が持つ（15.1）。空なら View は「合いそう」を出さない。ヒントは `invite` の中だけに入れ、`todo`・`openInvitations`・`PlansDashboard` には入れない（2.9、15.2）。
 - `availabilityCue` は、友達が1人以上で `matchHints` が空のときだけ決める。今後の暇がなければ `register`（一文と「暇を登録」。既存の `registerAvailabilityTapped` を送る）、暇があり、確認済みの利用者のヒントの取得が成功して0件なら `noMatchYet`（一文だけ）。ヒントの未取得・失敗では `noMatchYet` を出さない（4.10、4.11）。
 - `availabilityKnown` は `AppFeature.State.hasLoadedAvailability`。最初の取得の成功で真、アカウントの境界で偽に戻す。新規登録の直後（`profileSaved`）にも自分の暇とヒントを取得する。再取得のたびに案内が消えて表示が動かないよう、`isAvailabilityLoading` は使わない。

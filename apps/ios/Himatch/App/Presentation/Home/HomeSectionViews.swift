@@ -233,11 +233,10 @@ struct ConnectFriendsCard: View {
                     .font(HimatchFont.supporting.weight(.semibold)).foregroundStyle(HimatchColor.hosting)
             }
             if let code = store.snapshot?.inviteCode, !code.value.isEmpty {
-                ShareLink(item: InviteLink.shareMessage(code: code.value)) {
-                    Label(codeShared ? "もう一度コードを送る" : "招待コードを送る", systemImage: "square.and.arrow.up")
+                InviteShareButton(title: codeShared ? "もう一度コードを送る" : "招待コードを送る", code: code.value) {
+                    store.send(.inviteCodeShared)
                 }
                 .buttonStyle(.himatchPrimary)
-                .simultaneousGesture(TapGesture().onEnded { store.send(.inviteCodeShared) })
             } else {
                 Button { store.send(.showAddFriend(true)) } label: {
                     Label("招待コードを送る", systemImage: "square.and.arrow.up")

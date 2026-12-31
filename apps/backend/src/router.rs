@@ -56,7 +56,8 @@ fn route(method: &str, path: &[&str]) -> Result<Route> {
                 "invitation-hints" | "friend-availability",
                 "acknowledgement",
             ],
-        ) => Hints,
+        )
+        | ("PUT", ["friend-availability", "visibility"]) => Hints,
         ("PUT", ["notifications", "device"]) => Device,
         ("POST", ["account-deletion-requests"]) => Deletion,
         ("GET", ["account-deletion-requests", _]) => Status,

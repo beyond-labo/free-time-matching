@@ -5,6 +5,7 @@ actor HimatchPrototypeScenario {
     private var state: AppSnapshot
     /// Demo friends' own free time (invitation-hints 9.1, 10.1).
     private var friendAvailability: [UUID: [TimeIntervalRange]] = [:]
+    private var availabilityVisible = true
     private let clock: @Sendable () -> Date
 
     /// Demo starting states. `showcase` keeps the original fixture used by the integration tests and previews.
@@ -48,7 +49,10 @@ actor HimatchPrototypeScenario {
         let now = now ?? clock()
         state = Self.seed(now: now, kind: seed)
         friendAvailability = Self.friendAvailability(now: now)
+        availabilityVisible = true
     }
+
+    func setAvailabilityVisible(_ visible: Bool) { availabilityVisible = visible }
 
     /// Mirrors `public.invitation_hints()`: per friend, the earliest overlap of at least an hour with the
     /// user's free time in the next 14 days, cut at 24 hours, skipping times with a recruiting invitation
@@ -74,7 +78,10 @@ actor HimatchPrototypeScenario {
             return InvitationHint(friendID: friend.id, nickname: friend.displayName, iconKey: friend.icon, range: earliest)
         }
         let friendTimes = friendAvailability.filter { id, _ in state.friends.contains { $0.id == id } }
-        return HintSnapshot(acknowledged: true, hints: hints.sorted { $0.range.start < $1.range.start }, friendTimes: friendTimes)
+        return HintSnapshot(
+            acknowledged: true, hints: hints.sorted { $0.range.start < $1.range.start },
+            friendTimes: friendTimes, visibleToFriends: availabilityVisible
+        )
     }
 
     private func recruitingRanges(with friendID: UUID) -> [TimeIntervalRange] {

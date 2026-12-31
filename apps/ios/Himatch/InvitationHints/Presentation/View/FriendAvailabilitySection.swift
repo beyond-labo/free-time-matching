@@ -9,20 +9,15 @@ struct FriendAvailabilitySection: View {
     let snapshot: HintSnapshot?
     let now: Date
     let onInvite: (TimeIntervalRange) -> Void
-    let onShare: () -> Void
 
     @Environment(\.calendar) private var calendar
 
     var body: some View {
         Section("暇") {
             if let snapshot {
-                if snapshot.acknowledged {
-                    let times = InvitationHintPolicy.friendTimes(snapshot, friendID: friend.id, now: now)
-                    ForEach(times, id: \.start) { row($0) }
-                    if times.isEmpty { EmptyRowText(Self.emptyText) }
-                } else {
-                    Button("友達と暇を見せ合う", action: onShare)
-                }
+                let times = InvitationHintPolicy.friendTimes(snapshot, friendID: friend.id, now: now)
+                ForEach(times, id: \.start) { row($0) }
+                if times.isEmpty { EmptyRowText(Self.emptyText) }
             } else {
                 EmptyRowText("暇を読み込めていません")
             }

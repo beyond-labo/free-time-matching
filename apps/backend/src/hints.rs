@@ -25,6 +25,7 @@ struct Friend {
 #[derive(Deserialize, Serialize)]
 struct Sharing {
     acknowledged: bool,
+    visible: bool,
     friends: Vec<FriendTimes>,
 }
 
@@ -54,9 +55,6 @@ fn project_sharing(value: Value) -> Result<Value> {
         return Err(Error::Unavailable);
     }
     let mut sharing: Sharing = serde_json::from_value(value).map_err(|_| Error::Unavailable)?;
-    if !sharing.acknowledged && !sharing.friends.is_empty() {
-        return Err(Error::Unavailable);
-    }
     for friend in &mut sharing.friends {
         if !uuid(&friend.friend_id) {
             return Err(Error::Unavailable);
@@ -121,6 +119,20 @@ pub(crate) async fn handle(io: &impl Io, req: &Request, path: &[&str]) -> Result
         }
         ("POST", ["friend-availability", "acknowledgement"]) => {
             acknowledge(io, req, "availability_sharing_acknowledge").await
+        }
+        ("PUT", ["friend-availability", "visibility"]) => {
+            let visible = req.body["visible"].as_bool().ok_or_else(|| {
+                invalid(
+                    "availability_visibility_invalid",
+                    "入力内容を確認してください。",
+                )
+            })?;
+            let body = json!({"p_visible": visible});
+            let result = rpc(io, req, "availability_visibility_set", body).await?;
+            if result["visible"] != visible {
+                return Err(Error::Unavailable);
+            }
+            Ok(json!({"visible": visible}))
         }
         _ => Err(missing()),
     }
@@ -206,7 +218,7 @@ mod tests {
     #[test]
     fn friend_times_expose_only_ids_and_times_in_utc() {
         let io = Mock::new(vec![
-            Ok(json!({"acknowledged": true, "friends": [{
+            Ok(json!({"acknowledged": false, "visible": true, "friends": [{
             "friendId": FRIEND, "nickname": "Two", "intervals": [
                 {"start": "2026-12-08T13:00:00+09:00", "end": "2026-12-08T16:00:00+09:00", "category": "game"}
             ]}]})),
@@ -215,7 +227,7 @@ mod tests {
         let req = request("GET", "/v1/friend-availability", Value::Null);
         assert_eq!(
             run(handle(&io, &req, &["friend-availability"])).unwrap(),
-            json!({"acknowledged": true, "friends": [{"friendId": FRIEND, "intervals": [
+            json!({"acknowledged": false, "visible": true, "friends": [{"friendId": FRIEND, "intervals": [
                 {"start": "2026-12-08T04:00:00.000Z", "end": "2026-12-08T07:00:00.000Z"}
             ]}]})
         );
@@ -241,15 +253,43 @@ mod tests {
     }
 
     #[test]
+    fn visibility_is_the_callers_own_boolean() {
+        let io = Mock::new(vec![
+            Ok(json!({"visible": false})),
+            Ok(json!({"visible": true})),
+        ]);
+        let path = ["friend-availability", "visibility"];
+        let put = |body| request("PUT", "/v1/friend-availability/visibility", body);
+        let off = put(json!({"visible": false, "actor": FRIEND}));
+        assert_eq!(
+            run(handle(&io, &off, &path)).unwrap(),
+            json!({"visible": false})
+        );
+        // An answer that differs from what was asked is not reported as saved.
+        assert_eq!(run(handle(&io, &off, &path)), Err(Error::Unavailable));
+        for body in [Value::Null, json!({}), json!({"visible": "false"})] {
+            assert!(run(handle(&io, &put(body), &path)).is_err());
+        }
+        let calls = io.calls.borrow();
+        assert_eq!(calls.len(), 2);
+        assert_eq!(
+            calls[0].1["path"],
+            "/rest/v1/rpc/availability_visibility_set"
+        );
+        assert_eq!(calls[0].1["body"], json!({"p_visible": false}));
+        assert_eq!(calls[0].1["token"], off.token);
+    }
+
+    #[test]
     fn rejects_malformed_friend_times() {
         let times = |start: &str, end: &str| json!({"friendId": FRIEND, "intervals": [{"start": start, "end": end}]});
         let good = times("2026-12-08T04:00:00Z", "2026-12-08T07:00:00Z");
         for value in [
-            json!({"acknowledged": true}),
-            json!({"acknowledged": false, "friends": [good]}),
-            json!({"acknowledged": true, "friends": [good, times("2026-12-08T07:00:00Z", "2026-12-08T07:00:00Z")]}),
-            json!({"acknowledged": true, "friends": [{"friendId": "x", "intervals": []}]}),
-            json!({"acknowledged": true, "friends": [{"friendId": FRIEND, "intervals": [["2026-12-08T04:00:00Z", "2026-12-08T07:00:00Z"]]}]}),
+            json!({"acknowledged": true, "visible": true}),
+            json!({"acknowledged": true, "friends": [good]}),
+            json!({"acknowledged": true, "visible": true, "friends": [good, times("2026-12-08T07:00:00Z", "2026-12-08T07:00:00Z")]}),
+            json!({"acknowledged": true, "visible": true, "friends": [{"friendId": "x", "intervals": []}]}),
+            json!({"acknowledged": true, "visible": true, "friends": [{"friendId": FRIEND, "intervals": [["2026-12-08T04:00:00Z", "2026-12-08T07:00:00Z"]]}]}),
         ] {
             assert_eq!(project_sharing(value), Err(Error::Unavailable));
         }

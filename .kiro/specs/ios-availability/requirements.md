@@ -20,7 +20,7 @@ kiro:
 
 ## 第一段階での適用（2026-12-06 改訂）
 
-暇は予定を入れたい時間であり、登録した日時は、確認した友達どうしで見せ合う（[invitation-hints](../invitation-hints/requirements.md) Requirement 10、2026-12-31 改訂）。カテゴリは友達に見せない。カレンダー画面とリストに自動提案と自動提案の確定予定を表示しない。既存Hostingの募集中削除guardは維持する。
+暇は予定を入れたい時間であり、登録した日時は、設定でオフにしない限り友達に見える（[invitation-hints](../invitation-hints/requirements.md) Requirement 10、2026-12-31 改訂）。カテゴリは友達に見せない。カレンダー画面とリストに自動提案と自動提案の確定予定を表示しない。既存Hostingの募集中削除guardは維持する。
 
 第一段階の方針は [ロードマップ](../../steering/roadmap.md) の「誘いの後押し」とし、自動提案（automatic-friend-scheduling）は置換済みである。新しい受け入れ条件は [お誘いのヒント](../invitation-hints/requirements.md)、[通知](../notification/requirements.md)、[Backend ブロック・通報](../backend-safety/requirements.md) を正本とする。既存タスクのチェックは記載された既存契約の証拠であり、ヒント・通知・安全の新しい達成を示さない。
 

@@ -280,7 +280,10 @@ private struct MainTabView: View {
                 .tag(AppFeature.State.Tab.friends)
         }
         // Shared sheets open from any tab without switching it (ios-first-match-flow 13.1).
-        .sheet(isPresented: Binding(get: { store.invitationHints.promptPresented }, set: { _ in })) {
+        .sheet(isPresented: Binding(
+            get: { store.invitationHints.promptPresented },
+            set: { if !$0 { store.send(.invitationHints(.noticeClosed)) } }
+        )) {
             AvailabilityMeaningPrompt(store: store.scope(state: \.invitationHints, action: \.invitationHints))
         }
         .sheet(isPresented: Binding(get: { store.addFriendPresented }, set: { store.send(.showAddFriend($0)) })) {
@@ -396,10 +399,7 @@ private struct FriendsView: View {
                                 .foregroundStyle(.secondary)
                         }
                         .accessibilityElement(children: .combine)
-                        ShareLink(item: InviteLink.shareMessage(code: code.value)) {
-                            Label("コードを共有", systemImage: "square.and.arrow.up")
-                        }
-                        .simultaneousGesture(TapGesture().onEnded { store.send(.inviteCodeShared) })
+                        InviteShareButton(title: "コードを共有", code: code.value) { store.send(.inviteCodeShared) }
                         Button("コードを再発行", role: .destructive) {
                             store.send(.rotateInviteCode)
                         }
@@ -465,6 +465,8 @@ private struct SettingsView: View {
                     // The demo has no account to register a device for.
                     NotificationSettingsSection(store: store.scope(state: \.notificationSettings, action: \.notificationSettings))
                 }
+
+                AvailabilityVisibilitySection(store: store.scope(state: \.invitationHints, action: \.invitationHints))
 
                 Section {
                     NavigationLink {
@@ -594,10 +596,7 @@ private struct AddFriendView: View {
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .center)
                             .padding(.vertical, HimatchSpacing.xs)
-                        ShareLink(item: InviteLink.shareMessage(code: code.value)) {
-                            Label("コードを送る", systemImage: "square.and.arrow.up")
-                        }
-                        .simultaneousGesture(TapGesture().onEnded { store.send(.inviteCodeShared) })
+                        InviteShareButton(title: "コードを送る", code: code.value) { store.send(.inviteCodeShared) }
                         .frame(minHeight: HimatchMetrics.minTapTarget)
                     } header: {
                         Text("あなたの招待コード")
@@ -668,8 +667,7 @@ private struct FriendDetailView: View {
             }
             FriendAvailabilitySection(
                 friend: friend, snapshot: store.invitationHints.snapshot, now: Date(),
-                onInvite: { store.send(.inviteFriendAtTime(friend.id, $0)) },
-                onShare: { store.send(.invitationHints(.promptRequested)) }
+                onInvite: { store.send(.inviteFriendAtTime(friend.id, $0)) }
             )
             Section {
                 Button { store.send(.inviteFriendFromProfile(friend.id)) } label: {
