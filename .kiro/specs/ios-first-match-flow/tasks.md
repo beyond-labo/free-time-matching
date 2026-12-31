@@ -342,9 +342,10 @@ kiro:
   - _Boundary: ReplyChoicePolicy, InvitationReplyFeature, InvitationReplyView, SystemActionService_
   - _Depends: 12.12, backend-hosting 7_
   - 完了（2026-12-31）: CI の全テストと、iPhone 18 Pro / iOS 27.2 の Simulator で、14:00〜18:00 のお誘いを 15:14 に開くと選択肢が 15:00 から始まり、期限が 18:00 と出ることを確かめた。届いた側の自由な内容（40文字まで）の表示も同じ確認で確かめた。
-- [ ] 12.14 誘う操作と選択肢が隠れる・欠ける問題を直す
+- [x] 12.14 誘う操作と選択肢が隠れる・欠ける問題を直す
   - ホームで時間やヒントを選ぶたびに誘うボタンを見える位置へ動かす。作成画面では「なにする」の入力中に下部の説明を省いて定型カテゴリの選択肢を見える位置へ動かし、会い方の選択肢を折り返す。
   - 完了条件：Simulator で、友達と時間の選択後（ヒントからの選択を含む）の誘うボタン、キーボード表示中の選択肢、最大の文字サイズの会い方を確認する。
   - _Requirements: 4.12, 5.6, 5.11, 11.5_
   - _Boundary: HomeView, HomeSectionViews, InvitationComposerView_
   - _Depends: 12.12_
+  - 完了（2026-12-31）: iPhone 18 Pro / iOS 27.2 の Simulator のデモで、時間・ヒントの選択と選び直し、日本語入力中の選択肢とスクロール位置、最大の文字サイズの会い方を確かめた。「ほかの日時」を選んだ後の動きと実機は未確認。
