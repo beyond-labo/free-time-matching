@@ -8,22 +8,32 @@ struct InvitationComposerView: View {
     @Environment(\.calendar) private var calendar
     @FocusState private var isActivityFocused: Bool
 
+    /// Scroll target for the category choices under 「なにする」.
+    private static let categoryChoicesID = "category-choices"
+
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: HimatchSpacing.l) {
-                    if let summary = store.summary { summaryCard(summary) }
-                    if !(store.summary?.showsWho ?? false) { whoSection }
-                    if !(store.summary?.showsWhen ?? false) { whenSection }
-                    whatSection
-                    meetingSection
-                    if store.availabilityConflict != nil { conflictSection }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: HimatchSpacing.l) {
+                        if let summary = store.summary { summaryCard(summary) }
+                        if !(store.summary?.showsWho ?? false) { whoSection }
+                        if !(store.summary?.showsWhen ?? false) { whenSection }
+                        whatSection
+                        meetingSection
+                        if store.availabilityConflict != nil { conflictSection }
+                    }
+                    .padding(HimatchSpacing.m)
                 }
-                .padding(HimatchSpacing.m)
+                .scrollDismissesKeyboard(.interactively)
+                .background(HimatchColor.background)
+                .safeAreaInset(edge: .bottom) { footer }
+                // Focusing only brings the field into view; the choices under it would stay behind the footer (5.6).
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                    guard isActivityFocused else { return }
+                    withAnimation { proxy.scrollTo(Self.categoryChoicesID) }
+                }
             }
-            .scrollDismissesKeyboard(.interactively)
-            .background(HimatchColor.background)
-            .safeAreaInset(edge: .bottom) { footer }
             .navigationTitle("友達を誘う")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -234,6 +244,8 @@ struct InvitationComposerView: View {
                     }
                 }
             }
+            .padding(.bottom, HimatchSpacing.xs)
+            .id(Self.categoryChoicesID)
         }
         .himatchCard()
     }

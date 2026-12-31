@@ -73,7 +73,12 @@ struct HomeView: View {
                         )
                     }
                     ForEach(dashboard.sections, id: \.kind) { section in
-                        sectionView(section, dashboard: dashboard, snapshot: snapshot, now: now)
+                        sectionView(section, dashboard: dashboard, snapshot: snapshot, now: now) {
+                            // Wait for the button to be laid out; a hint adds it in this same update.
+                            Task { @MainActor in
+                                withAnimation { proxy.scrollTo(InviteCard.inviteButtonID) }
+                            }
+                        }
                     }
 #if DEBUG
                     if store.isDemo, Self.hasDemoActions(snapshot) { demoControls(snapshot) }
@@ -83,19 +88,14 @@ struct HomeView: View {
                 .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             }
             .refreshable { store.send(.homeRefreshed) }
-            // The next step must not stay under the tab bar once friends and a time are chosen (4.12).
-            .onChange(of: store.homeInvite.missingItem == nil) { _, isReady in
-                guard isReady else { return }
-                // Wait for the button to be laid out; a hint adds it in this same update.
-                Task { @MainActor in
-                    withAnimation { proxy.scrollTo(InviteCard.inviteButtonID) }
-                }
-            }
         }
     }
 
     @ViewBuilder
-    private func sectionView(_ section: HomeDashboard.Section, dashboard: HomeDashboard, snapshot: AppSnapshot, now: Date) -> some View {
+    private func sectionView(
+        _ section: HomeDashboard.Section, dashboard: HomeDashboard, snapshot: AppSnapshot, now: Date,
+        revealInviteButton: @escaping () -> Void
+    ) -> some View {
         switch section {
         case let .todo(items):
             VStack(alignment: .leading, spacing: HimatchSpacing.xs) {
@@ -105,7 +105,7 @@ struct HomeView: View {
         case let .invite(matchHints, candidates):
             InviteCard(
                 friends: snapshot.friends, matchHints: matchHints, availabilityCue: dashboard.availabilityCue,
-                candidates: candidates, now: now, store: store
+                candidates: candidates, now: now, store: store, onTimeChosen: revealInviteButton
             )
         case let .connectFriends(codeShared):
             ConnectFriendsCard(codeShared: codeShared, store: store)

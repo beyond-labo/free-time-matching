@@ -85,6 +85,8 @@ struct InviteCard: View {
     let candidates: [TimeCandidate]
     let now: Date
     let store: StoreOf<AppFeature>
+    /// Called on every choice of a time, also when one was already chosen, to bring the invite button into view (4.12).
+    let onTimeChosen: () -> Void
 
     @Environment(\.calendar) private var calendar
 
@@ -93,7 +95,10 @@ struct InviteCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: HimatchSpacing.s) {
             if !matchHints.isEmpty {
-                MatchHintSection(hints: matchHints, now: now) { store.send(.inviteHintSelected($0)) }
+                MatchHintSection(hints: matchHints, now: now) {
+                    store.send(.inviteHintSelected($0))
+                    onTimeChosen()
+                }
                 Divider()
             } else if let availabilityCue {
                 AvailabilityCueRow(cue: availabilityCue) { store.send(.registerAvailabilityTapped) }
@@ -134,10 +139,14 @@ struct InviteCard: View {
                             title: candidate.title,
                             detail: AvailabilityFormatting.friendlyRange(candidate.range, calendar: calendar, now: now),
                             isSelected: selection.isSelected(candidate)
-                        ) { store.send(.inviteTimeSelected(.candidate(candidate))) }
+                        ) {
+                            store.send(.inviteTimeSelected(.candidate(candidate)))
+                            onTimeChosen()
+                        }
                     }
                     CandidateChip(title: "ほかの日時", detail: "14日先まで", isSelected: selection.time == .custom) {
                         store.send(.inviteTimeSelected(.custom))
+                        onTimeChosen()
                     }
                 }
                 Button { store.send(.inviteTapped) } label: {
@@ -148,6 +157,8 @@ struct InviteCard: View {
                 }
                 .buttonStyle(.himatchPrimary)
                 .disabled(selection.missingItem != nil)
+                // Keeps a gap to the tab bar when scrolled into view.
+                .padding(.bottom, HimatchSpacing.xs)
                 .id(Self.inviteButtonID)
             }
         }
