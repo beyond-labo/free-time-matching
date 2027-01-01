@@ -32,7 +32,16 @@ struct InfoPopover: View {
     let title: String
     let lines: [String]
 
+    private static let width: CGFloat = 300
+    /// Fits above or below a button in the middle of the screen, so the system does not squeeze the window beside it.
+    private static let largeTextMaxHeight: CGFloat = 280
+
     @State private var contentHeight: CGFloat?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var height: CGFloat? {
+        contentHeight.map { dynamicTypeSize.isAccessibilitySize ? min($0, Self.largeTextMaxHeight) : $0 }
+    }
 
     /// The window takes the height of its lines. Where the system has less room above or below the
     /// button, the lines scroll instead of being cut off.
@@ -43,8 +52,8 @@ struct InfoPopover: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicatorsFlash(onAppear: true)
-        .frame(width: 300)
-        .frame(idealHeight: contentHeight, maxHeight: contentHeight)
+        // Narrower only where the system has less width; the lines then wrap instead of being cut off.
+        .frame(idealWidth: Self.width, maxWidth: Self.width, idealHeight: height, maxHeight: height)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
@@ -67,7 +76,7 @@ struct InfoPopover: View {
             }
         }
         .padding(HimatchSpacing.m)
-        .frame(width: 300, alignment: .leading)
+        .frame(maxWidth: Self.width, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
     }
 }
