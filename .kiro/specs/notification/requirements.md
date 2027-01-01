@@ -16,6 +16,9 @@ sources:
   - id: user-intro
     resource: conversation://2026-12-30/notification-intro
     title: 初回の登録・ログイン時に通知のモーダルを出す依頼
+  - id: user-notification-content
+    resource: conversation://2026-12-31/notification-content
+    title: お誘いの通知に相手の名前と遊ぶ内容を出す決定
 kiro:
   depends_on:
     - .kiro/specs/notification/brief.md
@@ -93,13 +96,15 @@ kiro:
 
 ### Requirement 5: 本文とプライバシー
 
-**Objective:** As a 利用者, I want ロック画面に個人的な情報が出ないでほしい, so that 端末を他人に見られても困らない
+**Objective:** As a 利用者, I want だれから何に誘われたかを通知で知りたい, so that すぐに返事するかを決められる
 
 #### Acceptance Criteria
 
-1. The Backend shall 通知の本文を種類ごとの固定の文にし、相手名、時間、場所、内容を含めない
+1. The Backend shall 通知の文を種類ごとの決まった形にし、お誘いの受信では主催者の表示名と遊ぶ内容だけを差し込む。日時、会い方、場所を含めない[^user-notification-content]
 2. The Backend shall 配送の行と通常ログに、本文の元になる業務の内容とトークンの全体を記録しない
-3. The Backend shall お誘いの受信の本文を「新しいお誘いが届きました。アプリで確認してください。」とする
+3. The Backend shall お誘いの受信の題を「（表示名）さんからお誘い」とし、本文に遊ぶ内容（自由に書いた内容または定型カテゴリ。なければ省く）と、アプリで返事できることを示す
+4. If 送る時点でお誘いが取り消された・終わった、または主催者が退会・ブロックの関係にある, the Backend shall 名前と内容を含めず「新しいお誘いが届きました。アプリで確認してください。」とだけ伝える
+5. The iOS app shall 通知を勧める画面と設定の説明に、通知へ相手の名前と遊ぶ内容が出ることを示す
 
 ### Requirement 6: iOS の通知許可と端末登録
 
@@ -145,3 +150,4 @@ kiro:
 [^user-notification-split]: 2026-12-06 の指示。通知は「通知」として切り出して汎用化し、自動提案の機能と密結合しないようにする。
 [^issue-35]: 2026-12-25 にユーザーが着手を許可した issue #35。友達ができるとお誘いが届くようになるため、その時点から勧める。
 [^user-intro]: 2026-12-30 のユーザーの依頼「初回サインアップ・ログイン時に通知のモーダルを出して、通知を有効にする導線を足してください」。
+[^user-notification-content]: 2026-12-31 のユーザーの決定「出して良いです」。ロック画面にも名前と内容が見えることがある、と伝えたうえでの回答。以前の、相手名と内容を出さない規則を置き換える。

@@ -70,8 +70,8 @@ select is((select status from private.notification_deliveries where recipient_id
 select set_config('test.claim',public.notification_delivery_claim()::text,true);
 select is(current_setting('test.claim')::jsonb,jsonb_build_array(jsonb_build_object(
  'id',(select id from private.notification_deliveries where recipient_id='63000000-0000-4000-8000-000000000001'),
- 'token',repeat('a',64),'environment','sandbox','kind','hosting_invitation','recipientId','63000000-0000-4000-8000-000000000001')),
- 'claim returns token, kind and recipient only');
+ 'token',repeat('a',64),'environment','sandbox','kind','hosting_invitation','recipientId','63000000-0000-4000-8000-000000000001','content',null)),
+ 'claim returns token, kind and recipient, and no content for a subject that does not exist');
 select is(jsonb_array_length(public.notification_delivery_claim()),0,'live lease prevents a duplicate claim');
 select public.notification_delivery_finish((current_setting('test.claim')::jsonb->0->>'id')::uuid,'retry');
 select is(jsonb_array_length(public.notification_delivery_claim()),1,'retry returns the delivery to the queue');

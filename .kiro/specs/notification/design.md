@@ -50,7 +50,7 @@ kiro:
 ### This Spec Owns
 
 - `private.notification_kinds`・`notifications`・`notification_devices`・`notification_deliveries` と、依頼・取り下げ・端末・配送の DB 関数。
-- `PUT /v1/notifications/device` と、配送の Worker（定期実行の配送部分、APNs アダプター、種類ごとの固定本文）。
+- `PUT /v1/notifications/device` と、配送の Worker（定期実行の配送部分、APNs アダプター、種類ごとの文）。
 - iOS の `Notification` モジュール: 通知許可、端末登録と停止、AppDelegate、通知を開いたときの処理、設定シートの通知の区分。
 - 旧通知基盤からのデータ移行と、旧端末登録の経路の互換。
 
@@ -65,7 +65,7 @@ kiro:
 - `private.account_is_active`、`public.account_deletion_requests`（backend-user-account-management）。
 - 共通ルーターの本人確認、`src/lib.rs` の `rpc`・`admin`、イベントごとの `Io`。ホストは HTTP 要求から配送専用の権限と APNs を利用できないようにする。
 - iOS の認証セッション（現在の本人の取得）と `AppConfiguration`。
-- 依頼元は通知に依存してよいが、通知は依頼元のテーブル・型・モジュールに依存しない。
+- 依頼元は通知に依存してよいが、通知は依頼元のテーブル・型・モジュールに依存しない。例外は、文に差し込む内容を読む `private.notification_content` から依頼元の関数を呼ぶことだけとする。
 
 ### Revalidation Triggers
 
@@ -121,7 +121,7 @@ graph TB
 ```
 supabase/migrations/202612070001_notification.sql      # 新テーブル・関数・RPC、データ移行、お誘いトリガーの置換、旧 device RPC の委譲
 supabase/tests/notification.test.sql                   # 依頼・端末・配送・移行・権限
-apps/backend/src/notification.rs                       # 端末の検証・登録、配送、固定本文、結果の記録、単体テスト
+apps/backend/src/notification.rs                       # 端末の検証・登録、配送、文の作成、結果の記録、単体テスト
 apps/backend/src/wasm.rs                               # HTTP・cron の Wasm 入口
 apps/backend/host/io.ts                                # イベントごとの RPC と APNs の権限
 apps/backend/host/apns.ts                              # APNs の認証、送信、結果の分類
@@ -163,7 +163,7 @@ sequenceDiagram
     Owner->>Req: recipient kind subject
     Req->>Db: notification and pending deliveries
     Cron->>Db: claim with lease
-    Cron->>Apns: fixed body with collapse id
+    Cron->>Apns: title and body with collapse id
     Apns-->>Cron: outcome
     Cron->>Db: finish sent or retry or invalid_token
 ```
@@ -179,7 +179,7 @@ sequenceDiagram
 | 2.1–2.3 | 業務から独立 | NotificationStore、`notification::scheduled` | 例外を投げない依頼、業務テーブルを書かない |
 | 3.1–3.7 | 端末 | NotificationStore、`notification::handle` | `notification_device`、`PUT /v1/notifications/device` |
 | 4.1–4.7 | 配送 | DeliveryRpc、`notification::scheduled`、ApnsNotificationAdapter | `notification_delivery_claim`・`finish` |
-| 5.1–5.3 | 本文 | `Delivery::parse`、ApnsNotificationAdapter | 本文の表 |
+| 5.1–5.5 | 文と説明 | `invitation_text`、`private.notification_content`、NotificationSettingsSection、NotificationIntroSheet、NotificationPromptCard | 取り出しの `content` |
 | 6.11 | 登録・ログイン直後のモーダル | NotificationIntroSheet、AppFeature | `State.notificationIntro`、`FirstMatchRecord.notificationIntroShown` |
 | 6.8–6.10 | ホームでの勧めと状態の読み直し | NotificationPromptCard、NotificationSettingsFeature、AppFeature | `State.notificationPrompt`、`FirstMatchRecord.notificationPromptDeclined` |
 | 6.1–6.7 | iOS の許可と登録 | NotificationSettingsFeature、NotificationEffects、PushRegistrationAdapter | `NotificationEffects` |
@@ -236,7 +236,7 @@ public.notification_device(p_token text, p_environment text, p_enabled boolean) 
 - `public.notification_delivery_claim() returns jsonb`: `service_role` にだけ EXECUTE を許し、関数内でも `auth.role()` を確かめる（4.1）。
   - 先に、受信者が有効でない、端末が無効・別の所有者・別の環境である `pending`・`leased` を `stopped` にする（4.6）。
   - `pending`、または `lease_until <= now()` の `leased` を `order by created_at limit 50 for update skip locked` で取り、`leased`、`lease_until = now()+5分` にする（4.2）。
-  - 返すのは `[{id, token, environment, kind, recipientId}]`。
+  - 返すのは `[{id, token, environment, kind, recipientId, content}]`。`content` は取り出しのたびに `private.notification_content(kind, subject_id, recipient)` で読み、通知・配送の行に保存しない（5.2）。この関数だけが種類と依頼元の関数を対応させ、お誘いでは backend-hosting の `private.hosting_notification_content` を呼ぶ。見せられないときは null（5.4）。
 - `public.notification_delivery_finish(p_id uuid, p_outcome text) returns void`: `leased` の行だけを更新する。`sent`→`sent`、`retry`→`pending`（4.3）、`invalid_token`→`stopped` にし、そのトークンの端末を所有者にかかわらず無効にして、未配信を全て `stopped` にする（4.4）。
 - 配送は `unique(notification_id, token)`。同じ通知の再送は同じ delivery id を APNs の `apns-collapse-id` に使い、重複表示を避ける（4.7）。
 
@@ -256,7 +256,8 @@ public.notification_device(p_token text, p_environment text, p_enabled boolean) 
 
 - ホストは定期実行からだけ、配送用の `notification_delivery_claim`・`notification_delivery_finish` と APNs 送信を許可する。通常の端末登録からこの経路は利用できない。
 - Rust の `notification::scheduled` はまとめて取り出した最大50件を送信前に全件検証する。識別子・トークン・環境の不正や未知の種類が1件でもあれば、その回は何も送らずに失敗する（1.5）。各行は lease 切れで再度対象になる。
-- 本文は `hosting_invitation` に対応する固定文「新しいお誘いが届きました。アプリで確認してください。」に限定する。相手名・時間・場所・内容を含めない（5.1、5.3）。
+- 題と本文は `notification.rs` の `invitation_text` が `content` から作る。例: 題「はるさんからお誘い」、本文「新しいボドゲ」と「アプリで返事できます。」の2行。`content` がないときは題「アイマノ」、本文「新しいお誘いが届きました。アプリで確認してください。」にする（5.1、5.3、5.4）。日時・会い方・場所は DB が渡さない。
+- iPhone の「プレビューを表示」の設定に従い、ロック画面での表示は OS が決める。アプリ独自の切り替えは置かない。
 - `Delivery::send` が APNs の送信結果を `sent`・`retry`・`invalid_token` のいずれかで記録する。送信例外は `retry`、結果記録の失敗は lease 切れで回復する。一部が失敗しても残りの結果記録まで待ってから、再送や記録失敗を含む回の失敗を報告する。
 - ペイロードは `aps.alert {title, body}`、`sound` に、独自キー `kind` と `recipientId` を加える。独自キーはロック画面に表示されない。iOS が開封時の本人照合に使う（7.2）。
 - 資格情報が全て未設定なら取り出さない。一部だけ設定されていれば構成エラーにする。配送の行は `pending` のまま残る（4.5）。
@@ -293,7 +294,7 @@ enum NotificationFailure: Error, Equatable { case unauthorized, unavailable, rej
 #### NotificationSettingsFeature と NotificationSettingsSection
 
 - 状態: `status`、`isWorking`、`failure`。操作: `appeared`、`toggled(Bool)`、`openSystemSettingsTapped`、`retryTapped`。
-- 表示は設定シートの1つの区分「通知」で、トグル1行と i ボタンだけを置く。i ボタンのシートに「お誘いが届いたときに知らせる」「内容は通知に出ない」を短く書く（product.md「画面の簡潔さ」）。OS で拒否されているときだけ「iPhone の設定で許可」の行を出す（6.3）。
+- 表示は設定シートの1つの区分「通知」で、トグル1行と i ボタンだけを置く。i ボタンのシートに「お誘いが届いたときに知らせる」「相手の名前と遊ぶ内容が出る」を短く書く（product.md「画面の簡潔さ」）。OS で拒否されているときだけ「iPhone の設定で許可」の行を出す（6.3）。
 - 失敗はトグルを戻さずに行内に短く表示し、再試行の操作を置く。OS の許可の状態とアプリの設定を別々に持つ（6.7）。
 - 自動提案や特定の機能の区分に含めない（6.1）。
 
