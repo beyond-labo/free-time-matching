@@ -590,7 +590,7 @@ struct NotificationIntroTests {
         await signUp(store)
         #expect(store.state.invitationHints.promptPresented)
         #expect(store.state.notificationIntro == .ready)
-        await store.send(.invitationHints(.acknowledged(owner: "owner")))
+        await store.send(.invitationHints(.noticeClosed))
         await store.finish()
         await store.skipReceivedActions(strict: false)
         #expect(store.state.notificationIntro == .presented)

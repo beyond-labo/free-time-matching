@@ -291,7 +291,7 @@ struct InvitationComposerView: View {
             .disabled(!store.canSubmit)
             // Hidden while typing, so the footer leaves room for the choices under the field (5.11).
             if !isActivityFocused {
-                Text("選んだ友達全員に、相手の暇の有無に関係なく届きます。この時間はあなたの暇にも入ります。")
+                Text("選んだ友達全員に、相手の暇の有無に関係なく届きます。この時間はあなたの暇にも入り、ほかの友達にも見えます。")
                     .font(HimatchFont.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

@@ -133,3 +133,5 @@ kiro:
 
 ユーザーの自動提案・双方OKによる確定への変更に基づき、本人限定APIとRLS、旧shareOnHostingの入力互換性を維持する。照合専用のsecurity definer境界はAutomaticSchedulingが所有する。追加migrationのRPC wrapperとstatement hookでlock順を揃え、暇変更の完了後にpendingを再検証する。union/subtractの一時分割で誤取消しない。
 新機能と関連受け入れ条件は [自動予定成立仕様](../automatic-friend-scheduling/requirements.md) を参照する。既存完了を新機能の証拠に流用せず、実装・検証証拠は同仕様のresearchへまとめる。
+
+- 2026-12-31: ユーザーの依頼「暇は友達であれば分かるように」に合わせ、友達向けの暇の返却を invitation-hints の境界に置く（要件 2.3）。本人限定の API と RLS は変えない。正本は [invitation-hints](../invitation-hints/requirements.md) Requirement 10。

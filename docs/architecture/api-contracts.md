@@ -142,7 +142,7 @@ Availability の応答は `Cache-Control: private, no-store` とし、端末や�
 
 所有者は JWT の subject だけで決め、要求に所有者 ID を含めない。登録で別の所有者からトークンが移るときは、前の所有者宛ての未配信を止める。停止は本人が所有するトークンだけを止め、別の利用者へ移ったトークンには何もしない。応答に他の機能の状態を含めない。入力の誤りは `400 notification_invalid`、認証は `401`、退会手続き中は `403 account_deletion_in_progress`、DB の障害は `503`。全ての応答は `Cache-Control: private, no-store` とする。
 
-通知の依頼・配送の取り出し・結果の記録は DB 関数と service role の RPC で、クライアント向けの API を持たない。APNs のペイロードは固定の本文と、表示されない独自キー `kind`・`recipientId` だけを持つ。
+通知の依頼・配送の取り出し・結果の記録は DB 関数と service role の RPC で、クライアント向けの API を持たない。APNs のペイロードは、主催者の表示名と遊ぶ内容を差し込んだ題と本文、表示されない独自キー `kind`・`recipientId` だけを持つ。日時・会い方・エリアは含めない。取り消し・終了・退会・ブロックで見せられないときは、名前のない固定の文にする。
 
 ## ブロック・通報契約
 
@@ -158,9 +158,17 @@ Availability の応答は `Cache-Control: private, no-store` とし、端末や�
 ## お誘いのヒント契約
 
 - `GET /v1/invitation-hints` → `{ acknowledged, hints: [{ friend: { id, nickname, iconKey }, start, end }] }`。本人と承認済みの友達の暇が重なる時間を、友達1人につき最も早い1件、開始の早い順に返す。
-- `POST /v1/invitation-hints/acknowledgement` ← `{}` → `{ acknowledged: true }`。本人が暇の新しい意味づけを確認したことを記録する。何度呼んでも成功する。
+- `POST /v1/invitation-hints/acknowledgement` ← `{}` → `{ acknowledged: true }`。旧版のアプリのために残す。記録するだけで、ヒントを返す条件には使わない。何度呼んでも成功する。
 
-ヒントは現在から14日以内の、1時間以上の重なりだけを返し、24時間を超える重なりは開始から24時間で切る。2人の間の募集中のお誘いと重なる候補は飛ばす。友達の暇の一覧、重ならない時間、カテゴリと公開設定は返さない。本人または友達が意味づけを確認していない、退会手続き中、ブロックがある場合はヒントを返さず、本人が未確認なら `acknowledged: false` と空の一覧を返す。認証は `401`、退会手続き中は `403 account_deletion_in_progress`、DB の障害は `503`。全ての応答は `Cache-Control: private, no-store` とし、区間と友達の識別子をログに出さない。
+ヒントは現在から14日以内の、1時間以上の重なりだけを返し、24時間を超える重なりは開始から24時間で切る。2人の間の募集中のお誘いと重なる候補は飛ばす。ヒントの応答には、友達の暇の一覧、重ならない時間、カテゴリと公開設定を含めない。友達が暇を見せない設定、退会手続き中、またはブロックがある場合は、その友達のヒントを返さない。`acknowledged` は常に true で、旧版のアプリのために残す。認証は `401`、退会手続き中は `403 account_deletion_in_progress`、DB の障害は `503`。全ての応答は `Cache-Control: private, no-store` とし、区間と友達の識別子をログに出さない。
+
+## 友達の暇の契約
+
+- `GET /v1/friend-availability` → `{ acknowledged, visible, friends: [{ friendId, intervals: [{ start, end }] }] }`。承認済みの友達の暇を、現在の15分枠から14日以内で、開始の早い順に返す。接する・重なる暇は1つにまとめ、カテゴリ、公開設定、暇の ID は返さない。`acknowledged` は本人がお知らせを閉じたか、`visible` は本人の暇を友達に見せているかを示す。
+- `POST /v1/friend-availability/acknowledgement` ← `{}` → `{ acknowledged: true }`。本人が、暇が友達に見えるというお知らせを閉じたと記録する。何度呼んでも成功する。
+- `PUT /v1/friend-availability/visibility` ← `{ visible: boolean }` → `{ visible }`。本人の暇を友達に見せるかを変える。真偽値でない入力は `400 availability_visibility_invalid`。
+
+暇は最初から友達に見える。本人の `acknowledged` と `visible` は、友達の暇を返す条件にしない。友達が見せない設定、暇なし、退会手続き中、ブロック（どちら向きでも）の場合は、理由を区別せずその友達を含めない。旧版のアプリだけを使う人の暇も見える。参加OKした時間は、主催者と参加OKした人の双方の暇から除いて返し、お誘いや返事の取消で戻る。ヒントの計算でも同じく除く。本人の `GET /v1/availability` は登録したままの暇を返す。エラー、`Cache-Control`、ログの扱いはヒントと同じ。
 
 ## 現在の配置
 

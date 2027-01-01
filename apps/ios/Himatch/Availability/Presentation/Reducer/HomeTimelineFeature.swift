@@ -30,6 +30,7 @@ struct HomeTimelineFeature {
         enum Item: Hashable, Sendable {
             case availability(UUID)
             case hosting(UUID)
+            case accepted(UUID)
             case plan(UUID)
         }
 

@@ -227,6 +227,8 @@ struct AppFeature {
         case composer(PresentationAction<InvitationComposerFeature.Action>)
         case friendsPathChanged([FriendProfile])
         case inviteFriendFromProfile(UUID)
+        /// A free time on a friend's profile was tapped (invitation-hints 10.8).
+        case inviteFriendAtTime(UUID, TimeIntervalRange)
         case hostingCreated(AppSnapshot, owner: String?)
         case hostingCreationFailed(String, owner: String?)
         case sentInvitationDismissed
@@ -815,7 +817,7 @@ struct AppFeature {
                     state.hostingDetailID = nil
                 }
                 state.selectedTab = tab
-                return changed && tab == .friends ? .send(.autoReloadFriendships) : .none
+                return changed && tab == .friends ? .merge(.send(.autoReloadFriendships), refreshMatching(state)) : .none
 
             case .logoutTapped:
                 if state.isDemo {
@@ -834,7 +836,7 @@ struct AppFeature {
                             }
                             try await authenticationClient.signOut()
                             await send(.logoutCompleted)
-                            if deviceDisableFailed { await send(.operationFailed("ログアウトしました。端末の通知停止は確認できませんでした。通知本文に相手名や暇時間は含まれません。")) }
+                            if deviceDisableFailed { await send(.operationFailed("ログアウトしました。端末の通知停止は確認できませんでした。この端末に、相手の名前と遊ぶ内容が出る通知が届くことがあります。")) }
                         } catch {
                             await send(.operationFailed(error.localizedDescription))
                         }
@@ -1094,15 +1096,29 @@ struct AppFeature {
                 return .none
 
             case let .removeAvailability(id):
-                if let slot = state.snapshot?.availability.first(where: { $0.id == id }),
+                // What the person sees may be a piece of the registered slot, cut by a 参加OK. Delete only that piece.
+                let shown = state.snapshot?.freeAvailability.first { $0.id == id }
+                let isPiece = shown.map { piece in
+                    !(state.snapshot?.availability.contains {
+                        $0.id == id && $0.interval.start == piece.interval.start && $0.interval.end == piece.interval.end
+                    } ?? false)
+                } ?? false
+                if let slot = shown ?? state.snapshot?.availability.first(where: { $0.id == id }),
                    hasActiveHosting(overlapping: slot.interval, in: state.snapshot?.hostings ?? []) {
                     state.alertMessage = "お誘い中の時間は削除できません。ホームでお誘いを取り消してから、もう一度削除してください。"
                     return .send(.showInbox(true))
                 }
                 state.isLoading = true
+                let pieceRemoval = isPiece ? shown.map { (interval: $0.interval, operationID: uuid()) } : nil
                 return .run { send in
                     do {
-                        await send(.snapshotMutationCompleted(try await client.removeAvailability(id)))
+                        if let pieceRemoval {
+                            await send(.snapshotMutationCompleted(
+                                try await client.subtractAvailability(pieceRemoval.interval, pieceRemoval.operationID)
+                            ))
+                        } else {
+                            await send(.snapshotMutationCompleted(try await client.removeAvailability(id)))
+                        }
                     } catch let error as BackendClientError {
                         if case .response(409, _) = error { await send(.availabilityDeletionBlocked) }
                         else { await send(.operationFailed(error.localizedDescription)) }
@@ -1115,14 +1131,20 @@ struct AppFeature {
                 guard let snapshot = state.snapshot else { return .none }
                 if snapshot.friends.isEmpty { return .send(.showAddFriend(true)) }
                 loadFirstMatchRecord(&state)
+                var candidates = HomeDashboard.inviteCandidates(
+                    snapshot, hints: state.invitationHints.snapshot, selectedFriendIDs: start.homeFriendIDs,
+                    now: now, calendar: calendar
+                )
+                // A time tapped on a friend's profile may be later than the one offered by default.
+                if case let .home(_, .candidate(chosen)) = start, case .friendAvailability = chosen.kind,
+                   !candidates.contains(where: { $0.id == chosen.id }) {
+                    candidates.insert(chosen, at: 0)
+                }
                 state.composer = InvitationComposerFeature.State(
                     start: start,
                     friends: snapshot.friends,
                     availability: snapshot.availability,
-                    candidates: HomeDashboard.inviteCandidates(
-                        snapshot, hints: state.invitationHints.snapshot, selectedFriendIDs: start.homeFriendIDs,
-                        now: now, calendar: calendar
-                    ),
+                    candidates: candidates,
                     lastMeeting: state.firstMatchRecord.lastMeeting,
                     now: now,
                     operationID: uuid()
@@ -1136,6 +1158,12 @@ struct AppFeature {
 
             case let .inviteFriendFromProfile(id):
                 return .send(.startInvitation(.friend(id)))
+
+            case let .inviteFriendAtTime(id, range):
+                guard let friend = state.snapshot?.friends.first(where: { $0.id == id }),
+                      let candidate = InvitationHintPolicy.candidate(friend: friend, range: range, now: now, calendar: calendar)
+                else { return .none }
+                return .send(.startInvitation(.home(friendIDs: [id], time: .candidate(candidate))))
 
             case let .composer(.presented(.delegate(.submit(draft)))):
                 return .run { [owner = state.accountKey] send in

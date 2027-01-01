@@ -80,16 +80,21 @@ struct InvitationHintAdapterTests {
     func load() async throws {
         let recorded = LockIsolated<[URLRequest]>([])
         let body = #"{"acknowledged":true,"hints":[{"friend":{"id":"00000000-0000-4000-8000-000000000001","nickname":"F1","iconKey":"leaf.fill","category":"game"},"start":"2026-12-07T04:00:00.000Z","end":"2026-12-07T06:00:00Z"},{"friend":{"id":"00000000-0000-4000-8000-000000000002","nickname":"F2","iconKey":"leaf.fill"},"start":"2026-12-07T06:00:00Z","end":"2026-12-07T06:00:00Z"}]}"#
+        let sharing = #"{"acknowledged":false,"visible":false,"friends":[{"friendId":"00000000-0000-4000-8000-000000000001","category":"game","intervals":[{"start":"2026-12-07T04:00:00.000Z","end":"2026-12-07T09:00:00Z"},{"start":"2026-12-07T10:00:00Z","end":"2026-12-07T10:00:00Z"}]}]}"#
         let repository = BackendInvitationHintAdapter(baseURL: URL(string: "https://api.example.com/")!, session: hintSession { request, _ in
             recorded.withValue { $0.append(request) }
-            return (200, Data(body.utf8))
+            return (200, Data((request.url?.path == "/v1/friend-availability" ? sharing : body).utf8))
         }).repository()
         let snapshot = try await repository.load("access")
+        #expect(Set(recorded.value.compactMap { $0.url?.path }) == ["/v1/invitation-hints", "/v1/friend-availability"])
+        #expect(recorded.value.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == "Bearer access" })
+        #expect(snapshot.friendTimes[friend(1)]?.count == 1) // an empty range is dropped
+        #expect(snapshot.friendTimes[friend(1)]?.first?.duration == 5.0 * 3600)
         let request = try #require(recorded.value.first)
-        #expect(request.url?.path == "/v1/invitation-hints")
         #expect(request.httpMethod == "GET")
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer access")
-        #expect(snapshot.acknowledged)
+        #expect(!snapshot.acknowledged) // the notice, not the hints' own flag
+        #expect(!snapshot.visibleToFriends)
         #expect(snapshot.hints.count == 1) // an empty range is dropped
         #expect(snapshot.hints.first?.friendID == friend(1))
         #expect(snapshot.hints.first?.range.start == Date(timeIntervalSince1970: 1_796_616_000))
@@ -103,8 +108,18 @@ struct InvitationHintAdapterTests {
             return (200, Data(#"{"acknowledged":true}"#.utf8))
         }).repository()
         try await repository.acknowledge("access")
-        #expect(recorded.value.first?.url?.path == "/v1/invitation-hints/acknowledgement")
+        #expect(recorded.value.first?.url?.path == "/v1/friend-availability/acknowledgement")
         #expect(recorded.value.first?.httpMethod == "POST")
+
+        let visibility = BackendInvitationHintAdapter(baseURL: URL(string: "https://api.example.com/")!, session: hintSession { request, _ in
+            recorded.withValue { $0.append(request) }
+            return (200, Data(#"{"visible":false}"#.utf8))
+        }).repository()
+        try await visibility.setVisible(false, "access")
+        #expect(recorded.value.last?.url?.path == "/v1/friend-availability/visibility")
+        #expect(recorded.value.last?.httpMethod == "PUT")
+        // The server answered with the other value: not saved.
+        await #expect(throws: InvitationHintFailure.unavailable) { try await visibility.setVisible(true, "access") }
 
         for (status, body, expected) in [
             (401, "{}", InvitationHintFailure.unauthorized),
@@ -144,9 +159,9 @@ private func hintSession(_ handler: @escaping @Sendable (URLRequest, Data?) thro
 
 @Suite("Availability meaning")
 struct AvailabilityMeaningTests {
-    @Test("説明は一文と5行で、アプリの文字列に「非公開」が残らない")
+    @Test("説明は一文と9行で、アプリの文字列に「非公開」が残らない")
     func noPrivateWording() throws {
-        #expect(AvailabilityMeaning.lines.count == 5)
+        #expect(AvailabilityMeaning.lines.count == 9)
         #expect(!AvailabilityMeaning.line.contains("非公開"))
         // Scan the app's Swift sources: every string literal shown to people lives there.
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -221,7 +236,7 @@ struct HomeMatchHintTests {
         app.availability = [slot(startHours: 4)]
         #expect(cue(app, hints: HintSnapshot(acknowledged: true, hints: [])) == .noMatchYet)
         #expect(cue(app, hints: nil) == nil)
-        #expect(cue(app, hints: HintSnapshot(acknowledged: false, hints: [])) == nil)
+        #expect(cue(app, hints: HintSnapshot(acknowledged: false, hints: [])) == .noMatchYet) // the notice gates nothing
         #expect(cue(app, hints: HintSnapshot(acknowledged: true, hints: [hint(1, startHours: 4)])) == nil)
     }
 
@@ -376,44 +391,88 @@ struct HintInvitationOriginTests {
 }
 
 @MainActor
-@Suite("意味づけの確認")
-struct AvailabilityMeaningPromptTests {
-    @Test("未確認なら1度だけ出し、成功で閉じてヒントを取り直す。失敗では閉じずに再試行できる")
-    func prompt() async {
-        let unacknowledged = HintSnapshot(acknowledged: false, hints: [])
-        let acknowledgeResults = LockIsolated<[Bool]>([false, true])
+@Suite("友達に暇を見せる")
+struct AvailabilitySharingTests {
+    private let unread = HintSnapshot(acknowledged: false, hints: [])
+
+    private func state(_ snapshot: HintSnapshot? = nil) -> InvitationHintFeature.State {
         var state = InvitationHintFeature.State()
         state.ownerID = "user-1"
-        let store = TestStore(initialState: state) { InvitationHintFeature() } withDependencies: {
-            $0.invitationHintEffects.load = { _ in unacknowledged }
-            $0.invitationHintEffects.acknowledge = { _ in
-                if !acknowledgeResults.withValue({ $0.removeFirst() }) { throw InvitationHintFailure.unavailable }
+        state.snapshot = snapshot
+        return state
+    }
+
+    @Test("お知らせは1度だけ出し、閉じると既読を送る。送れなくても閉じたままにする")
+    func notice() async {
+        let sent = LockIsolated<[String]>([])
+        let store = TestStore(initialState: state()) { InvitationHintFeature() } withDependencies: {
+            $0.invitationHintEffects.acknowledge = { owner in
+                sent.withValue { $0.append(owner) }
+                throw InvitationHintFailure.unavailable
             }
         }
-        await store.send(.loaded(unacknowledged, owner: "user-1", revision: 0)) {
-            $0.snapshot = unacknowledged
+        await store.send(.loaded(unread, owner: "user-1", revision: 0)) {
+            $0.snapshot = unread
             $0.promptShown = true
             $0.promptPresented = true
         }
-        await store.send(.acknowledgeTapped) { $0.isAcknowledging = true }
-        await store.receive(\.acknowledgeFailed) {
-            $0.isAcknowledging = false
-            $0.acknowledgeFailed = true
+        await store.send(.noticeClosed) { $0.promptPresented = false }
+        await store.finish()
+        #expect(sent.value == ["user-1"])
+        await store.send(.loaded(unread, owner: "user-1", revision: 0)) // not shown again in this launch
+        await store.send(.noticeClosed)
+        #expect(AvailabilityMeaningPrompt.points.count == 4)
+    }
+
+    @Test("オフを保存すると取り直し、変更前に始まった読み込みでは戻らない")
+    func turnOff() async {
+        let on = HintSnapshot(acknowledged: true, hints: [])
+        let off = HintSnapshot(acknowledged: true, hints: [], visibleToFriends: false)
+        let store = TestStore(initialState: state(on)) { InvitationHintFeature() } withDependencies: {
+            $0.invitationHintEffects.setVisible = { _, _ in }
+            $0.invitationHintEffects.load = { _ in off }
         }
-        #expect(store.state.promptPresented)
-        await store.send(.acknowledgeTapped) {
-            $0.isAcknowledging = true
-            $0.acknowledgeFailed = false
-        }
-        await store.receive(\.acknowledged) {
-            $0.isAcknowledging = false
-            $0.promptPresented = false
+        #expect(store.state.isVisible)
+        await store.send(.visibilityToggled(false)) { $0.savingVisibility = false }
+        #expect(!store.state.isVisible)
+        await store.receive(\.visibilitySaved) {
+            $0.savingVisibility = nil
+            $0.snapshot = off
         }
         await store.receive(\.refresh) { $0.revision = 1 }
         await store.receive(\.loaded)
-        // Still unacknowledged on the server (e.g. a stale read): not shown a second time.
-        #expect(!store.state.promptPresented)
-        #expect(AvailabilityMeaningPrompt.points.count == 3)
+        await store.send(.loaded(on, owner: "user-1", revision: 0)) // stale
+        #expect(!store.state.isVisible)
+    }
+
+    @Test("保存に失敗したら元に戻して知らせ、もう一度変えられる。読み込み前は変えられない")
+    func turnOffFails() async {
+        let on = HintSnapshot(acknowledged: true, hints: [])
+        let store = TestStore(initialState: state(on)) { InvitationHintFeature() } withDependencies: {
+            $0.invitationHintEffects.setVisible = { _, _ in throw InvitationHintFailure.unavailable }
+            $0.invitationHintEffects.load = { _ in on }
+        }
+        await store.send(.visibilityToggled(false)) { $0.savingVisibility = false }
+        await store.receive(\.visibilityFailed) {
+            $0.savingVisibility = nil
+            $0.visibilityFailed = true
+        }
+        await store.receive(\.refresh) { $0.revision = 1 }
+        await store.receive(\.loaded)
+        #expect(store.state.isVisible)
+        await store.send(.visibilityToggled(false)) {
+            $0.savingVisibility = false
+            $0.visibilityFailed = false
+        }
+        await store.receive(\.visibilityFailed) {
+            $0.savingVisibility = nil
+            $0.visibilityFailed = true
+        }
+        await store.receive(\.refresh) { $0.revision = 2 }
+        await store.receive(\.loaded)
+
+        let unloaded = TestStore(initialState: state()) { InvitationHintFeature() }
+        await unloaded.send(.visibilityToggled(false))
     }
 }
 
@@ -474,5 +533,100 @@ struct DemoHintTests {
         await store.send(.demoAcceptanceTapped(created.id))
         await store.receive(\.snapshotMutationCompleted)
         #expect(store.state.snapshot?.hostings.first { $0.id == created.id }?.participants.count == 1)
+        // The accepted time is free for neither side any more (11.1, 11.2).
+        let accepted = try #require(store.state.snapshot?.promisedTimes.first)
+        let after = await scenario.hintSnapshot()
+        #expect(!after.hints.contains { $0.range.overlaps(accepted) })
+        #expect(after.friendTimes[created.friends[0].id]?.contains { $0.overlaps(accepted) } != true)
+    }
+}
+
+@MainActor
+@Suite("友達の暇")
+struct FriendAvailabilityTests {
+    private func range(_ startHours: Double, _ hours: Double) -> TimeIntervalRange {
+        TimeIntervalRange(start: monday.addingTimeInterval(startHours * 3600), end: monday.addingTimeInterval((startHours + hours) * 3600))
+    }
+
+    private var snapshot: HintSnapshot {
+        HintSnapshot(acknowledged: true, hints: [hint(1, startHours: 30)], friendTimes: [
+            friend(1): [range(30, 3)],
+            friend(2): [range(50, 40), range(-3, 2), range(5, 0.5), range(9, 3)],
+        ])
+    }
+
+    @Test("終わった暇を除いて早い順に返し、ほかの友達の暇と混ぜない")
+    func friendTimes() {
+        let times = InvitationHintPolicy.friendTimes(snapshot, friendID: friend(2), now: monday)
+        #expect(times.map(\.start) == [5, 9, 50].map { monday.addingTimeInterval($0 * 3600) })
+        #expect(InvitationHintPolicy.friendTimes(snapshot, friendID: friend(3), now: monday).isEmpty)
+        #expect(InvitationHintPolicy.friendTimes(nil, friendID: friend(2), now: monday).isEmpty)
+    }
+
+    @Test("1時間未満は誘う候補にせず、24時間を超える暇は24時間で切る")
+    func candidate() {
+        let make = { InvitationHintPolicy.candidate(friend: profile(2), range: $0, now: monday, calendar: tokyo) }
+        #expect(make(range(5, 0.5)) == nil)
+        #expect(make(range(50, 40))?.range.duration == 24.0 * 3600)
+        #expect(make(range(9, 3))?.title == "F2さんの暇")
+    }
+
+    @Test("「いつ？」には、重なる時間のない友達の暇も固定の候補より先に出す")
+    func inviteCandidates() {
+        var app = AppSnapshot.empty()
+        app.friends = [profile(1), profile(2)]
+        let both = HomeDashboard.inviteCandidates(app, hints: snapshot, selectedFriendIDs: [friend(1), friend(2)], now: monday, calendar: tokyo)
+        #expect(both.prefix(2).map(\.kind) == [
+            .hint(friendID: friend(1), nickname: "F1"), .friendAvailability(friendID: friend(2), nickname: "F2"),
+        ])
+        #expect(both[1].range.start == monday.addingTimeInterval(9 * 3600))
+        #expect(both.contains { $0.kind == .tonight })
+        let none = HomeDashboard.inviteCandidates(app, hints: snapshot, selectedFriendIDs: [], now: monday, calendar: tokyo)
+        #expect(!none.contains { $0.isFromFriend })
+    }
+
+    @Test("数日続く暇は終わりの日付まで出す")
+    func longRange() {
+        #expect(AvailabilityFormatting.friendlyRange(range(0, 24), calendar: tokyo, now: monday) == "今日 10:00〜翌10:00")
+        let long = AvailabilityFormatting.friendlyRange(range(0, 72), calendar: tokyo, now: monday)
+        #expect(!long.contains("翌"))
+        #expect(long.hasSuffix(" 10:00"))
+    }
+
+    @Test("プロフィールの暇を押すと、その友達と時間を選んだ作成画面を開き、手動のお誘いとして送る")
+    func inviteAtTime() async throws {
+        var state = AppFeature.State()
+        state.route = .main
+        state.authenticationSession = AuthenticationSession(userID: "user-1", accessToken: "access")
+        state.snapshot = .empty()
+        state.snapshot?.friends = [profile(1), profile(2)]
+        state.invitationHints.ownerID = "user-1"
+        state.invitationHints.snapshot = snapshot
+        let store = TestStore(initialState: state) { AppFeature() } withDependencies: {
+            $0.himatchClient = .productionPlaceholder
+            $0.firstMatchLocalStore = .inMemory()
+            $0.date.now = monday
+            $0.calendar = tokyo
+            $0.uuid = .incrementing
+            $0.continuousClock = ImmediateClock()
+        }
+        store.exhaustivity = .off
+        await store.send(.inviteFriendAtTime(friend(2), range(50, 40)))
+        await store.receive(\.startInvitation)
+        let composer = try #require(store.state.composer)
+        #expect(composer.selectedFriendIDs == [friend(2)])
+        #expect(composer.range?.start == monday.addingTimeInterval(50 * 3600))
+        #expect(composer.candidates.first?.id == composer.selectedCandidateID)
+        #expect(!composer.sendsHintTime)
+    }
+
+    @Test("デモでは友達だけの暇を返す")
+    func demo() async {
+        let now = AvailabilityTestClock.date(day: 1, hour: 16, minute: 0)
+        let scenario = HimatchPrototypeScenario(now: now, seed: .withFriends, clock: { now })
+        let friends = await scenario.snapshot().friends
+        #expect(await Set(scenario.hintSnapshot().friendTimes.keys) == Set(friends.map(\.id)))
+        let none = HimatchPrototypeScenario(now: now, seed: .noFriends, clock: { now })
+        #expect(await none.hintSnapshot().friendTimes.isEmpty)
     }
 }
