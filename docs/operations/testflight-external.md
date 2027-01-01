@@ -10,6 +10,17 @@
 3. 承認後に公開リンクを作り、招待ページに入れる（[#41](https://github.com/beyond-labo/free-time-matching/issues/41)）。
 4. テスターに案内を送る（[#42](https://github.com/beyond-labo/free-time-matching/issues/42)）。
 
+## 審査に要るもの
+
+| 区分 | もの |
+| --- | --- |
+| 必須 | アプリの説明、審査の連絡先、ログインの情報と審査メモ、`What to Test`、外部テスト用のグループとビルド |
+| あるとよい | 操作の動画、相手役の招待リンク、FB のメールアドレス、プライバシーポリシーの URL |
+| 今回は不要 | スクリーンショット、サムネイル、App プレビュー動画、年齢区分などの App Store の掲載情報（App Store で公開するときに用意する） |
+
+ログインの情報は [Apple が求めるテスト情報](https://developer.apple.com/help/glossary/testflight-test-information/)の1つですが、共有できるアカウントがないため、審査メモで試し方を説明します。
+招待リンクと動画は Apple の必須項目ではありません。ないと主な機能を試せず、差し戻されるおそれがあるため用意します。
+
 ## テスト情報
 
 [App Store Connect](https://appstoreconnect.apple.com/) の対象アプリで `TestFlight` を開き、`Test Information` に入れます。
@@ -20,7 +31,7 @@
 | Feedback Email | 運営専用のメールアドレス（テスターに見える） |
 | Privacy Policy URL | `https://aimano.beyond-labo.com/privacy/` |
 | Contact Information | 審査の連絡を受ける人の名前、電話番号、メールアドレス（Apple だけが見る） |
-| Sign-in required | 下の「審査担当者に見せる方法」 |
+| Sign-in required | チェックを外す（入れられるユーザー名とパスワードがない。試し方は審査メモに書く） |
 | Review Notes | 下の「審査メモ」 |
 
 ### アプリの説明
@@ -37,8 +48,8 @@
 主な機能は友達がいないと試せないため、相手役のアカウントを用意し、申請を承認します。
 
 1. 相手役のアカウント（内部テスターの実機）で、これから2週間の昼と夜に暇を多めに登録する。
-2. 提出の直前に、相手役の招待リンクを発行する。期限は最長8日なので、審査が長引いたら発行し直してメモを更新する。
-3. 招待リンクから、申請、承認、暇の登録、「合いそう」からのお誘い、参加OK、通報、ブロック、アカウント削除までを録画し、限定公開の URL をメモに入れる。
+2. 提出の直前に、相手役の招待リンクを発行する。期限は7日なので、審査が長引いたら発行し直してメモを更新する。
+3. 招待リンクから、申請、承認、暇の登録、「合いそう」からのお誘い、参加OK、通報、ブロック、アカウント削除の確認画面までを、配るビルドと同じソースの Simulator とテストユーザーで録画し、限定公開の URL をメモに入れる。
 4. 審査中は、相手役の端末で友達申請を1日に数回確かめて承認する。
 
 ### 審査メモ
@@ -58,14 +69,17 @@ HOW TO TEST WITH A FRIEND
 3. Send the friend request. Our team approves requests several times a day.
 4. Register your free time. When it overlaps with our account, a suggestion appears on Home. Tap it to send an invitation.
 
-Because approval may take a few hours, this video shows the full flow, including report, block and account deletion: <VIDEO_URL>
+Because approval may take a few hours, this video shows the main flow, including report and block: <VIDEO_URL>
+It was recorded in the iOS Simulator with two test accounts, using the same source code as this build. It starts after sign-in and stops at the final confirmation of account deletion.
 
 SAFETY
 - Only approved friends can interact. There is no public search or chat. The only photo is an optional profile icon, seen by friends and people in a friend request. We can remove an icon after a report.
 - Report and block: friend's profile, or a received invitation.
 - Account deletion: Settings.
 - Terms, privacy policy, community rules and contact form: sign-in screen and Settings.
-- We check reports daily and act within 24 hours.
+- Display names and invitation text are checked against a list of prohibited words when saved.
+- Reports go to our team. We review them and, when needed, correct the display name, remove the icon, or suspend the account.
+- By signing in, users agree to the Terms, which prohibit harassment, threats, discrimination and impersonation.
 ```
 
 ## 審査に出す
@@ -133,4 +147,4 @@ App Store で公開したら、`invite.beyond-labo.com` をキーにして App S
 誘いの件数と参加OK率は、[お誘いのヒントの評価](invitation-hints.md)の SQL で見ます。
 届いた FB は個人が分からない形で issue にし、公開前に直すものを [#43](https://github.com/beyond-labo/free-time-matching/issues/43) で決めます。
 
-変更記録: 2026-12-29、新設。
+変更記録: 2026-12-29、新設。2027-01-01、審査に要るものを整理し、審査メモから対応の期限を外した。

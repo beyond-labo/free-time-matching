@@ -3,8 +3,12 @@
 アプリからの通報は `private.safety_reports` に保存されます。管理画面と自動通知はなく、Supabase の画面で確認して対応します。
 通報の契約は [backend-safety の要件](../../.kiro/specs/backend-safety/requirements.md)、利用者への約束は [公開ページ](public-pages.md)のコミュニティルールを参照します。
 
-外部テスターへ配っている間は、**1日1回**確認し、届いた通報に**24時間以内**に対応することを目安にします。
-問い合わせフォームに届いた「迷惑行為や安全のこと」も同じ目安で扱います。
+外部テスターへ配っている間は、**2〜3日に1回**を目安に確認し、対応が要る通報には気づいた時点で早めに対応します。身の危険や犯罪のおそれがあるものは最優先で扱います。
+問い合わせフォームに届いた「迷惑行為や安全のこと」も同じように扱います。
+この目安は運営の内部のもので、審査メモ、規約、アプリでは期限を約束しません。
+
+Apple の [App Review Guidelines 1.2](https://developer.apple.com/app-store/review/guidelines/#user-generated-content) が求めるのは通報への「timely responses」で、時間の指定はありません。
+ただし、不採用の通知では、24時間以内に内容を消し、投稿した人を退会させるよう求められた例があります（[例1](https://developer.apple.com/forums/thread/807358)、[例2](https://developer.apple.com/forums/thread/688227)）。同じ指摘を受けたら、確認の頻度を上げられるかを決めてから答えます。
 
 ## 1. 通報を確認する
 
@@ -131,4 +135,4 @@ update auth.users set banned_until = null where id = '<target_user_id>';
 4. 手順4で A を止める。A がサインアウトした後にサインインできないこと、サインアウトしなくても1時間ほどで使えなくなることを確かめる。
 5. 手順5で A を戻し、サインインできることを確かめる。
 
-変更記録: 2026-12-29、新設（[#38](https://github.com/beyond-labo/free-time-matching/issues/38)）。2026-12-30、表示名を直す手順を追加（[#46](https://github.com/beyond-labo/free-time-matching/issues/46)）。2026-12-31、アイコンの画像を外す手順を追加。
+変更記録: 2026-12-29、新設（[#38](https://github.com/beyond-labo/free-time-matching/issues/38)）。2026-12-30、表示名を直す手順を追加（[#46](https://github.com/beyond-labo/free-time-matching/issues/46)）。2026-12-31、アイコンの画像を外す手順を追加。2027-01-01、確認の目安をゆるめ、外へは期限を約束しないことにした。
