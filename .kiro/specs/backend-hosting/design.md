@@ -68,7 +68,7 @@ Hosting は募集と受信者別の回答を所有する。Worker は JWT を検
 - `public.hosting_invitations` の AFTER INSERT トリガー `hosting_invitation_notify` が、`status = 'pending'` で招待先が主催者でないとき、`private.notification_request(invitee_user_id, 'hosting_invitation', 'hosting', hosting_id)` を呼ぶ（Requirement 7.1）。受信者の有効性、重複の防止、端末ごとの配送の予約は通知が行う。
 - 招待の挿入と同じトランザクションなので、作成の失敗で通知も残らず、同じ operationID の再送は招待を挿入しないため通知も重複しない。
 - `public.hostings` の AFTER DELETE トリガーが `private.notification_withdraw('hosting', old.id)` を呼び、未配信の通知を止める。
-- ブロック関係の宛先は backend-safety の招待のガードで招待自体が拒否される（Requirement 7.2）。本文と配送は通知の固定文だけで、ホスト名・候補区間・開催形態・カテゴリ・エリアを持たない。
+- ブロック関係の宛先は backend-safety の招待のガードで招待自体が拒否される（Requirement 7.2）。通知の文に差し込む内容は、配送の取り出しのときに `private.hosting_notification_content(hosting_id, recipient)` が返す `{hostName, activity, category}` だけとし、配送の行には保存しない（Requirement 7.5）。
 - 旧トリガー `scheduling_notify_hosting_invitation` と旧通知テーブルの列（`hosting_id`、種類 `invitation`）は、notification の移行 migration で置き換わる。
 
 ## Testing

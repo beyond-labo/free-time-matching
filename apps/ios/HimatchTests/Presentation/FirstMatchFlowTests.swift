@@ -1102,12 +1102,12 @@ struct InvitationNotificationOpenTests {
         #expect(store.state.pendingOpenedNotification == opened)
     }
 
-    @Test("通知の説明はお誘いの通知だけを示し、相手名や日時を出さないことを伝える")
+    @Test("通知の説明はお誘いの通知だけを示し、名前と内容が出ることを伝える")
     func settingsInfoNamesInvitationsOnly() {
         let lines = NotificationSettingsSection.infoLines.joined()
         #expect(lines.contains("お誘い"))
         #expect(!lines.contains("自動提案"))
-        #expect(lines.contains("相手の名前や日時は通知に出ません"))
+        #expect(lines.contains("相手の名前と遊ぶ内容が出ます"))
         #expect(NotificationSettingsSection.infoLines.count <= 3)
     }
 }

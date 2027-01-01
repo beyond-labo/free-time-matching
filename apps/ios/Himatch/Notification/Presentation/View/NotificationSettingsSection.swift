@@ -5,7 +5,7 @@ import SwiftUI
 struct NotificationSettingsSection: View {
     static let infoLines = [
         "友達からのお誘いが届いたときに知らせます。",
-        "相手の名前や日時は通知に出ません。",
+        "通知には、相手の名前と遊ぶ内容が出ます。",
         "オフでも、お知らせからいつでも確認できます。",
     ]
     let store: StoreOf<NotificationSettingsFeature>

@@ -142,7 +142,7 @@ Availability の応答は `Cache-Control: private, no-store` とし、端末や�
 
 所有者は JWT の subject だけで決め、要求に所有者 ID を含めない。登録で別の所有者からトークンが移るときは、前の所有者宛ての未配信を止める。停止は本人が所有するトークンだけを止め、別の利用者へ移ったトークンには何もしない。応答に他の機能の状態を含めない。入力の誤りは `400 notification_invalid`、認証は `401`、退会手続き中は `403 account_deletion_in_progress`、DB の障害は `503`。全ての応答は `Cache-Control: private, no-store` とする。
 
-通知の依頼・配送の取り出し・結果の記録は DB 関数と service role の RPC で、クライアント向けの API を持たない。APNs のペイロードは固定の本文と、表示されない独自キー `kind`・`recipientId` だけを持つ。
+通知の依頼・配送の取り出し・結果の記録は DB 関数と service role の RPC で、クライアント向けの API を持たない。APNs のペイロードは、主催者の表示名と遊ぶ内容を差し込んだ題と本文、表示されない独自キー `kind`・`recipientId` だけを持つ。日時・会い方・エリアは含めない。取り消し・終了・退会・ブロックで見せられないときは、名前のない固定の文にする。
 
 ## ブロック・通報契約
 
