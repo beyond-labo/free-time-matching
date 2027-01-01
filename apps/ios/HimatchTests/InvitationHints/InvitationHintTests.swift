@@ -159,9 +159,9 @@ private func hintSession(_ handler: @escaping @Sendable (URLRequest, Data?) thro
 
 @Suite("Availability meaning")
 struct AvailabilityMeaningTests {
-    @Test("説明は一文と8行で、アプリの文字列に「非公開」が残らない")
+    @Test("説明は一文と9行で、アプリの文字列に「非公開」が残らない")
     func noPrivateWording() throws {
-        #expect(AvailabilityMeaning.lines.count == 8)
+        #expect(AvailabilityMeaning.lines.count == 9)
         #expect(!AvailabilityMeaning.line.contains("非公開"))
         // Scan the app's Swift sources: every string literal shown to people lives there.
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -533,6 +533,11 @@ struct DemoHintTests {
         await store.send(.demoAcceptanceTapped(created.id))
         await store.receive(\.snapshotMutationCompleted)
         #expect(store.state.snapshot?.hostings.first { $0.id == created.id }?.participants.count == 1)
+        // The accepted time is free for neither side any more (11.1, 11.2).
+        let accepted = try #require(store.state.snapshot?.promisedTimes.first)
+        let after = await scenario.hintSnapshot()
+        #expect(!after.hints.contains { $0.range.overlaps(accepted) })
+        #expect(after.friendTimes[created.friends[0].id]?.contains { $0.overlaps(accepted) } != true)
     }
 }
 

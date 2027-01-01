@@ -199,3 +199,5 @@ Backend の新しい契約は必要としない。参加OKの検出は既存の�
 [^user-auto-axis]: 2026-11-08、main 統合時の方針の質問に対する「自動提案を主軸に両立」の回答と、同日の独立レビュー結果。
 
 - 2026-12-31: ユーザーの依頼「暇は友達であれば分かるように」に合わせ、登録前の説明（1.2）と、時間候補で友達の暇を示すこと（3.5）を改めた。正本は [invitation-hints](../invitation-hints/requirements.md) Requirement 10。
+
+- 2027-01-01: ユーザーの承認により、本人の画面の暇から参加OKした時間を除いた（要件 13.3）。正本は [invitation-hints](../invitation-hints/requirements.md) Requirement 11。

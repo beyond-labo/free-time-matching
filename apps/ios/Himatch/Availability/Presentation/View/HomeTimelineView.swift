@@ -336,6 +336,12 @@ private struct ScheduleItemDetailView: View {
                                 Button("削除", role: .destructive) { onDelete(id) }
                             }
                         }
+                    case .accepted:
+                        ForEach(item.notes, id: \.self) { note in
+                            Text(note).font(HimatchFont.supporting).foregroundStyle(.secondary)
+                        }
+                        Text("返事の変更は、予定タブの「返事したお誘い」からできます。")
+                            .font(HimatchFont.supporting)
                     case .plan:
                         ForEach(item.notes, id: \.self) { note in
                             Text(note)
@@ -409,11 +415,11 @@ private struct ScheduleItemDetailView: View {
     }
 
     private var detailTitle: String {
-        switch item.kind { case .availability: "暇の詳細"; case .hosting: "お誘い中の時間"; case .plan: "予定の詳細" }
+        switch item.kind { case .availability: "暇の詳細"; case .hosting: "お誘い中の時間"; case .accepted: "参加OKした時間"; case .plan: "予定の詳細" }
     }
 
     private var tint: Color {
-        switch item.kind { case .availability: HimatchColor.availability; case .hosting: HimatchColor.hosting; case .plan: HimatchColor.plan }
+        switch item.kind { case .availability: HimatchColor.availability; case .hosting: HimatchColor.hosting; case .accepted, .plan: HimatchColor.plan }
     }
 }
 
@@ -511,6 +517,7 @@ private struct HomeScheduleListRow: View {
         switch segment.item.kind {
         case .availability: "自分の暇"
         case .hosting: "募集中の候補時間"
+        case .accepted: "参加OKした時間"
         case .plan: "友達との予定"
         }
     }
@@ -519,7 +526,7 @@ private struct HomeScheduleListRow: View {
         switch segment.item.kind {
         case .availability: HimatchColor.availability
         case .hosting: HimatchColor.hosting
-        case .plan: HimatchColor.plan
+        case .accepted, .plan: HimatchColor.plan
         }
     }
 }

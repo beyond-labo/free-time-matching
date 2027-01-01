@@ -1096,15 +1096,29 @@ struct AppFeature {
                 return .none
 
             case let .removeAvailability(id):
-                if let slot = state.snapshot?.availability.first(where: { $0.id == id }),
+                // What the person sees may be a piece of the registered slot, cut by a 参加OK. Delete only that piece.
+                let shown = state.snapshot?.freeAvailability.first { $0.id == id }
+                let isPiece = shown.map { piece in
+                    !(state.snapshot?.availability.contains {
+                        $0.id == id && $0.interval.start == piece.interval.start && $0.interval.end == piece.interval.end
+                    } ?? false)
+                } ?? false
+                if let slot = shown ?? state.snapshot?.availability.first(where: { $0.id == id }),
                    hasActiveHosting(overlapping: slot.interval, in: state.snapshot?.hostings ?? []) {
                     state.alertMessage = "お誘い中の時間は削除できません。ホームでお誘いを取り消してから、もう一度削除してください。"
                     return .send(.showInbox(true))
                 }
                 state.isLoading = true
+                let pieceRemoval = isPiece ? shown.map { (interval: $0.interval, operationID: uuid()) } : nil
                 return .run { send in
                     do {
-                        await send(.snapshotMutationCompleted(try await client.removeAvailability(id)))
+                        if let pieceRemoval {
+                            await send(.snapshotMutationCompleted(
+                                try await client.subtractAvailability(pieceRemoval.interval, pieceRemoval.operationID)
+                            ))
+                        } else {
+                            await send(.snapshotMutationCompleted(try await client.removeAvailability(id)))
+                        }
                     } catch let error as BackendClientError {
                         if case .response(409, _) = error { await send(.availabilityDeletionBlocked) }
                         else { await send(.operationFailed(error.localizedDescription)) }

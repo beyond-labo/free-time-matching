@@ -187,7 +187,7 @@ struct HomeView: View {
 #endif
 
     static func scheduleItems(_ snapshot: AppSnapshot) -> [HomeScheduleItem] {
-        let availability = snapshot.availability.map { slot in
+        let availability = snapshot.freeAvailability.map { slot in
             HomeScheduleItem(
                 id: .availability(slot.id),
                 interval: slot.interval,
@@ -203,6 +203,16 @@ struct HomeView: View {
                 notes: hosting.participants.map { "\($0.friend.displayName)さんが参加OK" }
             )
         }
+        // The accepted time is cut out of the free time above, so it gets its own item (invitation-hints 11.3).
+        let accepted = snapshot.acceptedInvitations.flatMap { invitation in
+            (invitation.myInvitation?.intervals ?? []).prefix(1).map { interval in
+                HomeScheduleItem(
+                    id: .accepted(invitation.id), interval: interval,
+                    title: "参加OK", systemImage: "checkmark.circle.fill", kind: .accepted,
+                    notes: ["\(invitation.host?.displayName ?? "友達")さんからのお誘い"]
+                )
+            }
+        }
 #if DEBUG
         let plans = snapshot.plans.map { plan in
             HomeScheduleItem(
@@ -217,9 +227,9 @@ struct HomeView: View {
                 ]
             )
         }
-        return availability + hostings + plans
+        return availability + hostings + accepted + plans
 #else
-        return availability + hostings
+        return availability + hostings + accepted
 #endif
     }
 }
