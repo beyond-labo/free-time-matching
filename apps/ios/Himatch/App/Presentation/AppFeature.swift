@@ -397,7 +397,8 @@ struct AppFeature {
                 return .none
             case .firstFriendDue:
                 guard state.firstFriend?.phase == .scheduled else { return .none }
-                state.firstFriend?.phase = state.isPresentingUserSheet ? .ready : .presented
+                let isBlocked = state.isPresentingUserSheet
+                state.firstFriend?.phase = isBlocked ? .ready : .presented
                 return .none
             case .firstFriendClosed:
                 guard state.firstFriend?.phase == .presented else { return .none }

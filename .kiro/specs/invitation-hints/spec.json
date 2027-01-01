@@ -110,7 +110,7 @@
       "apps/ios/Himatch/App/Composition/AppRuntime.swift": "b908f853fbdb982d4d2204c7ce153f4c622abb2abdf4b6f76765ed7549e75576",
       "apps/ios/Himatch/App/Domain/HimatchClient.swift": "4a52b3f3e7079227af99eb9d2f8cdae5465ccb3c6196535a6a69718964ef28c7",
       "apps/ios/Himatch/App/Infrastructure/Prototype/HimatchPrototypeScenario.swift": "1cecddb66e67b8def704aa1a83fe00b349b2335972ea23530ca4c1e97a1cf40c",
-      "apps/ios/Himatch/App/Presentation/AppFeature.swift": "f38d98616ff31f3ba89baf3fee4b5cfaa82cd43578684b724750a431a722d5fd",
+      "apps/ios/Himatch/App/Presentation/AppFeature.swift": "f9d917ca2505220008759c37e19f1565ab56db1838d70580a50554736dca29f2",
       "apps/ios/Himatch/App/Presentation/AppView.swift": "2b1f4651652427af4965aa43e1892e28d8a5f8cf88ee3243a5509ea63153de27",
       "apps/ios/Himatch/App/Presentation/Home/HomeDashboard.swift": "9f9876fa19deffa0c7a240569b934f6d6c80b35f51a4f7bbf238244f83fe16a7",
       "apps/ios/Himatch/App/Presentation/Home/HomeSectionViews.swift": "3ce54db205d4c1320a09c43df1c7027c85ced74519b14dd8a9329d4642b783ed",
