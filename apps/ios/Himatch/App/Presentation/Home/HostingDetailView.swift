@@ -2,7 +2,7 @@ import ComposableArchitecture
 import SwiftUI
 
 /// The user's own invitation: participants, their times, when everyone can make it, taking the plan
-/// to a calendar or chat app, and cancel (2.5, 6.3, 6.4, 8.2–8.4, 16).
+/// to a calendar or chat app, and cancel (2.5, 6.3, 6.4, 8.2–8.4, 17).
 /// The hosting is looked up from the snapshot on every render, so reloads and new 参加OK show up as they arrive.
 struct HostingDetailView: View {
     let hostingID: UUID

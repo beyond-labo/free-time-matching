@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// After a 参加OK: put the plan in a calendar, or send it to the chat app the friends already use (Requirement 16).
+/// After a 参加OK: put the plan in a calendar, or send it to the chat app the friends already use (Requirement 17).
 struct PlanHandoffSection: View {
     let plan: PlanHandoff
 

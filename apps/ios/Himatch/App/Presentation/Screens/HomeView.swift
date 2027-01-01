@@ -107,8 +107,10 @@ struct HomeView: View {
                 friends: snapshot.friends, matchHints: matchHints, availabilityCue: dashboard.availabilityCue,
                 candidates: candidates, now: now, store: store, onTimeChosen: revealInviteButton
             )
-        case let .connectFriends(codeShared):
-            ConnectFriendsCard(codeShared: codeShared, store: store)
+        case let .connectFriends(codeShared, requested):
+            ConnectFriendsCard(
+                codeShared: codeShared, requested: requested, availabilityCue: dashboard.availabilityCue, store: store
+            )
         case let .openInvitations(hostings):
             VStack(alignment: .leading, spacing: HimatchSpacing.xs) {
                 SectionHeader("お誘い中")

@@ -350,9 +350,19 @@ kiro:
   - _Depends: 12.12_
   - 完了（2026-12-31）: iPhone 18 Pro / iOS 27.2 の Simulator のデモで、時間・ヒントの選択と選び直し、日本語入力中の選択肢とスクロール位置、最大の文字サイズの会い方を確かめた。「ほかの日時」を選んだ後の動きと実機は未確認。
 - [ ] 12.15 参加OKの後に、予定をカレンダーと LINE などへ持ち出せるようにする（[issue #94](https://github.com/beyond-labo/free-time-matching/issues/94)）
-  - `PlanHandoff` と `PlanHandoffSection`、`CalendarEventEditor` を加え、お誘いの詳細の「あとはいつもの連絡手段で」を置き換え、参加OKした返事画面にも出す。
+  - `PlanHandoff` と `PlanHandoffSection`、`CalendarEventEditor` を加え、お誘いの詳細の「あとはいつもの連絡手段で」を置き換え、参加OKした返事画面と、参加OKの送信が成功した画面にも出す。
   - 完了条件：Domain のテストが通り、Simulator で標準の追加画面への入力済みの表示と共有シートを確認し、実機で標準・Google・LINE の各カレンダーと LINE のトークに出ることを確かめる。
-  - 検証（2027-01-01）：CI の iOS ビルドとテストが成功。iPhone 17 / iOS 27.2 の Simulator のデモで、許可なしで開く追加画面の入力内容、共有文、返事画面、全員そろう・そろわない場合、最大の文字サイズとダークモードを確認した。Google の作成画面を開いた先、LINE、実機は未確認。
+  - 検証（2027-01-01）：CI の iOS ビルドとテストが成功。iPhone 17 / iOS 27.2 の Simulator のデモで、許可なしで開く追加画面の入力内容、共有文、返事画面、全員そろう・そろわない場合、最大の文字サイズとダークモードを確認した。参加OKの送信が成功した画面に出す分は、この確認の後に加えた。Google の作成画面を開いた先、LINE、実機は未確認。
   - 既知の点：追加済みの表示は画面を開き直すと消え、同じ予定をもう一度追加できる。
-  - _Requirements: 8.4, 16.1, 16.2, 16.3, 16.4, 16.5, 16.6, 16.7, 16.8_
-  - _Boundary: PlanHandoff, PlanHandoffSection, CalendarEventEditor, HostingDetailView, InvitationReplyView_
+  - _Requirements: 8.4, 17.1, 17.2, 17.3, 17.4, 17.5, 17.6, 17.7, 17.8_
+  - _Boundary: PlanHandoff, PlanHandoffSection, CalendarEventEditor, HostingDetailView, InvitationReplyView, InvitationAcceptedView_
+- [ ] 13. 初回の体験で良さが分かるようにする（[issue #90](https://github.com/beyond-labo/free-time-matching/issues/90)〜[#93](https://github.com/beyond-labo/free-time-matching/issues/93)）
+- [x] 13.1 最初の友達のシート、待つ間の暇の登録、登録前の説明と招待の文、参加OKの送信結果を実装する
+  - 完了条件：投影・Reducer のテストが通り、Simulator のデモで、登録前画面、招待後のホーム、承認直後のシートからお誘い作成、参加OKの送信結果を、標準と最大の文字サイズで確認する。
+  - _Requirements: 1.1, 3.6, 3.7, 3.8, 7.12, 12.1, 16.1, 16.2, 16.3, 16.4, 16.5, 16.6_
+  - _Boundary: HomeDashboard, HomeSectionViews, FirstFriendMoment, FirstFriendSheet, InvitationAcceptedView, InviteLink, AppFeature, AppView_
+  - 完了（2027-01-01）: iOS の CI と、iPhone 17 / iOS 27.2 の Simulator のデモで、標準と最大の文字サイズを確かめた。承認後のシートは修正後に15回中15回出た。
+- [ ] 13.2 STG の2アカウントで、申請した側にもシートが出ることを確かめる
+  - 完了条件：承認した側と、アプリを閉じていた申請した側の両方で1度だけ出る。
+  - _Requirements: 16.1_
+  - _Depends: 13.1_

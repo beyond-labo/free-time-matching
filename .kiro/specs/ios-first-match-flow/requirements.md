@@ -31,6 +31,9 @@ sources:
   - id: user-free-activity
     resource: conversation://2026-12-31/invite-activity-text
     title: 遊ぶ内容を自由に決めたいというフィードバックへの対応の依頼
+  - id: user-first-value
+    resource: conversation://2027-01-01/first-experience-value
+    title: 初回の体験が成立するまでにアプリの良さを実感させる依頼（issue 90〜93）
   - id: user-external-tools
     resource: https://github.com/beyond-labo/free-time-matching/issues/94
     title: 決まった予定をカレンダーと LINE などへ持ち出せるようにする issue（2027-01-01 のフィードバック）
@@ -64,7 +67,7 @@ kiro:
 ### Requirement 1: 登録前の説明
 **Objective:** As a 初回利用者, I want アプリで何ができるかを先に知りたい, so that 登録する理由と最初にやることが分かる
 #### Acceptance Criteria
-1. When 未登録状態でアプリを起動した, the iOS app shall 「時間を選ぶ」「友達を誘う」「参加OKで集まる」の3段階を、各段階で利用者がすることの短い説明とともに認証ボタンより前に表示する
+1. When 未登録状態でアプリを起動した, the iOS app shall 「暇を登録」「時間が合う友達を誘う」「参加OKで集まる」の3段階を、LINE などのやり取りとの違い（聞かなくても友達の空きが分かる、2人の暇が重なる時間が出る、見送っても相手に通知されない）が分かる短い説明とともに認証ボタンより前に表示する[^user-first-value]
 2. The iOS app shall 登録前画面に、登録した暇の日時が友達に見えることを示す短い一文と i ボタンを置き、i ボタンから、見える範囲と、お誘いでは内容と参加OKした時間が伝わることを説明する（[invitation-hints](../invitation-hints/requirements.md) Requirement 6.1、10.2）
 3. The iOS app shall 登録前画面の既存の認証、規約・プライバシー・問い合わせへの到達、DEBUG デモ開始の導線を維持する
 
@@ -79,7 +82,7 @@ kiro:
 6. The iOS app shall お知らせの入口に、未対応の友達申請、未回答のお誘い、未読の参加OKの合計件数を表示する
 7. The iOS app shall 「やること」とお誘い中の行に、説明文を常時表示せず、説明は行から開いた画面に置く
 8. When ホームで引き下げ更新をした, the iOS app shall 友達、自分の暇、お誘い、お誘いのヒントをまとめて再取得する
-9. The iOS app shall お誘いのヒントを誘うカードの中にだけ表示し、ホームのほかの区分と予定タブに表示しない（Requirement 15）。予定タブから開くカレンダー画面の時間軸の表示項目は [ios-availability](../ios-availability/requirements.md) Requirement 1.2 に従う
+9. The iOS app shall お誘いのヒントを、最初の友達とつながった直後のシート（Requirement 16）を除いて誘うカードの中にだけ表示し、ホームのほかの区分と予定タブに表示しない（Requirement 15）。予定タブから開くカレンダー画面の時間軸の表示項目は [ios-availability](../ios-availability/requirements.md) Requirement 1.2 に従う
 
 ### Requirement 3: 友達がいないときの案内
 **Objective:** As a 初回利用者, I want 最初に何をすればよいかを1つだけ示してほしい, so that 段階の説明を読まずに友達とつながれる
@@ -89,6 +92,9 @@ kiro:
 3. When 承認済み友達が1人以上になった, the iOS app shall 友達をつなげる案内を誘うカードに置き換える
 4. The iOS app shall 段階数と完了数で進み具合を示す案内をホームに表示しない
 5. The iOS app shall 案内と誘うカードに、招待の配信人数、未回答者を表示しない。友達の暇は、選んだ友達の時間候補としてだけ示し（[invitation-hints](../invitation-hints/requirements.md) Requirement 10.9）、暇を登録していないことは示さない
+6. While 承認済み友達がおらず、自分が送った申請の承認を待っている, the iOS app shall つなげる案内の見出しの代わりに、だれの承認を待っているかを表示する[^user-first-value]
+7. While 承認済み友達がおらず、招待コードを共有した後の申請か、自分が送った申請の承認を待っている, the iOS app shall 同じカードに、自分の今後の暇がなければ、つながってすぐ2人の暇が重なる時間が分かることを示す短い一文と登録の操作を、あれば登録済みであることの一文を表示する。自分の暇をまだ読み込めていない間は表示しない
+8. The iOS app shall 共有する招待の文に、聞かなくてもお互いの空いている日時が分かるアプリであることを1行で含める
 
 ### Requirement 4: 誘うカードからお誘いを始める
 **Objective:** As a ホスト, I want ホームで誰といつ遊ぶかを選び始めたい, so that 時間軸で範囲を作らずに誘える
@@ -145,6 +151,7 @@ kiro:
 9. If 期限切れまたは取消済みである, the iOS app shall 返事の操作を表示せず、その状態を表示する
 10. If 返事の送信に失敗した, the iOS app shall 選んだ時間を保持して再試行できるようにする
 11. While 候補が始まっていて終了前である, the iOS app shall 今を含む15分から終了までを返事の候補全体として扱い、終わった時間を選択肢に出さない
+12. When 参加OKの送信が成功した, the iOS app shall 主催者、選んだ日時、会い方、遊ぶ内容と、その時間が暇から外れること、変更と取り消しができる場所を、返事の画面を閉じた後に表示する。見送りと参加OKの取り消しでは表示しない[^user-first-value]
 
 ### Requirement 8: 参加OKの受け取り
 **Objective:** As a ホスト, I want 参加OKが届いたことと誰がいつ来られるかをすぐ知りたい, so that 次の連絡に進める
@@ -152,7 +159,7 @@ kiro:
 1. When 最新状態の取得で前回の表示以降の参加OKを検出した, the iOS app shall アプリ内で参加した友達の名前と時間を一時的に表示し、お知らせの件数に加える
 2. The iOS app shall ホームのお誘い中の行に参加OKの人数を表示し、お誘いの詳細に各参加者の名前と参加できる時間、候補時間の帯に重ねた参加時間を表示する
 3. When 参加OKが2人以上ある, the iOS app shall 全員の参加時間と候補が重なる時間を「全員そろう時間」として表示し、重ならない場合は表示しない
-4. The iOS app shall 参加OKがある自分のお誘いの詳細に、予定をカレンダーと連絡手段へ持ち出す操作（Requirement 16）を表示し、予定の確定操作を表示しない
+4. The iOS app shall 参加OKがある自分のお誘いの詳細に、予定をカレンダーと連絡手段へ持ち出す操作（Requirement 17）を表示し、予定の確定操作を表示しない
 5. The iOS app shall 参加者が時間を変更または参加OKを取り消したとき、次の最新状態の取得で表示を更新する
 
 ### Requirement 9: 画面上の用語
@@ -185,7 +192,7 @@ kiro:
 ### Requirement 12: アカウント境界での画面状態
 **Objective:** As a 端末を共有する利用者, I want 前のアカウントの作成途中のお誘いや通知が残らないでほしい, so that 別の人の情報や操作を誤って扱わない
 #### Acceptance Criteria
-1. When サインアウト、セッション失効、別アカウントへの切替、アカウント削除の受付、DEBUG デモの開始が起きた, the iOS app shall お誘いの作成途中の入力、誘うカードの選択、返事画面、送信結果、お誘いの詳細、設定シート、お誘いのヒントとヒントから選んだ状態、参加OKのバナー、表示済みの参加OK、招待コードの共有の記録、カレンダー画面、操作IDの対応表を破棄する
+1. When サインアウト、セッション失効、別アカウントへの切替、アカウント削除の受付、DEBUG デモの開始が起きた, the iOS app shall お誘いの作成途中の入力、誘うカードの選択、返事画面、送信結果、参加OKの送信結果、最初の友達のシート、お誘いの詳細、設定シート、お誘いのヒントとヒントから選んだ状態、参加OKのバナー、表示済みの参加OK、招待コードの共有の記録、カレンダー画面、操作IDの対応表を破棄する
 2. If アカウントの境界より前に開始したお誘いの作成・返事・取消の結果が後から届いた, the iOS app shall 開始時と現在のアカウントが一致する場合だけ結果を反映する
 3. The iOS app shall 招待コードの共有と前回の会い方の記録をアカウントごとに分け、別アカウントの記録を表示に使わない
 
@@ -211,11 +218,23 @@ kiro:
 6. While 通知を勧める条件を満たしている, the iOS app shall ホームの区分の上に、通知を勧めるカードを表示する（[notification](../notification/requirements.md) Requirement 6.8、6.9）[^issue-35]
 7. When 新規登録またはログインの直後にメイン画面を表示した, the iOS app shall [notification](../notification/requirements.md) Requirement 6.11 の条件で、通知を勧めるモーダルをどのタブの上にも表示できるようにする
 
-### Requirement 16: 決まった予定をほかのアプリへ持ち出す
+### Requirement 16: 最初の友達とつながった瞬間
+**Objective:** As a 初回利用者, I want 最初の友達とつながったらすぐ2人とも空いている時間を見たい, so that 聞かなくても誘えるという良さを最初に実感できる[^user-first-value]
+#### Acceptance Criteria
+1. When 承認済み友達が0人だったアカウントに友達ができたことを最新状態の取得で確認した, the iOS app shall 申請を承認した側にも、申請した側にも、友達になったことを知らせるシートを1度だけ表示する。申請した側がアプリを閉じている間に承認された場合は、次に開いたときに表示する
+2. When その友達とのお誘いのヒントがある, the iOS app shall シートに2人の暇が重なる時間と「この時間に誘う」を表示し、押すとその友達と時間を選択済みにしてお誘い作成画面を開く
+3. If 重なる時間がない, the iOS app shall 次の順で当てはまる1つだけを表示する。友達の暇（最大3件。押すとその時間で誘える）、自分の今後の暇がなければ暇の登録、時間を選んで誘う操作。友達が暇を登録しているかどうかを示す文を出さない（3.5）
+4. The iOS app shall シートを「あとで」とスワイプで閉じられるようにし、閉じた後に再び表示しない
+5. While ほかのシートや通知を勧めるモーダルを表示している, the iOS app shall このシートを重ねず、閉じた後に表示する
+6. The iOS app shall 以前から友達がいるアカウント、2人目以降の友達では、このシートを表示しない。友達が0人に戻った後の次の友達では再び表示する
+
+[^user-first-value]: 2027-01-01 の依頼。「『暇の共有』しかできず、LINE や外部ツールで十分。メリットを初回の体験成立から実感させないとダメ」というフィードバックへの対応。[issue #90](https://github.com/beyond-labo/free-time-matching/issues/90)、[#91](https://github.com/beyond-labo/free-time-matching/issues/91)、[#92](https://github.com/beyond-labo/free-time-matching/issues/92)、[#93](https://github.com/beyond-labo/free-time-matching/issues/93)。
+
+### Requirement 17: 決まった予定をほかのアプリへ持ち出す
 **Objective:** As a 参加OKを受け取った、または返した利用者, I want 予定をふだん使うカレンダーと連絡手段へそのまま移したい, so that 日時を打ち直さず、約束を忘れない[^user-external-tools]
 #### Acceptance Criteria
 1. While 募集中で終了前のお誘いに参加OKがある, the iOS app shall 自分のお誘いの詳細に、カレンダーへの追加と、ほかのアプリへの共有の操作を表示する
-2. While 届いたお誘いに自分が参加OKしていて、その時間が終了前である, the iOS app shall 返事画面に同じ操作を表示し、自分が参加OKした時間を渡す
+2. While 届いたお誘いに自分が参加OKしていて、その時間が終了前である, the iOS app shall 返事画面と、参加OKの送信が成功した画面（7.12）に同じ操作を表示し、自分が参加OKした時間を渡す
 3. The iOS app shall 主催者が渡す時間を、参加OKが1人ならその人の時間、2人以上なら全員そろう時間とする
 4. If 参加OKが2人以上で全員そろう時間がない, the iOS app shall カレンダーへの追加を表示せず、候補時間を「時間はこれから相談」と示した共有だけを提供する
 5. When iPhone のカレンダーへの追加を選んだ, the iOS app shall 内容、日時、決まっているエリア、会い方を入力済みにした標準の追加画面を開き、カレンダーの許可を求めず、既存の予定を読み取らない

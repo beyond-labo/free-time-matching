@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the user takes to a calendar or a chat app once there is a 参加OK (ios-first-match-flow Requirement 16).
+/// What the user takes to a calendar or a chat app once there is a 参加OK (ios-first-match-flow Requirement 17).
 /// It never carries friends' names: calendars and chats are often shared with other people.
 struct PlanHandoff: Equatable, Sendable {
     var activity: String?
