@@ -85,6 +85,13 @@ kiro:
   - 残り: 実機での確認。
   - _Depends: 3.5_
 
+- [x] 3.7 お誘いの通知に、主催者の名前と遊ぶ内容を出す
+  - migration `202612310004_notification_content.sql` で取り出しに `content` を加え、`invitation_text` が題と本文を作る。iOS の説明文を実際の表示に合わせる。
+  - 完了条件: pgTAP で差し込む内容と、取消・ブロック・宛先でない人に出さないことを、Rust と Worker のテストで文とペイロードを、iOS のテストで説明文を確認する。
+  - 検証（2026-12-31）: Rust 67件、Worker 54件、素の PostgreSQL 16 に全 migration を適用した pgTAP の全テストが通った。iOS は CI で確認する。実機の受信は未確認。
+  - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5_
+  - _Depends: 2.1, 3.5_
+
 - [x] 4. 移行の手順と文書を整え、通しで確認する
   - 配備順（migration → Worker）とロールバックの条件を `docs/operations/` の手順に書き、`docs/architecture/api-contracts.md` に端末 API を加える。ローカル DB に migration を当てて全 pgTAP、Rust の単体テスト、Wasm ビルド、ホストの型検査と Worker のテスト、iOS のテストを流す。
   - STG での2アカウントの受信と実機の開封は、配備の許可を得てから行い、未実施なら成功と記録しない。

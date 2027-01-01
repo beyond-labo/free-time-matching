@@ -5,6 +5,7 @@ export interface NotificationDelivery {
   environment: "sandbox" | "production";
   kind: string;
   recipientId: string;
+  title: string;
   body: string;
 }
 type DeliveryOutcome = "sent" | "retry" | "invalid_token";
@@ -37,7 +38,7 @@ export class ApnsNotificationAdapter {
       // `kind` and `recipientId` are not displayed; the app uses them to route the opened
       // notification and to ignore it when another user is signed in.
       body: JSON.stringify({
-        aps: { alert: { title: "アイマノ", body: delivery.body }, sound: "default" },
+        aps: { alert: { title: delivery.title, body: delivery.body }, sound: "default" },
         kind: delivery.kind,
         recipientId: delivery.recipientId,
       }),

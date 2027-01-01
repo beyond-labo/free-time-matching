@@ -29,7 +29,7 @@ struct NotificationIntroSheet: View {
                     .accessibilityAddTraits(.isHeader)
                 Text(isDenied
                     ? "オフのままでも、お誘いはホームで確認できます。"
-                    : "相手の名前や日時は通知に出ません。設定からいつでも変えられます。")
+                    : "通知には、相手の名前と遊ぶ内容が出ます。設定からいつでも変えられます。")
                     .font(HimatchFont.body)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
