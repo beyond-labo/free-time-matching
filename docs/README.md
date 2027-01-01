@@ -19,6 +19,7 @@
 | [STG のテストユーザー](operations/staging-test-accounts.md) | DEBUG ビルドのテストユーザーの用意、2台の Simulator での確認、管理 |
 | [使用感と価値までの導線の課題（2026-12-13）](testing/qa-ux-audit-2026-12-13.md) | STG の2アカウントで洗い出した、起動から参加OKまでの課題と優先度 |
 | [CI/CD](operations/ci-cd.md) | ワークフロー一覧と共通の保護方針 |
+| [平日夜間の無人実行](operations/nightly-automation.md) | レビュー対応・依存関係の更新・QA の定期実行の定義と守る範囲 |
 | [Backend CI/CD](operations/backend-ci-cd.md) | Cloudflare、Terraform、staging、productionの運用手順 |
 | [iOS CI/CD](operations/ios-ci-cd.md) | 署名とTestFlight配布の運用手順 |
 | [TestFlight で知り合いに配る](operations/testflight-external.md) | 外部テストの審査に出す内容、公開リンク、テスターへの案内とアンケート |
