@@ -142,7 +142,7 @@ struct TimelineSelectionOverlay: View {
 
     private var modeSymbol: String {
         switch store.selectionMode {
-        case .availability: return "lock.fill"
+        case .availability: return "calendar.badge.plus"
         case .hosting: return "megaphone"
         case .deleting: return "minus.circle"
         }
@@ -280,7 +280,7 @@ struct SelectionConfirmationBar: View {
 
     private var modeSymbol: String {
         switch store.selectionMode {
-        case .availability: "lock.fill"
+        case .availability: "calendar.badge.plus"
         case .hosting: "megaphone"
         case .deleting: "minus.circle"
         }

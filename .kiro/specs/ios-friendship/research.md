@@ -87,3 +87,5 @@ kiro:
 - 2026-12-13: 共有リンクのホストを API から招待ページ専用ホストへ分けた（`INVITE_BASE_URL`、STG は `https://invite-staging.beyond-labo.com`）。TestFlight の release では必須設定にした。要件 2.5 の意味は変わらない。
 - 2026-12-13: Apple Developer で App ID の Associated Domains を有効にし、配布用 profile を再生成した（利用者が実施）。アプリに `applinks:` の entitlements を加え、ユニバーサルリンクで招待リンクから直接開けるようにした。要件 2.5 の意味は変わらない。
 - 2026-12-30: 実機（iPhone 14、iOS 27.2.1、TestFlight 0.1.12）で、ブロックが完了した後も相手のプロフィールと操作が残った（要件 3.5 に反する）。画面側の `onChange` と `dismiss` に頼っていたため、開いているプロフィールを Reducer の `friendsPath` で持ち、友達から外れた時点で取り除くようにした。Simulator（iOS 27.2）では、直す前のコードでも、友達の取り直しの遅れを0〜600ミリ秒で変えた8回と STG の1回のいずれも再現せず、原因は確定していない。実機での再確認は次の TestFlight で行う。
+
+- 2026-12-31: ユーザーの依頼「暇は友達であれば分かるように」に合わせ、友達の行と友達プロフィールに暇を出す（要件 1.2、3.1、3.2）。正本は [invitation-hints](../invitation-hints/requirements.md) Requirement 10。

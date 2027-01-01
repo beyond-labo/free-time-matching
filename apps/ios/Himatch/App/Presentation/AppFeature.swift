@@ -227,6 +227,8 @@ struct AppFeature {
         case composer(PresentationAction<InvitationComposerFeature.Action>)
         case friendsPathChanged([FriendProfile])
         case inviteFriendFromProfile(UUID)
+        /// A free time on a friend's profile was tapped (invitation-hints 10.8).
+        case inviteFriendAtTime(UUID, TimeIntervalRange)
         case hostingCreated(AppSnapshot, owner: String?)
         case hostingCreationFailed(String, owner: String?)
         case sentInvitationDismissed
@@ -815,7 +817,7 @@ struct AppFeature {
                     state.hostingDetailID = nil
                 }
                 state.selectedTab = tab
-                return changed && tab == .friends ? .send(.autoReloadFriendships) : .none
+                return changed && tab == .friends ? .merge(.send(.autoReloadFriendships), refreshMatching(state)) : .none
 
             case .logoutTapped:
                 if state.isDemo {
@@ -1115,14 +1117,20 @@ struct AppFeature {
                 guard let snapshot = state.snapshot else { return .none }
                 if snapshot.friends.isEmpty { return .send(.showAddFriend(true)) }
                 loadFirstMatchRecord(&state)
+                var candidates = HomeDashboard.inviteCandidates(
+                    snapshot, hints: state.invitationHints.snapshot, selectedFriendIDs: start.homeFriendIDs,
+                    now: now, calendar: calendar
+                )
+                // A time tapped on a friend's profile may be later than the one offered by default.
+                if case let .home(_, .candidate(chosen)) = start, case .friendAvailability = chosen.kind,
+                   !candidates.contains(where: { $0.id == chosen.id }) {
+                    candidates.insert(chosen, at: 0)
+                }
                 state.composer = InvitationComposerFeature.State(
                     start: start,
                     friends: snapshot.friends,
                     availability: snapshot.availability,
-                    candidates: HomeDashboard.inviteCandidates(
-                        snapshot, hints: state.invitationHints.snapshot, selectedFriendIDs: start.homeFriendIDs,
-                        now: now, calendar: calendar
-                    ),
+                    candidates: candidates,
                     lastMeeting: state.firstMatchRecord.lastMeeting,
                     now: now,
                     operationID: uuid()
@@ -1136,6 +1144,12 @@ struct AppFeature {
 
             case let .inviteFriendFromProfile(id):
                 return .send(.startInvitation(.friend(id)))
+
+            case let .inviteFriendAtTime(id, range):
+                guard let friend = state.snapshot?.friends.first(where: { $0.id == id }),
+                      let candidate = InvitationHintPolicy.candidate(friend: friend, range: range, now: now, calendar: calendar)
+                else { return .none }
+                return .send(.startInvitation(.home(friendIDs: [id], time: .candidate(candidate))))
 
             case let .composer(.presented(.delegate(.submit(draft)))):
                 return .run { [owner = state.accountKey] send in

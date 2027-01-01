@@ -53,7 +53,7 @@ kiro:
 
 ## Boundary Context
 - **In scope**: 登録前の説明、ホームの構成と案内、タブの構成と予定タブ、時間候補からの開始、お誘い作成画面の入力構成、送信結果、届いたお誘いと返事の画面、参加OKの受け取り表示、画面上の用語、アカウント境界での画面状態、DEBUG デモでの体験経路、お誘いのヒントと設定シートの通知の区分の置き場所。
-- **Out of scope**: 友達の暇の公開・照合、予定の最終確定、Push 配信、Backend API と保存形式の変更、Siri・ショートカットの語句、Android、カレンダー時間軸そのものの操作仕様、お誘いのヒントの対象判定と計算、通知の許可と通知を開いたときの処理。
+- **Out of scope**: 友達の暇の取得・表示の条件と照合（invitation-hints が所有）、予定の最終確定、Push 配信、Backend API と保存形式の変更、Siri・ショートカットの語句、Android、カレンダー時間軸そのものの操作仕様、お誘いのヒントの対象判定と計算、通知の許可と通知を開いたときの処理。
 - **Adjacent expectations**: お誘いのヒントの対象・計算・取得・表示の条件は Invitation Hints、通知の許可・端末登録・通知を開いたときの処理は Notification、暇の検証・OR統合・区間削除と時間軸の操作は Availability、招待コードと申請は Friendship、募集の作成・回答・取消・競合・非公開表示の契約は Hosting、セッションと Composition と Prototype シナリオは App Foundation と App Integration の既存契約を使う。決まった予定の表示内容と「予定を決める」操作は plan-confirmation が所有し、この仕様はホームと予定タブでの置き場所だけを定める。plan-confirmation の実装前は決まった予定の区分を表示しない。この仕様と矛盾する既存の受け入れ条件は、要件承認後に所有仕様へ反映する（[調査記録](research.md#既存仕様への反映対象)）。
 
 ## Requirements
@@ -62,7 +62,7 @@ kiro:
 **Objective:** As a 初回利用者, I want アプリで何ができるかを先に知りたい, so that 登録する理由と最初にやることが分かる
 #### Acceptance Criteria
 1. When 未登録状態でアプリを起動した, the iOS app shall 「時間を選ぶ」「友達を誘う」「参加OKで集まる」の3段階を、各段階で利用者がすることの短い説明とともに認証ボタンより前に表示する
-2. The iOS app shall 登録前画面に、暇は重なる時間だけ友達に伝わることを示す短い一文と i ボタンを置き、i ボタンから、暇は友達の暇と重なる時間だけが友達のホームに「空いていそう」として伝わり、暇の一覧とカテゴリは伝わらないこと、お誘いでは内容と参加OKした時間が伝わることを説明する（[invitation-hints](../invitation-hints/requirements.md) Requirement 6.1）
+2. The iOS app shall 登録前画面に、登録した暇の日時が友達に見えることを示す短い一文と i ボタンを置き、i ボタンから、見える範囲と、お誘いでは内容と参加OKした時間が伝わることを説明する（[invitation-hints](../invitation-hints/requirements.md) Requirement 6.1、10.2）
 3. The iOS app shall 登録前画面の既存の認証、規約・プライバシー・問い合わせへの到達、DEBUG デモ開始の導線を維持する
 
 ### Requirement 2: ホームの構成と次の行動
@@ -85,7 +85,7 @@ kiro:
 2. When 招待コードを共有した後で承認済み友達がまだいない, the iOS app shall 相手からの申請を待っていることを表示する
 3. When 承認済み友達が1人以上になった, the iOS app shall 友達をつなげる案内を誘うカードに置き換える
 4. The iOS app shall 段階数と完了数で進み具合を示す案内をホームに表示しない
-5. The iOS app shall 案内と誘うカードに、友達の暇登録状況、招待の配信人数、未回答者を表示しない
+5. The iOS app shall 案内と誘うカードに、招待の配信人数、未回答者を表示しない。友達の暇は、選んだ友達の時間候補としてだけ示し（[invitation-hints](../invitation-hints/requirements.md) Requirement 10.9）、暇を登録していないことは示さない
 
 ### Requirement 4: 誘うカードからお誘いを始める
 **Objective:** As a ホスト, I want ホームで誰といつ遊ぶかを選び始めたい, so that 時間軸で範囲を作らずに誘える
@@ -116,7 +116,7 @@ kiro:
 8. If 候補範囲がカテゴリの異なる既存の暇と重なるまたは接する, the iOS app shall 統合後の暇のカテゴリを送信前に選ばせ、選ぶまで送信を無効にする。公開設定は選ばせない（[ios-availability](../ios-availability/requirements.md) Requirement 3.2）
 9. While 必須項目が不足している, the iOS app shall 送信ボタンを無効にし、不足している項目を文で表示する
 10. The iOS app shall 送信ボタンを画面下部に固定し、送信先の友達の名前を送信前に表示する
-11. The iOS app shall 送信前に、選んだ友達全員へ相手の暇登録の有無に関係なく届くことと、候補時間が本人の暇にも入ることを表示する。「なにする」の入力中は、選択肢を隠さないようにこの説明を省いてよい
+11. The iOS app shall 送信前に、選んだ友達全員へ相手の暇登録の有無に関係なく届くことと、候補時間が本人の暇にも入り、ほかの友達にも見えることを表示する。「なにする」の入力中は、選択肢を隠さないようにこの説明を省いてよい
 12. While お誘いを送信中である, the iOS app shall お誘い作成画面を閉じる操作を受け付けず、失敗後の再送では同じ操作IDを使う
 
 ### Requirement 6: 送信結果と返事待ち

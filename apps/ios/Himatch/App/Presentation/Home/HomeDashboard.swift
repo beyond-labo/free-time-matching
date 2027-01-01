@@ -76,15 +76,15 @@ struct HomeDashboard: Equatable {
         )
     }
 
-    /// `hints` is nil until they load and after a failure; only a confirmed empty answer means "no match yet".
+    /// `hints` is nil until they load and after a failure; only an empty answer means "no match yet".
     private static func availabilityCue(_ snapshot: AppSnapshot, hints: HintSnapshot?, now: Date) -> AvailabilityCue? {
         guard !snapshot.friends.isEmpty,
               InvitationHintPolicy.homeHints(hints, friends: snapshot.friends, now: now).isEmpty else { return nil }
         guard snapshot.availability.contains(where: { $0.interval.end > now }) else { return .register }
-        return hints?.acknowledged == true ? .noMatchYet : nil
+        return hints != nil ? .noMatchYet : nil
     }
 
-    /// 「いつ？」: the chosen friends' hints first, then the fixed candidates (invitation-hints 4.3).
+    /// 「いつ？」: the chosen friends' hints and free time first, then the fixed candidates (invitation-hints 4.3, 10.9).
     static func inviteCandidates(
         _ snapshot: AppSnapshot, hints: HintSnapshot?, selectedFriendIDs: [UUID], now: Date, calendar: Calendar
     ) -> [TimeCandidate] {
@@ -92,7 +92,12 @@ struct HomeDashboard: Equatable {
             now: now, calendar: calendar,
             availability: snapshot.availability,
             activeHostingRanges: openInvitations(snapshot).map(\.candidateRange),
-            hints: InvitationHintPolicy.timeCandidates(hints, selectedFriendIDs: selectedFriendIDs, now: now, calendar: calendar)
+            hints: Array((
+                InvitationHintPolicy.timeCandidates(hints, selectedFriendIDs: selectedFriendIDs, now: now, calendar: calendar)
+                    + InvitationHintPolicy.friendCandidates(
+                        hints, friends: snapshot.friends, selectedFriendIDs: selectedFriendIDs, now: now, calendar: calendar
+                    )
+            ).prefix(InvitationHintPolicy.timeCandidateLimit))
         )
     }
 

@@ -9,6 +9,8 @@ struct TimeCandidate: Equatable, Identifiable, Sendable {
         case availability(UUID)
         /// A time when the chosen friend's free time overlaps the user's (invitation-hints 4.3).
         case hint(friendID: UUID, nickname: String)
+        /// A chosen friend's free time that need not overlap the user's (invitation-hints 10.8, 10.9).
+        case friendAvailability(friendID: UUID, nickname: String)
     }
 
     var kind: Kind
@@ -21,6 +23,8 @@ struct TimeCandidate: Equatable, Identifiable, Sendable {
         case .saturdayAfternoon: "saturdayAfternoon"
         case let .availability(id): "availability-\(id.uuidString)"
         case let .hint(friendID, _): "hint-\(friendID.uuidString)"
+        // A friend can have several, so the start tells them apart.
+        case let .friendAvailability(friendID, _): "friend-\(friendID.uuidString)-\(Int(range.start.timeIntervalSince1970))"
         }
     }
 
@@ -31,6 +35,15 @@ struct TimeCandidate: Equatable, Identifiable, Sendable {
         case .saturdayAfternoon: "土曜の午後"
         case .availability: "あなたの暇"
         case let .hint(_, nickname): "\(nickname)さんも空いていそう"
+        case let .friendAvailability(_, nickname): "\(nickname)さんの暇"
+        }
+    }
+
+    /// Comes from a chosen friend's free time, with or without an overlap.
+    var isFromFriend: Bool {
+        switch kind {
+        case .hint, .friendAvailability: true
+        default: false
         }
     }
 
@@ -62,7 +75,7 @@ enum TimeCandidatePolicy {
                   let end = calendar.date(bySettingHour: endHour, minute: 0, second: 0, of: day),
                   let range = clamp(TimeIntervalRange(start: start, end: end), now: now, calendar: calendar)
             else { return }
-            guard !result.contains(where: { !$0.isHint && $0.range.start == range.start && $0.range.end == range.end }) else { return }
+            guard !result.contains(where: { !$0.isFromFriend && $0.range.start == range.start && $0.range.end == range.end }) else { return }
             result.append(TimeCandidate(kind: kind, range: range))
         }
 

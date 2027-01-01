@@ -6,10 +6,12 @@ import Foundation
 struct InvitationHintEffects: Sendable {
     var load: @Sendable (_ owner: String) async throws -> HintSnapshot
     var acknowledge: @Sendable (_ owner: String) async throws -> Void
+    var setVisible: @Sendable (_ visible: Bool, _ owner: String) async throws -> Void
 
     static let unconfigured = Self(
         load: { _ in throw InvitationHintFailure.unavailable },
-        acknowledge: { _ in throw InvitationHintFailure.unavailable }
+        acknowledge: { _ in throw InvitationHintFailure.unavailable },
+        setVisible: { _, _ in throw InvitationHintFailure.unavailable }
     )
 
     static func live(
@@ -18,7 +20,8 @@ struct InvitationHintEffects: Sendable {
     ) -> Self {
         Self(
             load: { owner in try await repository.load(accessToken(owner)) },
-            acknowledge: { owner in try await repository.acknowledge(accessToken(owner)) }
+            acknowledge: { owner in try await repository.acknowledge(accessToken(owner)) },
+            setVisible: { visible, owner in try await repository.setVisible(visible, accessToken(owner)) }
         )
     }
 }

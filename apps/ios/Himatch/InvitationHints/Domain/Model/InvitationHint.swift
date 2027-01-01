@@ -1,7 +1,6 @@
 import Foundation
 
-/// A time when the user's and one friend's free time overlap. Only the overlap is known, never the
-/// friend's other free time (invitation-hints 3.1–3.3).
+/// A time when the user's and one friend's free time overlap.
 struct InvitationHint: Equatable, Sendable, Identifiable {
     let friendID: UUID
     let nickname: String
@@ -11,11 +10,17 @@ struct InvitationHint: Equatable, Sendable, Identifiable {
     var id: UUID { friendID }
 }
 
-/// The hints the backend returned for the signed-in user. `acknowledged == false` means the user has not
-/// yet confirmed the new meaning of free time, and the backend returns no hints (6.3, 6.5).
+/// The hints and friends' free time the backend returned for the signed-in user. `acknowledged == false`
+/// means the user has not yet read the notice that friends see their free time. It hides nothing: free
+/// time is visible to friends from the start (invitation-hints 10.3).
 struct HintSnapshot: Equatable, Sendable {
     let acknowledged: Bool
     let hints: [InvitationHint]
+    /// Each friend's free time in the next 14 days, earliest first. A friend without any is absent,
+    /// and so is one who turned it off: the two are never told apart (10.5).
+    var friendTimes: [UUID: [TimeIntervalRange]] = [:]
+    /// Whether friends see the user's own free time (10.4).
+    var visibleToFriends = true
 }
 
 enum InvitationHintFailure: Error, Equatable, Sendable {

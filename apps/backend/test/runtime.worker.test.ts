@@ -33,7 +33,7 @@ const invoke = (path: string, method = "GET", body?: string) =>
   worker.fetch(new Request("https://api.example/v1/" + path, { method, body, headers: { authorization: "Bearer " + token }}), { ...env });
 
 describe("Rust Worker with real signed JWT and simulated network", () => {
-  it.each(["me", "availability", "friendships", "hostings", "safety/blocks", "invitation-hints", "profile-images/" + actor])("protects %s", async path => {
+  it.each(["me", "availability", "friendships", "hostings", "safety/blocks", "invitation-hints", "friend-availability", "profile-images/" + actor])("protects %s", async path => {
     const response = await worker.fetch(new Request("https://api.example/v1/" + path), {});
     expect(response.status).toBe(401);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
@@ -87,6 +87,14 @@ describe("Rust Worker with real signed JWT and simulated network", () => {
     const calls = upstream([Response.json({ acknowledged:true, hints:[], secret:"hidden" })]);
     expect(await (await invoke("invitation-hints")).json()).toEqual({ acknowledged:true,hints:[] });
     expect(calls.map(call=>call.url)).toEqual([url+"/rest/v1/rpc/invitation_hints"]);
+  });
+  it("routes the free time visibility with its body", async () => {
+    const calls = upstream([Response.json({ visible:false })]);
+    const res = await invoke("friend-availability/visibility","PUT",JSON.stringify({ visible:false }));
+    expect([res.status, await res.json()]).toEqual([200, { visible:false }]);
+    expect(JSON.parse(String(calls[0].init.body))).toEqual({ p_visible:false });
+    expect((await invoke("friend-availability/visibility","PUT","{}")).status).toBe(400);
+    expect(calls).toHaveLength(1);
   });
   it("rejects invalid and oversized bodies without writes", async () => {
     const calls = upstream([]);

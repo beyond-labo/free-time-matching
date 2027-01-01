@@ -12,7 +12,8 @@ final class BackendInvitationHintAdapter: @unchecked Sendable {
     func repository() -> InvitationHintRepository {
         InvitationHintRepository(
             load: { [self] accessToken in try await load(accessToken: accessToken) },
-            acknowledge: { [self] accessToken in try await acknowledge(accessToken: accessToken) }
+            acknowledge: { [self] accessToken in try await acknowledge(accessToken: accessToken) },
+            setVisible: { [self] visible, accessToken in try await setVisible(visible, accessToken: accessToken) }
         )
     }
 
@@ -27,13 +28,28 @@ final class BackendInvitationHintAdapter: @unchecked Sendable {
         let hints: [Hint]
     }
 
+    private struct SharingBody: Decodable {
+        struct Friend: Decodable {
+            struct Interval: Decodable { let start: Date; let end: Date }
+            let friendId: UUID
+            let intervals: [Interval]
+        }
+        let acknowledged: Bool
+        let visible: Bool
+        let friends: [Friend]
+    }
+
     private struct AcknowledgementBody: Decodable { let acknowledged: Bool }
+    private struct VisibilityBody: Codable { let visible: Bool }
 
     private func load(accessToken: String) async throws -> HintSnapshot {
-        let data = try await send("v1/invitation-hints", method: "GET", accessToken: accessToken)
+        async let hintData = send("v1/invitation-hints", method: "GET", accessToken: accessToken)
+        async let sharingData = send("v1/friend-availability", method: "GET", accessToken: accessToken)
+        let (data, sharingBody) = try await (hintData, sharingData)
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .custom(Self.decodeDate)
-        guard let body = try? decoder.decode(SnapshotBody.self, from: data) else { throw InvitationHintFailure.unavailable }
+        guard let body = try? decoder.decode(SnapshotBody.self, from: data),
+              let sharing = try? decoder.decode(SharingBody.self, from: sharingBody) else { throw InvitationHintFailure.unavailable }
         let hints = body.hints.compactMap { hint -> InvitationHint? in
             guard hint.start < hint.end else { return nil }
             return InvitationHint(
@@ -41,12 +57,28 @@ final class BackendInvitationHintAdapter: @unchecked Sendable {
                 range: TimeIntervalRange(start: hint.start, end: hint.end)
             )
         }
-        return HintSnapshot(acknowledged: body.acknowledged, hints: hints)
+        let friendTimes = Dictionary(
+            sharing.friends.map { friend in
+                (friend.friendId, friend.intervals.filter { $0.start < $0.end }.map { TimeIntervalRange(start: $0.start, end: $0.end) })
+            },
+            uniquingKeysWith: { first, _ in first }
+        )
+        return HintSnapshot(
+            acknowledged: sharing.acknowledged, hints: hints, friendTimes: friendTimes, visibleToFriends: sharing.visible
+        )
     }
 
     private func acknowledge(accessToken: String) async throws {
-        let data = try await send("v1/invitation-hints/acknowledgement", method: "POST", accessToken: accessToken, body: Data("{}".utf8))
+        let data = try await send("v1/friend-availability/acknowledgement", method: "POST", accessToken: accessToken, body: Data("{}".utf8))
         guard (try? JSONDecoder().decode(AcknowledgementBody.self, from: data))?.acknowledged == true else {
+            throw InvitationHintFailure.unavailable
+        }
+    }
+
+    private func setVisible(_ visible: Bool, accessToken: String) async throws {
+        let body = try JSONEncoder().encode(VisibilityBody(visible: visible))
+        let data = try await send("v1/friend-availability/visibility", method: "PUT", accessToken: accessToken, body: body)
+        guard (try? JSONDecoder().decode(VisibilityBody.self, from: data))?.visible == visible else {
             throw InvitationHintFailure.unavailable
         }
     }

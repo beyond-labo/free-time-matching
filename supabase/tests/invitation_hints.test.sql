@@ -10,7 +10,7 @@ select columns_are('private','invitation_hint_daily',array['day','responses_with
 select col_is_null('public','user_profiles','availability_meaning_acknowledged_at','existing profiles stay unacknowledged');
 select col_default_is('public','user_profiles','availability_meaning_acknowledged_at','now()','new profiles are acknowledged on creation');
 
--- A: host. B, I, J, K: friends with overlaps. C: not acknowledged. D: blocked. E: deleting.
+-- A: host. B, I, J, K: friends with overlaps. C: turned their free time off. D: blocked. E: deleting.
 -- F: former friend. G: not a friend. H: overlap shorter than an hour.
 insert into auth.users(id) select ('68000000-0000-4000-8000-0000000000'||n)::uuid from unnest(array['0a','0b','0c','0d','0e','0f','01','02','03','04','05']) n;
 insert into public.user_profiles(user_id,nickname,preset_icon_key) values
@@ -20,7 +20,9 @@ insert into public.user_profiles(user_id,nickname,preset_icon_key) values
  ('68000000-0000-4000-8000-000000000001','G','leaf.fill'),('68000000-0000-4000-8000-000000000002','H','leaf.fill'),
  ('68000000-0000-4000-8000-000000000003','I','leaf.fill'),('68000000-0000-4000-8000-000000000004','J','leaf.fill'),
  ('68000000-0000-4000-8000-000000000005','K','leaf.fill');
-update public.user_profiles set availability_meaning_acknowledged_at=null where user_id='68000000-0000-4000-8000-00000000000c';
+update public.user_profiles set availability_meaning_acknowledged_at=null,availability_visible_to_friends=false where user_id='68000000-0000-4000-8000-00000000000c';
+-- B never confirmed the former meaning; that no longer hides anything.
+update public.user_profiles set availability_meaning_acknowledged_at=null where user_id='68000000-0000-4000-8000-00000000000b';
 insert into public.friendships(user_low_id,user_high_id,active,last_operation_id)
  select '68000000-0000-4000-8000-00000000000a'::uuid,f::uuid,f<>'68000000-0000-4000-8000-00000000000f',gen_random_uuid()
  from unnest(array['68000000-0000-4000-8000-00000000000b','68000000-0000-4000-8000-00000000000c','68000000-0000-4000-8000-00000000000d',
@@ -72,7 +74,7 @@ set local request.jwt.claim.sub='68000000-0000-4000-8000-00000000000a';
 select set_config('test.hints',public.invitation_hints()::text,true);
 reset role;
 
-select is((current_setting('test.hints')::jsonb->>'acknowledged')::boolean,true,'acknowledged caller gets hints');
+select is((current_setting('test.hints')::jsonb->>'acknowledged')::boolean,true,'caller gets hints');
 select is((select jsonb_agg(h->'friend'->>'nickname') from jsonb_array_elements(current_setting('test.hints')::jsonb->'hints') h),
  '["K","J","B","I"]'::jsonb,'only eligible friends, earliest first');
 select is((current_setting('test.hints')::jsonb->'hints'->0->>'start')::timestamptz,to_timestamp(ceil(extract(epoch from now())/900)*900),'a hint never starts before the next quarter hour');
@@ -103,11 +105,11 @@ set local request.jwt.claim.sub='68000000-0000-4000-8000-00000000000a';
 select ok(public.invitation_hints()::text not like '%"B"%','removed friend gets no hint');
 reset role;
 
--- Unacknowledged caller: nothing, and told so (1.3, 6.5).
+-- Hints do not wait for the former confirmation; older app versions may still send it.
 update public.user_profiles set availability_meaning_acknowledged_at=null where user_id='68000000-0000-4000-8000-00000000000a';
 set local role authenticated;
 set local request.jwt.claim.sub='68000000-0000-4000-8000-00000000000a';
-select is(public.invitation_hints(),'{"acknowledged":false,"hints":[]}'::jsonb,'unacknowledged caller gets no hints');
+select is((select (h->>'acknowledged')||'/'||jsonb_array_length(h->'hints') from (select public.invitation_hints() h) s),'true/3','a caller who never confirmed gets hints');
 select is(public.availability_meaning_acknowledge(),'{"acknowledged":true}'::jsonb,'acknowledgement answers acknowledged');
 reset role;
 select set_config('test.ack',(select availability_meaning_acknowledged_at::text from public.user_profiles where user_id='68000000-0000-4000-8000-00000000000a'),true);
@@ -118,7 +120,7 @@ select lives_ok($$select public.availability_meaning_acknowledge()$$,'acknowledg
 reset role;
 select is((select availability_meaning_acknowledged_at::text from public.user_profiles where user_id='68000000-0000-4000-8000-00000000000a'),current_setting('test.ack'),'acknowledging again keeps the first time');
 select ok((select availability_meaning_acknowledged_at is null from public.user_profiles where user_id='68000000-0000-4000-8000-00000000000c'),'acknowledgement changes only the caller');
-select ok((select availability_meaning_acknowledged_at is not null from public.user_profiles where user_id='68000000-0000-4000-8000-00000000000b'),'a profile created now is acknowledged');
+select ok((select availability_meaning_acknowledged_at is not null from public.user_profiles where user_id='68000000-0000-4000-8000-000000000003'),'a profile created now is acknowledged');
 
 -- An account in deletion cannot load hints.
 set local role authenticated;

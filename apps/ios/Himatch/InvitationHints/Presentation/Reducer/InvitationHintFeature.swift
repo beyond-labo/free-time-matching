@@ -10,11 +10,14 @@ struct InvitationHintFeature {
         var ownerID: String?
         var revision = 0
         var snapshot: HintSnapshot?
-        /// The one-time confirmation for people who used the app before hints (6.3).
+        /// The notice that friends see one's free time, shown until it has been closed once (10.3).
         var promptPresented = false
         var promptShown = false
-        var isAcknowledging = false
-        var acknowledgeFailed = false
+        /// The value of 「友達に暇を見せる」 being saved (10.4).
+        var savingVisibility: Bool?
+        var visibilityFailed = false
+
+        var isVisible: Bool { savingVisibility ?? snapshot?.visibleToFriends ?? true }
     }
 
     enum Action: Equatable {
@@ -22,9 +25,11 @@ struct InvitationHintFeature {
         case activate(String)
         case refresh
         case loaded(HintSnapshot?, owner: String, revision: Int)
-        case acknowledgeTapped
-        case acknowledged(owner: String)
-        case acknowledgeFailed(owner: String)
+        /// The notice was closed, by its button or a swipe.
+        case noticeClosed
+        case visibilityToggled(Bool)
+        case visibilitySaved(Bool, owner: String)
+        case visibilityFailed(owner: String)
     }
 
     private enum CancelID { case load }
@@ -63,31 +68,39 @@ struct InvitationHintFeature {
                 }
                 return .none
 
-            case .acknowledgeTapped:
-                guard let owner = state.ownerID, state.promptPresented, !state.isAcknowledging else { return .none }
-                state.isAcknowledging = true
-                state.acknowledgeFailed = false
+            case .noticeClosed:
+                guard let owner = state.ownerID, state.promptPresented else { return .none }
+                state.promptPresented = false
+                // If this is not saved, the notice comes back at the next launch.
+                return .run { _ in try? await effects.acknowledge(owner) }
+
+            case let .visibilityToggled(visible):
+                guard let owner = state.ownerID, state.snapshot != nil, state.savingVisibility == nil,
+                      state.isVisible != visible else { return .none }
+                state.savingVisibility = visible
+                state.visibilityFailed = false
                 return .run { send in
                     do {
-                        try await effects.acknowledge(owner)
-                        await send(.acknowledged(owner: owner))
+                        try await effects.setVisible(visible, owner)
+                        await send(.visibilitySaved(visible, owner: owner))
                     } catch {
-                        await send(.acknowledgeFailed(owner: owner))
+                        await send(.visibilityFailed(owner: owner))
                     }
                 }
 
-            case let .acknowledged(owner):
+            case let .visibilitySaved(visible, owner):
                 guard state.ownerID == owner else { return .none }
-                state.isAcknowledging = false
-                state.promptPresented = false
+                state.savingVisibility = nil
+                state.snapshot?.visibleToFriends = visible
+                // Loads again, which also drops a load that started before the change.
                 return .send(.refresh)
 
-            case let .acknowledgeFailed(owner):
+            case let .visibilityFailed(owner):
                 guard state.ownerID == owner else { return .none }
-                // The sheet stays until the confirmation is saved; the button retries.
-                state.isAcknowledging = false
-                state.acknowledgeFailed = true
-                return .none
+                state.savingVisibility = nil
+                state.visibilityFailed = true
+                // The change may have been saved although the answer was lost: show what the server has.
+                return .send(.refresh)
             }
         }
     }

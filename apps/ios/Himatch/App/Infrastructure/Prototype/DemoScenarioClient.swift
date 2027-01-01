@@ -34,7 +34,10 @@ struct DemoScenarioClient: Sendable {
             },
             simulateFriendRequest: { await scenario.simulateFriendRequest() },
             simulateAcceptance: { await scenario.simulateAcceptance(hostingID: $0) },
-            hints: InvitationHintEffects(load: { _ in await scenario.hintSnapshot() }, acknowledge: { _ in }),
+            hints: InvitationHintEffects(
+                load: { _ in await scenario.hintSnapshot() }, acknowledge: { _ in },
+                setVisible: { visible, _ in await scenario.setAvailabilityVisible(visible) }
+            ),
             safety: SafetyEffects(
                 execute: { command, _, _ in
                     switch command {
@@ -55,7 +58,8 @@ extension InvitationHintEffects {
         let key = FirstMatchLocalStore.demoAccountKey
         return Self(
             load: { owner in try await (owner == key ? demo : live).load(owner) },
-            acknowledge: { owner in try await (owner == key ? demo : live).acknowledge(owner) }
+            acknowledge: { owner in try await (owner == key ? demo : live).acknowledge(owner) },
+            setVisible: { visible, owner in try await (owner == key ? demo : live).setVisible(visible, owner) }
         )
     }
 }

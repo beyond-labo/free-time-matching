@@ -12,8 +12,10 @@ extension AvailabilityFormatting {
         }
         let start = time(interval.start, calendar: calendar)
         let end = time(interval.end, calendar: calendar)
-        let overnight = !calendar.isDate(interval.start, inSameDayAs: interval.end)
-        return "\(label) \(start)〜\(overnight ? "翌" : "")\(end)"
+        let span = calendar.dateComponents([.day], from: calendar.startOfDay(for: interval.start), to: calendar.startOfDay(for: interval.end)).day ?? 0
+        // A friend's free time can last for days (invitation-hints 10.7).
+        let endDay = span == 0 ? "" : span == 1 ? "翌" : day(interval.end, calendar: calendar) + " "
+        return "\(label) \(start)〜\(endDay)\(end)"
     }
 
     /// "今日 19:00" style moment, e.g. for answer deadlines.

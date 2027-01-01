@@ -1,7 +1,7 @@
 ---
 type: Design
 title: "お誘いのヒントの設計"
-description: "重なる時間の計算と誘うカードへの表示、ヒント由来の記録、暇の意味づけの確認、自動提案の削除を設計する"
+description: "重なる時間の計算と誘うカードへの表示、友達の暇の表示と設定、ヒント由来の記録、自動提案の削除を設計する"
 status: draft
 sources:
   - id: requirements
@@ -41,7 +41,7 @@ kiro:
 ### Goals
 
 - ヒントから送ったお誘いは普通のお誘いと同じで、招待された側に区別がない（5.2、5.3）。
-- 返すのは本人の暇と重なる時間だけ（3.1〜3.3）。
+- ヒントが返すのは本人の暇と重なる時間だけ（3.1〜3.2）。友達の暇は別の取得で返す（10）。どちらも、見せない設定の友達を除く（3.3）。
 - 画面の説明は短い一文と i ボタンにする（4.6、6.1、product.md「画面の簡潔さ」）。
 - 自動提案のテーブル・関数・定期実行・API・画面を残さない（7）。
 
@@ -56,7 +56,7 @@ kiro:
 - 重なりの計算と投影の DB 関数 `public.invitation_hints()`、意味づけの確認 `public.availability_meaning_acknowledge()`、評価の集計表とビュー。
 - `user_profiles.availability_meaning_acknowledged_at` 列と、その初期値の規則。
 - Worker の `hints` モジュール（`GET /v1/invitation-hints`、`POST /v1/invitation-hints/acknowledgement`）と、旧自動提案 API の撤去。
-- iOS の `InvitationHints` モジュール: ヒントの取得、誘うカードの「合いそう」の区分、時間候補へのヒントの追加、意味づけの説明（i ボタンのポップオーバーと1度だけの確認）、デモ。
+- iOS の `InvitationHints` モジュール: ヒントの取得、誘うカードの「合いそう」の区分、時間候補へのヒントの追加、意味づけの説明（i ボタンのポップオーバーと1度だけのお知らせ）、「友達に暇を見せる」の設定、デモ。
 - 自動提案の削除（migration、Worker の `AutomaticScheduling` モジュール、iOS の `AutomaticScheduling` モジュールと関連の画面・状態・テスト）。
 
 ### Out of Boundary
@@ -76,7 +76,7 @@ kiro:
 
 - ヒントの応答の形、件数の上限、計算の規則（14日、15分、1時間、24時間）を変えたとき。
 - `hosting_create` の origin 引数、`TimeCandidate.Kind` を変えたとき。
-- 意味づけの確認の列、確認を求める条件を変えたとき。
+- 暇を見せる条件、見せる設定、お知らせの条件を変えたとき。
 
 ## Architecture
 
@@ -127,7 +127,7 @@ apps/ios/Himatch/InvitationHints/
 └── Presentation/View/
     ├── MatchHintSection.swift                 # 「合いそう」の区分
     ├── AvailabilityMeaning.swift              # 一文と i ボタン、ポップオーバーに出す説明
-    └── AvailabilityMeaningPrompt.swift        # 既存利用者への1度だけの確認
+    └── AvailabilityMeaningPrompt.swift        # 友達に見えることの1度だけのお知らせ
 apps/ios/Himatch/App/Presentation/DesignSystem/InfoButton.swift   # 汎用の i ボタン（44pt、VoiceOver）
 apps/ios/HimatchTests/InvitationHints/InvitationHintTests.swift
 ```
@@ -141,7 +141,7 @@ apps/ios/HimatchTests/InvitationHints/InvitationHintTests.swift
   - `Hosting/Domain/TimeCandidatePolicy.swift` — `TimeCandidate.Kind.hint(friendID:)` と、ヒントを先頭に置く引数を加える。
   - `App/Presentation/Home/HomeSectionViews.swift`・`HomeDashboard.swift`・`HomeView.swift` — 「合いそう」の区分、提案の件数・予定・デモの除去。
   - `App/Presentation/Home/HomeInviteSelection.swift` — ヒントの選択（友達1人と時間）。
-  - `App/Presentation/AppFeature.swift`・`AppView.swift` — ヒントの状態と再取得、自動提案の状態・操作・お知らせ・友達プロフィールの区分・設定シートの区分の除去、1度だけの確認。
+  - `App/Presentation/AppFeature.swift`・`AppView.swift` — ヒントの状態と再取得、自動提案の状態・操作・お知らせ・友達プロフィールの区分・設定シートの区分の除去、1度だけのお知らせ、設定シートの暇の区分。
   - `App/Domain/HimatchClient.swift`・`Hosting/Infrastructure/Adapter/BackendHostingAdapter.swift` — `HostingDraft.origin` を作成要求の `origin` として送る。
   - `App/Presentation/Plans/PlansView.swift`、`Availability/Presentation/View/AvailabilityEditorView.swift`、`AvailabilityFormatting.swift`、`TimelineSelectionViews.swift`、`AvailabilityModels.swift`、`App/Presentation/AppView.swift`（登録前の説明）— 「非公開」の表示を外し、短い一文と i ボタンにする。
   - `App/Infrastructure/Prototype/DemoScenarioClient.swift`・`HimatchPrototypeScenario.swift` — 提案のデモをヒントのデモに置き換える。
@@ -197,8 +197,8 @@ public.availability_meaning_acknowledge() returns jsonb   -- {"acknowledged": tr
 ```
 
 - actor は `auth.uid()`。有効なアカウントとプロフィールを要求する。
-- actor が意味づけを確認していなければ `{"acknowledged": false, "hints": []}` を返す（1.3、6.5）。
-- 対象の友達（1.1、1.2、1.4）: `friendships.active` の相手で、`account_is_active`、プロフィールあり、意味づけの確認済み（1.3、6.5）、`safety_blocked` でない。
+- `acknowledged` は常に true を返す（6.5）。`202612310005` で、以前の確認の条件を外した。
+- 対象の友達（1.1〜1.4）: `friendships.active` の相手で、`account_is_active`、プロフィールあり、`availability_visible_to_friends`、`safety_blocked` でない。
 - 計算（2.1〜2.5）
   - `window = [ceil15(now()), now()+14日)`。`ceil15` は次の15分境界（2.2）。
   - `mine = range_agg(actor の slots) * window`、`theirs = range_agg(friend の slots)`。カテゴリと `visibility` は見ない（6.6）。
@@ -208,10 +208,16 @@ public.availability_meaning_acknowledge() returns jsonb   -- {"acknowledged": tr
 - 応答の項目は友達の識別子・表示名・アイコンと区間だけ（3.1、3.2）。重なりは本人の暇の内側にしかないため、本人の暇と重ならない友達の時間は出ない（3.3）。
 - 友達への通知や記録はしない（3.5）。評価のため、ヒントを1件以上返した回数と返した件数だけを日ごとに加算する（8.1、8.2）。
 
+#### 友達の暇（`202612310005_friend_availability.sql`、10）
+
+- `public.friend_availability()` は本人の JWT で動く `security definer` の関数で、対象の条件はヒントと同じ。応答は `{acknowledged, visible, friends}` で、`acknowledged` はお知らせを閉じた記録、`visible` は本人の設定。どちらも友達の暇を返す条件にしない。`availability_slots` の RLS は本人限定のまま変えない。
+- `user_profiles.availability_visible_to_friends` は `not null default true` とし、既存の行も新しい行もオンで始める（10.4）。`public.availability_visibility_set(boolean)` が本人の値だけを変える。
+- `public.availability_sharing_acknowledge()` は、お知らせを閉じた時刻 `availability_sharing_acknowledged_at` を、空のときだけ埋める（10.3）。
+
 #### 意味づけの確認
 
-- `public.user_profiles` に `availability_meaning_acknowledged_at timestamptz` を加える。列は既定値なしで追加し、既存の行を `null` のまま残してから、既定値を `now()` にする。これで、移行前の利用者は未確認、移行後にプロフィールを作る人は作成時に確認済みになる（6.3、6.4）。
-- 新規の人は、登録前の説明（短い一文と i ボタン）を見てからプロフィールを作るため、作成時の確認として扱う。
+- `public.user_profiles.availability_meaning_acknowledged_at` は 2026-12-06 の意味づけの確認の記録。2026-12-31 から暇を見せる条件に使わない。列と API は旧版のアプリのために残す（6.4）。
+- 新規の人にも、登録前の説明（短い一文と i ボタン）に加えて、10.3 のお知らせを1度出す。
 - `availability_meaning_acknowledge()` は本人の列が `null` のときだけ現在時刻を入れ、何度呼んでも成功する。
 
 #### HintMetrics
@@ -242,7 +248,7 @@ public.availability_meaning_acknowledge() returns jsonb   -- {"acknowledged": tr
 - 旧自動提案の経路は消し、未定義の経路と同じ 404 を返す（7.5）。API は未公開のため専用の終了応答を置かない。旧 iOS の Adapter は 404 を「利用できません」として扱うため、異常終了しない。
 
 - 取得時は本人 JWT で `invitation_hints` を1回だけ呼ぶ。日次集計があるため、新旧処理の比較で同じ要求を二重に送信しない。
-- `project` が名前付きの項目から `Snapshot`・`Hint`・`Friend` を組み立て、UUID と区間の順序を確認する。開始・終了は UTC のミリ秒表記にそろえる。未確認なのにヒントが含まれるなどの不正な応答は 503 とし、部分的な結果も返さない。
+- `project` が名前付きの項目から `Snapshot`・`Hint`・`Friend` を組み立て、UUID と区間の順序を確認する。開始・終了は UTC のミリ秒表記にそろえる。ヒントで未確認なのに候補が含まれるなどの不正な応答は 503 とし、部分的な結果も返さない。
 - 確認は `availability_meaning_acknowledge` を本人の権限で呼び、`acknowledged` が true の場合だけ成功とする。
 
 ### iOS
@@ -283,13 +289,20 @@ enum InvitationHintPolicy {
 #### 意味づけの説明（6）
 
 - `InfoButton`（DesignSystem）: `info.circle` のアイコン、44×44pt の領域、`accessibilityLabel` は「説明」。押すと、ボタンの近くに内容の大きさの小さなポップオーバー（iPhone でも `presentationCompactAdaptation(.popover)` で下からのシートにしない）を出し、見出しと行を並べる。
-- `AvailabilityMeaning`: 「暇は予定を入れたい時間です」「友達の暇と重なる時間だけが、友達のホームに『空いていそう』と出ます」「暇の一覧やカテゴリは見えません」「暇の登録は参加OKではありません」「お誘いでは、内容と参加OKした時間が相手に伝わります」の5行。
+- `AvailabilityMeaning`: 要件 10.2 の内容と、お誘いで伝わる内容の8行。
 - 置き場所（6.1）
-  - 登録前の説明: 「暇は、重なる時間だけ友達に伝わります」の一文と i ボタン。
+  - 登録前の説明: 「登録した暇の日時は、友達に見えます」の一文と i ボタン。
   - 暇の登録画面: 今の `InfoRow`（「暇時間は非公開」）を、同じ一文と i ボタンに置き換える。
   - 予定タブの「あなたの暇」の見出し: i ボタンだけを置く。
 - 「あなたの暇（非公開）」「参加OKするまで非公開」「非公開で登録」の表示と、新規・編集の公開設定の説明を外す（6.2）。保存値の `visibility` は、既存の暇と統合するときは既存の値を、新しい範囲では既定値（`privateUntilAccepted`）を送り続け、表示しない。
-- `AvailabilityMeaningPrompt`: `acknowledged == false` を受け取ったときに1度だけ、シートで「暇の伝わり方が変わりました」と3行の要点、「わかった」のボタンを出す。押すと確認の API を呼び、成功までシートを閉じない。失敗は再試行できる（6.3）。
+- `AvailabilityMeaningPrompt`: `acknowledged == false` を受け取ったときに起動ごとに1度だけ、シートで「登録した暇は、友達に見えます」と4行の要点を知らせる。「わかった」かスワイプで閉じ、閉じたことを API へ送る。失敗しても閉じたままにし、次の起動で出す（6.3、10.3）。
+- `AvailabilityVisibilitySection`: 設定シートの「友達に暇を見せる」。保存中は変えられず、失敗は元の値に戻して知らせる。値を読み込めていない間はスイッチを出さず、再読み込みを置く（10.4）。
+
+#### 友達の暇（10）
+
+- `HintSnapshot.friendTimes` に友達ごとの区間を持つ。`BackendInvitationHintAdapter` はヒントと友達の暇を並行して取得し、両方成功したときだけ結果を返す。`acknowledged` と `visibleToFriends` は友達の暇の応答を使う。再取得の契機はヒントと同じで、友達タブを開いたときにも取り直す。
+- `InvitationHintPolicy` が、終わった暇の除外、誘える候補（残り1時間以上、最大24時間）、「いつ？」に足す候補を決める。`TimeCandidate.Kind.friendAvailability` は `origin` を付けない。
+- `FriendAvailabilitySection` が友達のプロフィールの「暇」の区分を表示する。
 
 #### 自動提案の削除（iOS、7.1）
 
@@ -311,13 +324,13 @@ enum InvitationHintPolicy {
 ## Error Handling
 
 - ヒントの取得: 認証 401、退会手続き中 403、DB 障害 503。iOS は区分を出さないだけで、エラーを表示しない（4.9）。
-- 確認: 失敗はシートの中に短く表示し、再試行させる。
+- お知らせ: 記録の失敗は表示せず、次の起動でもう一度出す。設定: 失敗は区分の中に短く表示し、サーバーの値を取り直す。
 - 旧 API: 経路がなく 404。iOS の新しい版はこの経路を呼ばない。
 
 ## Testing Strategy
 
 - SQL（`invitation_hints.test.sql`）
-  - 承認済み友達だけ、ブロック・退会手続き中・未確認・解除後は除く。
+  - 承認済み友達だけ、ブロック・退会手続き中・設定がオフ・解除後は除く。
   - 15分の繰り下げ、1時間未満の除外、24時間での切り、友達1人1件、募集中のお誘いと重なる候補を飛ばす。
   - 応答の項目に暇の一覧・カテゴリ・重ならない区間がない。暇・お誘い・友達が変わらない。
   - 既存の行は未確認、新しいプロフィールは確認済み、確認の冪等性。集計に個人の値がない。
@@ -326,18 +339,21 @@ enum InvitationHintPolicy {
 - iOS
   - `InvitationHintPolicy`: 3件・2件の上限、開始の順、終わったヒントの除外、承認済みでない相手の除外。
   - `TimeCandidatePolicy`: ヒントが先頭で既存の候補が残る。ヒントと同じ区間のあなたの暇は出ない。ヒントがなければ従来どおり。
-  - AppFeature: ヒントを押すと友達1人と時間が選ばれる、送信で `origin: hint`、時間を変えると `manual`、作成後の再取得、取得失敗で区分が消える、未確認で1度だけ確認を出す。
+  - AppFeature: ヒントを押すと友達1人と時間が選ばれる、送信で `origin: hint`、時間を変えると `manual`、作成後の再取得、取得失敗で区分が消える、お知らせを1度だけ出す。
   - 「非公開」の文言が残っていないこと（文字列の検査）。
   - デモ: ヒント → お誘い → デモの友達の参加OK までを Prototype シナリオで完了する。
 - Simulator: 誘うカードの「合いそう」、i ボタンのシート、VoiceOver の読み上げを確かめる。
 
+- 友達の暇: SQL（`friend_availability.test.sql`）で、確認なしで見えること、設定のオフ・ブロック（両向き）・退会手続き中・解除後・友達以外の除外、区間の統合、返す項目を確かめる。Rust で項目の限定と設定の入力、Swift Testing で候補・表示の判断、お知らせ、設定の保存と失敗を確かめる。
+
 ## Security Considerations
 
-- 友達の暇は `invitation_hints` の中でだけ読み、クライアントの権限では読めない。応答は本人の暇の内側の区間だけ。
+- 友達の暇は `invitation_hints` と `friend_availability` の中でだけ読み、クライアントの権限では直接読めない。後者は、見せる設定の承認済みの友達の区間だけを返す。
 - 既知の限界: 本人が自分の暇を出し入れすると、友達の暇を探れる。MVP では許容し、説明で隠さない（research.md）。
 - ヒント由来の記録は主催者のお誘いの列にだけあり、招待先と第三者の投影に含めない（5.3）。
 
 ## Migration Strategy
 
+- 友達の暇: migration（202612310005）→ Worker → iOS の順に出す。設定は最初からオンのため、旧版のアプリだけを使う人の暇も、配備した時点から新しい版を使う友達に見える。旧版にはお知らせと設定がない。
 - 適用順: notification（202612070001）→ backend-safety（202612070002）→ お誘いの origin（backend-hosting、202612070003）→ ヒント（202612070004）→ 自動提案の削除（202612070005）。Worker は notification の migration の後に新しい配送を、削除の migration の後に自動提案のない版を配備する。
 - iOS は、ヒントと通知と Safety の API が使える Backend に対して、自動提案のない版を出す。旧 TestFlight の版は、削除の後は自動提案の画面で「利用できません」になる（7.5）。
