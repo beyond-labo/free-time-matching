@@ -80,7 +80,8 @@ extension PlanHandoff {
             URLQueryItem(name: "details", value: calendarNotes),
         ] + (area.map { [URLQueryItem(name: "location", value: $0.rawValue)] } ?? [])
         // URLComponents leaves "+" as it is, and the receiving page would read it as a space.
-        components?.percentEncodedQuery = components?.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        let query = components?.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        components?.percentEncodedQuery = query
         return components?.url
     }
 
