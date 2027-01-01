@@ -37,6 +37,7 @@ struct InviteLinkTests {
         let message = InviteLink.shareMessage(code: Self.code, base: Self.base)
         #expect(message.contains("https://api-staging.example.com/i/\(Self.code)"))
         #expect(message.contains("招待コード：\(Self.code)"))
+        #expect(message.contains("お互いの空いている日時が分かる"))
         // The shared link still opens the app when it comes back to this device.
         let url = InviteLink.shareURL(code: Self.code, base: Self.base)
         #expect(url.flatMap(InviteLink.code(from:)) == Self.code)

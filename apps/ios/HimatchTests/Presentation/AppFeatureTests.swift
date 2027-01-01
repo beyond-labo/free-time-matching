@@ -98,6 +98,7 @@ struct AppFeatureTests {
         }
         await store.receive(\.friendshipsLoaded) {
             $0.snapshot?.apply(friendship)
+            $0.hasLoadedFriendships = true
             $0.isFriendshipLoading = false
         }
         #expect(store.state.isLoading == false)
@@ -846,6 +847,7 @@ struct AppFeatureTests {
             $0.hostingRevision = 1
             $0.snapshot?.invitations = [accepted]
             $0.hostingResponseOperationIDs = [:]
+            $0.acceptedInvitation = accepted
         }
         #expect(captured.value?.0 == [partial])
         #expect(captured.value?.1 == operationID)

@@ -167,7 +167,8 @@ struct InviteCard: View {
     }
 }
 
-/// Takes the place of 「合いそう」 while there is no hint: one short line, and the way to register free time (4.10, 4.11).
+/// Takes the place of 「合いそう」 while there is no hint, or stands on the waiting card before the first friend:
+/// one short line, and the way to register free time (3.7, 4.10, 4.11).
 private struct AvailabilityCueRow: View {
     let cue: HomeDashboard.AvailabilityCue
     let onRegister: () -> Void
@@ -175,13 +176,21 @@ private struct AvailabilityCueRow: View {
     var body: some View {
         switch cue {
         case .register:
-            VStack(alignment: .leading, spacing: HimatchSpacing.s) {
-                line("暇を登録すると、時間が合いそうな友達を探せます。")
-                Button(action: onRegister) { Label("暇を登録", systemImage: "plus") }
-                    .buttonStyle(.himatchSecondary)
-            }
+            register("暇を登録すると、時間が合いそうな友達を探せます。")
         case .noMatchYet:
             line("時間が合いそうな友達が見つかると、ここに出ます。")
+        case .registerWhileWaiting:
+            register("待つ間に暇を登録しておくと、つながってすぐ、2人の暇が重なる時間が分かります。")
+        case .readyWhileWaiting:
+            line("暇は登録済みです。つながったとき、2人の暇が重なる時間があれば、すぐ出ます。")
+        }
+    }
+
+    private func register(_ text: String) -> some View {
+        VStack(alignment: .leading, spacing: HimatchSpacing.s) {
+            line(text)
+            Button(action: onRegister) { Label("暇を登録", systemImage: "plus") }
+                .buttonStyle(.himatchSecondary)
         }
     }
 
@@ -218,36 +227,60 @@ private struct FriendPickButton: View {
 
 // MARK: - 友達をつなげる案内
 
-/// Shown instead of the invite card while there is no friend yet (3.1, 3.2).
+/// Shown instead of the invite card while there is no friend yet (3.1, 3.2, 3.6, 3.7).
 struct ConnectFriendsCard: View {
     let codeShared: Bool
+    var requested: [FriendProfile] = []
+    var availabilityCue: HomeDashboard.AvailabilityCue?
     let store: StoreOf<AppFeature>
 
     var body: some View {
         VStack(alignment: .leading, spacing: HimatchSpacing.s) {
-            Text("まず、遊ぶ友達を1人つなげよう").font(HimatchFont.sectionTitle).accessibilityAddTraits(.isHeader)
-            Text("招待を送り、相手がリンクを開いて申請すると届きます。承認すると友達になり、誘えるようになります。")
-                .font(HimatchFont.supporting).foregroundStyle(.secondary)
-            if codeShared {
-                Label("コードを送りました。相手からの申請を待っています。", systemImage: "hourglass")
-                    .font(HimatchFont.supporting.weight(.semibold)).foregroundStyle(HimatchColor.hosting)
-            }
-            if let code = store.snapshot?.inviteCode, !code.value.isEmpty {
-                InviteShareButton(title: codeShared ? "もう一度コードを送る" : "招待コードを送る", code: code.value) {
-                    store.send(.inviteCodeShared)
+            if requested.isEmpty {
+                Text("まず、遊ぶ友達を1人つなげよう").font(HimatchFont.sectionTitle).accessibilityAddTraits(.isHeader)
+                Text("招待を送り、相手がリンクを開いて申請すると届きます。承認すると友達になり、誘えるようになります。")
+                    .font(HimatchFont.supporting).foregroundStyle(.secondary)
+                if codeShared {
+                    Label("コードを送りました。相手からの申請を待っています。", systemImage: "hourglass")
+                        .font(HimatchFont.supporting.weight(.semibold)).foregroundStyle(HimatchColor.hosting)
                 }
-                .buttonStyle(.himatchPrimary)
             } else {
-                Button { store.send(.showAddFriend(true)) } label: {
-                    Label("招待コードを送る", systemImage: "square.and.arrow.up")
-                }
-                .buttonStyle(.himatchPrimary)
+                Label("\(requested.map { "\($0.displayName)さん" }.joined(separator: "、"))の承認を待っています", systemImage: "hourglass")
+                    .font(HimatchFont.sectionTitle).accessibilityAddTraits(.isHeader)
+                Text("承認されると友達になり、誘えるようになります。")
+                    .font(HimatchFont.supporting).foregroundStyle(.secondary)
+            }
+            if let availabilityCue {
+                Divider()
+                AvailabilityCueRow(cue: availabilityCue) { store.send(.registerAvailabilityTapped) }
+                Divider()
+            }
+            if requested.isEmpty {
+                shareButton.buttonStyle(.himatchPrimary)
+            } else {
+                shareButton.buttonStyle(.himatchSecondary)
             }
             Button("コードを受け取った") { store.send(.showAddFriend(true)) }
                 .font(.subheadline.weight(.semibold))
                 .frame(maxWidth: .infinity, minHeight: HimatchMetrics.minTapTarget)
         }
         .himatchCard()
+    }
+
+    @ViewBuilder
+    private var shareButton: some View {
+        if let code = store.snapshot?.inviteCode, !code.value.isEmpty {
+            InviteShareButton(title: shareTitle, code: code.value) { store.send(.inviteCodeShared) }
+        } else {
+            Button { store.send(.showAddFriend(true)) } label: {
+                Label(shareTitle, systemImage: "square.and.arrow.up")
+            }
+        }
+    }
+
+    private var shareTitle: String {
+        if !requested.isEmpty { return "ほかの友達も招待する" }
+        return codeShared ? "もう一度コードを送る" : "招待コードを送る"
     }
 }
 

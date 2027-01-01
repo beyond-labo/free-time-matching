@@ -376,6 +376,24 @@ struct HomeDashboardTests {
         #expect(make(requested, record: record).sections.last == .connectFriends(codeShared: false))
     }
 
+    @Test("最初の友達を待つ間だけ、承認待ちの相手と暇の登録の入口を出す")
+    func waitingForFirstFriend() {
+        var record = FirstMatchRecord()
+        #expect(make(snapshot(friends: 0)).availabilityCue == nil)
+        record.inviteCodeShared = true
+        #expect(make(snapshot(friends: 0), record: record).availabilityCue == .registerWhileWaiting)
+
+        let yui = friend("ゆい")
+        var value = snapshot(friends: 0)
+        value.requests = [FriendRequest(id: UUID(1), person: yui, direction: .outgoing)]
+        #expect(make(value).sections == [.connectFriends(codeShared: false, requested: [yui])])
+        #expect(make(value).availabilityCue == .registerWhileWaiting)
+        value.availability = [AvailabilitySlot(id: UUID(5), interval: TimeIntervalRange(start: t(1, 10), end: t(1, 12)))]
+        #expect(make(value).availabilityCue == .registerWhileWaiting) // only a past time
+        value.availability = [AvailabilitySlot(id: UUID(5), interval: TimeIntervalRange(start: t(3, 10), end: t(3, 12)))]
+        #expect(make(value).availabilityCue == .readyWhileWaiting)
+    }
+
     @Test("友達がいると誘うカードに時間候補を載せ、暇や候補だけの区分は出さない")
     func friendsShowInviteCard() {
         var value = snapshot(friends: 2)
@@ -863,6 +881,10 @@ struct FirstMatchDemoPathTests {
         await store.send(.acceptRequest(request.id))
         await store.receive(\.snapshotMutationCompleted)
         #expect(store.state.snapshot?.friends.map(\.displayName) == ["りく"])
+        await store.receive(\.firstFriendDue)
+        #expect(store.state.presentedFirstFriend?.displayName == "りく")
+        await store.send(.firstFriendClosed)
+        #expect(store.state.firstFriend == nil)
 
         let dashboard = HomeDashboard.make(snapshot: store.state.snapshot!, record: store.state.firstMatchRecord, now: now, calendar: clock.calendar)
         guard case let .invite(_, candidates) = dashboard.sections.first(where: { $0.kind == "invite" }) else {
@@ -917,6 +939,16 @@ struct FirstMatchDemoPathTests {
         #expect(store.state.snapshot?.invitations.first?.myInvitation?.status == .accepted)
         #expect(store.state.snapshot?.hostings.count == 1)
         #expect(store.state.reply == nil)
+        #expect(store.state.acceptedInvitation?.id == invitation.id)
+        #expect(store.state.acceptedInvitation?.myInvitation?.intervals?.count == 1)
+        await store.send(.acceptedInvitationDismissed)
+        #expect(store.state.acceptedInvitation == nil)
+        await store.send(.respondToInvitation(invitation.id, .declined, []))
+        await store.receive(\.hostingMutationCompleted)
+        #expect(store.state.acceptedInvitation == nil)
+        await store.send(.respondToInvitation(invitation.id, .accepted, [invitation.candidateRange]))
+        await store.receive(\.hostingMutationCompleted)
+        await store.send(.acceptedInvitationDismissed)
         let home = HomeDashboard.make(snapshot: store.state.snapshot!, record: store.state.firstMatchRecord, now: now, calendar: clock.calendar)
         #expect(home.noticeCount == 0)
         #expect(!home.sections.map(\.kind).contains("todo"))
@@ -962,6 +994,8 @@ struct FirstMatchBoundaryTests {
             start: .blank, friends: [tanaka], availability: [], candidates: [], lastMeeting: nil, now: now, operationID: UUID(1)
         )
         state.sentInvitation = makeHosting(range: TimeIntervalRange(start: t(1, 19), end: t(1, 22)))
+        state.acceptedInvitation = state.sentInvitation
+        state.firstFriend = FirstFriendMoment(friendID: tanaka.id, hintRevision: 0)
         state.participationBanner = ParticipationBanner(title: "田中さんが参加OK", detail: "今夜")
         state.shownParticipationKeys = ["key"]
         state.firstMatchRecord.inviteCodeShared = true
@@ -971,6 +1005,8 @@ struct FirstMatchBoundaryTests {
         #expect(store.state.composer == nil)
         #expect(store.state.reply == nil)
         #expect(store.state.sentInvitation == nil)
+        #expect(store.state.acceptedInvitation == nil)
+        #expect(store.state.firstFriend == nil)
         #expect(store.state.participationBanner == nil)
         #expect(store.state.shownParticipationKeys.isEmpty)
         #expect(store.state.firstMatchRecord == FirstMatchRecord())

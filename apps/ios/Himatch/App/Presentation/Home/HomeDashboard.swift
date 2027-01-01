@@ -19,7 +19,8 @@ struct HomeDashboard: Equatable {
     enum Section: Equatable {
         case todo([TodoItem])
         case invite(matchHints: [InvitationHint], candidates: [TimeCandidate])
-        case connectFriends(codeShared: Bool)
+        /// `requested`: whose approval the user is waiting for (3.6).
+        case connectFriends(codeShared: Bool, requested: [FriendProfile] = [])
         case openInvitations([Hosting])
 
         var kind: String {
@@ -37,6 +38,9 @@ struct HomeDashboard: Equatable {
     enum AvailabilityCue: Equatable {
         case register
         case noMatchYet
+        /// Waiting for the first friend: registering now pays off as soon as they connect (3.7).
+        case registerWhileWaiting
+        case readyWhileWaiting
     }
 
     var sections: [Section]
@@ -49,6 +53,7 @@ struct HomeDashboard: Equatable {
     ) -> HomeDashboard {
         var sections: [Section] = []
         let incoming = snapshot.requests.filter { $0.direction == .incoming }
+        let outgoing = snapshot.requests.filter { $0.direction == .outgoing }
         // Answered or closed invitations live in the 予定 tab (7.8).
         let toAnswer = snapshot.invitations
             .filter { !$0.isHostedByMe && needsAnswer($0, now: now) }
@@ -59,7 +64,10 @@ struct HomeDashboard: Equatable {
         let ownOpen = openInvitations(snapshot)
         if snapshot.friends.isEmpty {
             // An arrived request already stands in 「やること」, so there is nothing left to wait for (3.2).
-            sections.append(.connectFriends(codeShared: record.inviteCodeShared && incoming.isEmpty))
+            sections.append(.connectFriends(
+                codeShared: record.inviteCodeShared && incoming.isEmpty,
+                requested: outgoing.map(\.person)
+            ))
         } else {
             // Hints only show here and never add to the notice count (invitation-hints 4.1, 4.5).
             sections.append(.invite(
@@ -72,15 +80,26 @@ struct HomeDashboard: Equatable {
         let unread = ParticipationNoticeDetector.newNotices(hostings: snapshot.hostings, seenKeys: record.seenParticipationKeys).count
         return HomeDashboard(
             sections: sections, noticeCount: incoming.count + toAnswer.count + unread,
-            availabilityCue: availabilityKnown ? availabilityCue(snapshot, hints: hints, now: now) : nil
+            availabilityCue: availabilityKnown
+                ? availabilityCue(
+                    snapshot, hints: hints,
+                    isWaiting: !outgoing.isEmpty || (record.inviteCodeShared && incoming.isEmpty), now: now
+                )
+                : nil
         )
     }
 
     /// `hints` is nil until they load and after a failure; only an empty answer means "no match yet".
-    private static func availabilityCue(_ snapshot: AppSnapshot, hints: HintSnapshot?, now: Date) -> AvailabilityCue? {
-        guard !snapshot.friends.isEmpty,
-              InvitationHintPolicy.homeHints(hints, friends: snapshot.friends, now: now).isEmpty else { return nil }
-        guard snapshot.freeAvailability.contains(where: { $0.interval.end > now }) else { return .register }
+    private static func availabilityCue(
+        _ snapshot: AppSnapshot, hints: HintSnapshot?, isWaiting: Bool, now: Date
+    ) -> AvailabilityCue? {
+        let hasUpcoming = snapshot.freeAvailability.contains { $0.interval.end > now }
+        guard !snapshot.friends.isEmpty else {
+            guard isWaiting else { return nil }
+            return hasUpcoming ? .readyWhileWaiting : .registerWhileWaiting
+        }
+        guard InvitationHintPolicy.homeHints(hints, friends: snapshot.friends, now: now).isEmpty else { return nil }
+        guard hasUpcoming else { return .register }
         return hints != nil ? .noMatchYet : nil
     }
 

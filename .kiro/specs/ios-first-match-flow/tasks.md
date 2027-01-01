@@ -349,3 +349,12 @@ kiro:
   - _Boundary: HomeView, HomeSectionViews, InvitationComposerView_
   - _Depends: 12.12_
   - 完了（2026-12-31）: iPhone 18 Pro / iOS 27.2 の Simulator のデモで、時間・ヒントの選択と選び直し、日本語入力中の選択肢とスクロール位置、最大の文字サイズの会い方を確かめた。「ほかの日時」を選んだ後の動きと実機は未確認。
+- [ ] 13. 初回の体験で良さが分かるようにする（[issue #90](https://github.com/beyond-labo/free-time-matching/issues/90)〜[#93](https://github.com/beyond-labo/free-time-matching/issues/93)）
+- [ ] 13.1 最初の友達のシート、待つ間の暇の登録、登録前の説明と招待の文、参加OKの送信結果を実装する
+  - 完了条件：投影・Reducer のテストが通り、Simulator のデモで、登録前画面、招待後のホーム、承認直後のシートからお誘い作成、参加OKの送信結果を、標準と最大の文字サイズで確認する。
+  - _Requirements: 1.1, 3.6, 3.7, 3.8, 7.12, 12.1, 16.1, 16.2, 16.3, 16.4, 16.5, 16.6_
+  - _Boundary: HomeDashboard, HomeSectionViews, FirstFriendMoment, FirstFriendSheet, InvitationAcceptedView, InviteLink, AppFeature, AppView_
+- [ ] 13.2 STG の2アカウントで、申請した側にもシートが出ることを確かめる
+  - 完了条件：承認した側と、アプリを閉じていた申請した側の両方で1度だけ出る。
+  - _Requirements: 16.1_
+  - _Depends: 13.1_
