@@ -347,7 +347,7 @@ stateDiagram-v2
 | 15.4 | 友達プロフィールに許可を置かない | FriendProfileView（AppView） | — | — |
 | 15.5 | ヒントから作成画面を開く | HomeInviteSelection、AppFeature、InvitationComposerFeature | `inviteHintSelected`、`InvitationStart.home` | 誘うカードのフロー |
 | 16.1–16.6 | 最初の友達のシート | FirstFriendMoment、FirstFriendSheet、AppFeature、FirstMatchRecord | `State.firstFriend`、`FirstFriendMoment.offer` | — |
-| 17.1–17.8 | 予定をカレンダーとほかのアプリへ渡す | PlanHandoffSection、CalendarEventEditor、HostingDetailView、InvitationReplyView、InvitationAcceptedView | `PlanHandoff` | — |
+| 17.1–17.10 | 予定をカレンダーとほかのアプリへ渡す | PlanHandoffSection、CalendarEventEditor、PlanCalendarFile、HostingDetailView、InvitationReplyView、InvitationAcceptedView | `PlanHandoff` | — |
 
 ## Components and Interfaces
 
@@ -645,12 +645,13 @@ struct PlansDashboard: Equatable {
 | Field | Detail |
 |-------|--------|
 | Intent | 参加OKがある予定を、カレンダーとほかのアプリへ渡す |
-| Requirements | 17.1–17.8 |
+| Requirements | 17.1–17.10 |
 
 - `PlanHandoff`（Hosting/Domain）は `Hosting` と現在時刻から作る値で、渡せる予定がなければ `nil` になる。時間の選び方（17.2〜17.4）、共有の文、Google カレンダーの URL を持ち、友達の名前を持たない。
 - `PlanHandoffSection` は `PlanHandoff` だけを受け取る View で、`HostingDetailView`、`InvitationReplyView`、`InvitationAcceptedView` が使う。サーバーとの通信と Reducer の状態を持たない。
 - iPhone のカレンダーへの追加は `EKEventEditViewController` を使う。iOS 17 以降はアプリの外で動くため、カレンダーの許可と Info.plist の説明文が要らない。LINE カレンダーは、利用者が LINE で端末のカレンダーとの連携をオンにしていれば、追加した予定を表示する。
 - Google カレンダーの作成画面の URL は広く使われているが、公式資料で仕様を確認できていない。標準の追加画面を主な方法とする。
+- ほかのカレンダーアプリへは、`PlanCalendarFile` が `PlanHandoff.calendarFile` の .ics（RFC 5545）を共有画面へ渡す。Outlook の作成画面の URL は iPhone で保存できないという報告があり、公式の仕様も見つからず、Yahoo!カレンダーは渡す方法を確認できなかったため、アプリごとの入口は置かない。同じ予定と分かるよう、UID はお誘いの ID から作る。
 
 #### InvitationComposerFeature
 

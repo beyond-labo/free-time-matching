@@ -97,4 +97,23 @@ struct PlanHandoffTests {
         #expect(query.contains("text=A%2BB%20%26%20C"))
         #expect(!query.contains("location="))
     }
+
+    @Test("ほかのカレンダー用のファイルは、時刻を UTC で書き、記号を崩さず、長い行を折り返す")
+    func calendarFile() throws {
+        let long = String(repeating: "あ", count: 40)
+        let plan = try #require(PlanHandoff(hosting(accepted: [range(0, 2)], mode: .offline, area: .shibuya, activity: "A,B;C\\" + long), now: start))
+        let file = plan.calendarFile(createdAt: start)
+        let lines = file.components(separatedBy: "\r\n")
+        #expect(lines.first == "BEGIN:VCALENDAR")
+        #expect(lines.suffix(3) == ["END:VEVENT", "END:VCALENDAR", ""])
+        #expect(lines.contains("DTSTART:20270102T110000Z"))
+        #expect(lines.contains("DTEND:20270102T130000Z"))
+        #expect(lines.contains("LOCATION:渋谷"))
+        #expect(lines.allSatisfy { $0.utf8.count <= 75 })
+        let unfolded = file.replacingOccurrences(of: "\r\n ", with: "")
+        #expect(unfolded.contains("SUMMARY:A\\,B\\;C\\\\" + long + "\r\n"))
+        #expect(unfolded.contains("\\n\(HimatchApp.displayName)で決めた予定"))
+        #expect(!file.contains("友達0"))
+        #expect(plan.calendarFile(createdAt: start) == file)
+    }
 }

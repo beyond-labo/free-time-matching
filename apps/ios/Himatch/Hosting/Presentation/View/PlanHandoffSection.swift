@@ -16,10 +16,13 @@ struct PlanHandoffSection: View {
                 Menu {
                     Button { editorPresented = true } label: { Label("iPhone のカレンダー", systemImage: "calendar") }
                     if let url = plan.googleCalendarURL {
-                        Button { openURL(url) } label: { Label("Google カレンダーを開く", systemImage: "arrow.up.right.square") }
+                        Button { openURL(url) } label: { Label("Google カレンダー", systemImage: "arrow.up.right.square") }
+                    }
+                    ShareLink(item: PlanCalendarFile(plan: plan), preview: SharePreview(plan.title)) {
+                        Label("ほかのカレンダーアプリ", systemImage: "square.and.arrow.up")
                     }
                 } label: {
-                    Label("カレンダーに追加", systemImage: "calendar.badge.plus")
+                    Label("カレンダーを開く", systemImage: "calendar.badge.plus")
                 }
                 .menuStyle(.button)
                 .buttonStyle(.himatchSecondary(tint: HimatchColor.plan))
@@ -29,8 +32,9 @@ struct PlanHandoffSection: View {
                 }
             }
             ShareLink(item: plan.shareMessage(calendar: calendar)) {
-                Label("LINE などで送る", systemImage: "square.and.arrow.up")
+                Label("送る", systemImage: "square.and.arrow.up")
             }
+            .accessibilityLabel("予定を送る")
             .buttonStyle(.himatchSecondary(tint: HimatchColor.plan))
             Text(hint)
                 .font(HimatchFont.caption).foregroundStyle(.secondary)
