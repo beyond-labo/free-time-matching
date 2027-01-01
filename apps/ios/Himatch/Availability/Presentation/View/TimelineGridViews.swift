@@ -589,7 +589,7 @@ struct TimelineBlockView: View {
         switch segment.item.kind {
         case .availability: HimatchColor.availability
         case .hosting: HimatchColor.hosting
-        case .plan: HimatchColor.plan
+        case .accepted, .plan: HimatchColor.plan
         }
     }
 
@@ -606,6 +606,7 @@ struct TimelineBlockView: View {
         switch segment.item.kind {
         case .availability: kind = "暇"
         case .hosting: kind = "お誘い中"
+        case .accepted: kind = "参加OKした時間"
         case .plan: kind = "確定した予定"
         }
         let saved = isRecentlySaved ? "、登録しました" : ""

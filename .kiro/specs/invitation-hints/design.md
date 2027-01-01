@@ -214,6 +214,12 @@ public.availability_meaning_acknowledge() returns jsonb   -- {"acknowledged": tr
 - `user_profiles.availability_visible_to_friends` は `not null default true` とし、既存の行も新しい行もオンで始める（10.4）。`public.availability_visibility_set(boolean)` が本人の値だけを変える。
 - `public.availability_sharing_acknowledge()` は、お知らせを閉じた時刻 `availability_sharing_acknowledged_at` を、空のときだけ埋める（10.3）。
 
+#### 参加OKした時間（`202701010001_promised_time_not_free.sql`、11）
+
+- `private.promised_times(uuid)` が、その人の約束の時間を multirange で返す。終わっていない `recruiting` のお誘いの `accepted` の招待から、主催者なら全員分、招待された人なら本人の分の `intervals` をまとめる。相手が退会手続き中の約束は数えない。クライアントの権限では呼べない。
+- `friend_availability()` は友達の暇から、`invitation_hints()` は双方の暇から、読むときに約束の時間を引く。`availability_slots` は書き換えない。取消と返事の変更で戻す行がなく、暇の削除の guard と、開始が過去の行を拒否する trigger（issue #88）にも触れない（11.2、11.4）。
+- iOS は `AppSnapshot.freeAvailability` で同じ計算をし、予定タブ、カレンダー画面、時間候補の表示に使う。暇の登録と統合の判定には、登録したままの `availability` を使う。約束で分かれた暇を削除したときは、見えている部分だけを区間削除する（11.3）。
+
 #### 意味づけの確認
 
 - `public.user_profiles.availability_meaning_acknowledged_at` は 2026-12-06 の意味づけの確認の記録。2026-12-31 から暇を見せる条件に使わない。列と API は旧版のアプリのために残す（6.4）。
@@ -345,15 +351,18 @@ enum InvitationHintPolicy {
 - Simulator: 誘うカードの「合いそう」、i ボタンのシート、VoiceOver の読み上げを確かめる。
 
 - 友達の暇: SQL（`friend_availability.test.sql`）で、確認なしで見えること、設定のオフ・ブロック（両向き）・退会手続き中・解除後・友達以外の除外、区間の統合、返す項目を確かめる。Rust で項目の限定と設定の入力、Swift Testing で候補・表示の判断、お知らせ、設定の保存と失敗を確かめる。
+- 参加OKした時間: SQL（`promised_time_not_free.test.sql`）で、主催者と参加OKした人の双方、一部と全部、複数人、返事待ち、返事の変更、取消、退会手続き中、暇の行が変わらないことを確かめる。Swift Testing（`PromisedTimeTests`）で、表示する暇、候補、分かれた暇の削除を確かめる。
 
 ## Security Considerations
 
+- 既知の限界: 同じお誘いを受けたほかの友達は、主催者の暇が減ったことから、だれかが参加OKしたと推測できる。だれかは分からず、別の約束の場合とも区別できない（11.5）。
 - 友達の暇は `invitation_hints` と `friend_availability` の中でだけ読み、クライアントの権限では直接読めない。後者は、見せる設定の承認済みの友達の区間だけを返す。
 - 既知の限界: 本人が自分の暇を出し入れすると、友達の暇を探れる。MVP では許容し、説明で隠さない（research.md）。
 - ヒント由来の記録は主催者のお誘いの列にだけあり、招待先と第三者の投影に含めない（5.3）。
 
 ## Migration Strategy
 
+- 参加OKした時間: migration（202701010001）は 202612310005 の後に当てる。応答の形は変わらず、Worker の変更はない。旧版の iOS でも友達に見える暇からは外れ、本人の画面には登録したままの暇が残る。
 - 友達の暇: migration（202612310005）→ Worker → iOS の順に出す。設定は最初からオンのため、旧版のアプリだけを使う人の暇も、配備した時点から新しい版を使う友達に見える。旧版にはお知らせと設定がない。
 - 適用順: notification（202612070001）→ backend-safety（202612070002）→ お誘いの origin（backend-hosting、202612070003）→ ヒント（202612070004）→ 自動提案の削除（202612070005）。Worker は notification の migration の後に新しい配送を、削除の migration の後に自動提案のない版を配備する。
 - iOS は、ヒントと通知と Safety の API が使える Backend に対して、自動提案のない版を出す。旧 TestFlight の版は、削除の後は自動提案の画面で「利用できません」になる（7.5）。

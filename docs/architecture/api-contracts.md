@@ -168,7 +168,7 @@ Availability の応答は `Cache-Control: private, no-store` とし、端末や�
 - `POST /v1/friend-availability/acknowledgement` ← `{}` → `{ acknowledged: true }`。本人が、暇が友達に見えるというお知らせを閉じたと記録する。何度呼んでも成功する。
 - `PUT /v1/friend-availability/visibility` ← `{ visible: boolean }` → `{ visible }`。本人の暇を友達に見せるかを変える。真偽値でない入力は `400 availability_visibility_invalid`。
 
-暇は最初から友達に見える。本人の `acknowledged` と `visible` は、友達の暇を返す条件にしない。友達が見せない設定、暇なし、退会手続き中、ブロック（どちら向きでも）の場合は、理由を区別せずその友達を含めない。旧版のアプリだけを使う人の暇も見える。エラー、`Cache-Control`、ログの扱いはヒントと同じ。
+暇は最初から友達に見える。本人の `acknowledged` と `visible` は、友達の暇を返す条件にしない。友達が見せない設定、暇なし、退会手続き中、ブロック（どちら向きでも）の場合は、理由を区別せずその友達を含めない。旧版のアプリだけを使う人の暇も見える。参加OKした時間は、主催者と参加OKした人の双方の暇から除いて返し、お誘いや返事の取消で戻る。ヒントの計算でも同じく除く。本人の `GET /v1/availability` は登録したままの暇を返す。エラー、`Cache-Control`、ログの扱いはヒントと同じ。
 
 ## 現在の配置
 

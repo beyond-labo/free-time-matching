@@ -80,7 +80,7 @@ struct HomeDashboard: Equatable {
     private static func availabilityCue(_ snapshot: AppSnapshot, hints: HintSnapshot?, now: Date) -> AvailabilityCue? {
         guard !snapshot.friends.isEmpty,
               InvitationHintPolicy.homeHints(hints, friends: snapshot.friends, now: now).isEmpty else { return nil }
-        guard snapshot.availability.contains(where: { $0.interval.end > now }) else { return .register }
+        guard snapshot.freeAvailability.contains(where: { $0.interval.end > now }) else { return .register }
         return hints != nil ? .noMatchYet : nil
     }
 
@@ -90,7 +90,7 @@ struct HomeDashboard: Equatable {
     ) -> [TimeCandidate] {
         TimeCandidatePolicy.candidates(
             now: now, calendar: calendar,
-            availability: snapshot.availability,
+            availability: snapshot.freeAvailability,
             activeHostingRanges: openInvitations(snapshot).map(\.candidateRange),
             hints: Array((
                 InvitationHintPolicy.timeCandidates(hints, selectedFriendIDs: selectedFriendIDs, now: now, calendar: calendar)
