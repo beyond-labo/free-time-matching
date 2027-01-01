@@ -1,7 +1,8 @@
 import ComposableArchitecture
 import SwiftUI
 
-/// The user's own invitation: participants, their times, when everyone can make it, and cancel (2.5, 6.3, 6.4, 8.2–8.4).
+/// The user's own invitation: participants, their times, when everyone can make it, taking the plan
+/// to a calendar or chat app, and cancel (2.5, 6.3, 6.4, 8.2–8.4, 17).
 /// The hosting is looked up from the snapshot on every render, so reloads and new 参加OK show up as they arrive.
 struct HostingDetailView: View {
     let hostingID: UUID
@@ -75,9 +76,8 @@ struct HostingDetailView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .himatchCard(tint: participants.isEmpty ? nil : HimatchColor.plan)
 
-            if !participants.isEmpty {
-                InfoRow(icon: "bubble.left.and.bubble.right", title: "あとはいつもの連絡手段で", detail: "場所や集合のことは、LINE など普段の連絡手段で相談してください。", tint: HimatchColor.plan)
-                    .himatchCard()
+            if let plan = PlanHandoff(hosting, now: now) {
+                PlanHandoffSection(plan: plan)
             }
 
             if isOpen {

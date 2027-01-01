@@ -332,7 +332,7 @@ stateDiagram-v2
 | 7.10 | 返事の失敗 | InvitationReplyFeature | `.submissionFailed` | — |
 | 7.12 | 参加OKの送信結果 | InvitationAcceptedView、AppFeature | `State.acceptedInvitation` | — |
 | 8.1 | 新着の一時表示と件数 | ParticipationNoticeDetector、ParticipationNoticeBanner | `newNotices` | 誘うカードのフロー |
-| 8.2–8.5 | 人数・参加者・全員そろう時間・案内 | HomeSectionViews、HostingDetailView、HostingPolicy | `everyoneAvailable` | — |
+| 8.2–8.5 | 人数・参加者・全員そろう時間・予定の持ち出し | HomeSectionViews、HostingDetailView、HostingPolicy | `everyoneAvailable` | — |
 | 9.1–9.3 | 用語とタイムゾーン | 文言変更の対象ファイル、HostingMode.displayName | — | — |
 | 10.1–10.4 | DEBUG デモ | DemoScenarioClient、HimatchPrototypeScenario、AppFeature | `DemoScenarioClient` | — |
 | 10.7 | デモのヒントから参加OKまで | DemoScenarioClient、HimatchPrototypeScenario（ヒントの処理は invitation-hints 9）、MatchHintSection | `DemoScenarioClient.hints`、`simulateAcceptance` | 誘うカードのフロー |
@@ -347,6 +347,7 @@ stateDiagram-v2
 | 15.4 | 友達プロフィールに許可を置かない | FriendProfileView（AppView） | — | — |
 | 15.5 | ヒントから作成画面を開く | HomeInviteSelection、AppFeature、InvitationComposerFeature | `inviteHintSelected`、`InvitationStart.home` | 誘うカードのフロー |
 | 16.1–16.6 | 最初の友達のシート | FirstFriendMoment、FirstFriendSheet、AppFeature、FirstMatchRecord | `State.firstFriend`、`FirstFriendMoment.offer` | — |
+| 17.1–17.8 | 予定をカレンダーとほかのアプリへ渡す | PlanHandoffSection、CalendarEventEditor、HostingDetailView、InvitationReplyView、InvitationAcceptedView | `PlanHandoff` | — |
 
 ## Components and Interfaces
 
@@ -632,12 +633,24 @@ struct PlansDashboard: Equatable {
 | Field | Detail |
 |-------|--------|
 | Intent | 自分のお誘いの詳細と取消 |
-| Requirements | 2.5, 6.3, 6.4, 8.2–8.4 |
+| Requirements | 2.5, 6.3, 6.4, 8.2–8.4, 17 |
 
 - `AppFeature.State.hostingDetailID: UUID?` を `showHostingDetail(UUID?)` で設定し、ホームと予定タブの NavigationStack が `navigationDestination` で開く。表示する `Hosting` は毎回 snapshot から引くため、再取得や参加OKの到着がそのまま反映される。
-- 内容は従来の `MyInvitationCard`：日時と内容、返事待ちまたは参加OKの人数、候補時間の帯と参加時間の重ね表示、各参加者の名前と時間、全員そろう時間、いつもの連絡手段の案内、取消（確認ダイアログ）。
+- 内容は従来の `MyInvitationCard`：日時と内容、返事待ちまたは参加OKの人数、候補時間の帯と参加時間の重ね表示、各参加者の名前と時間、全員そろう時間、予定の持ち出し（`PlanHandoffSection`）、取消（確認ダイアログ）。
 - 取消の成功で詳細を閉じる。対象のお誘いが snapshot から消えた・募集中でなくなったときは状態を文で示し、取消を出さない。
 - plan-confirmation はこの画面に「予定を決める」を加える。
+
+#### PlanHandoff / PlanHandoffSection
+
+| Field | Detail |
+|-------|--------|
+| Intent | 参加OKがある予定を、カレンダーとほかのアプリへ渡す |
+| Requirements | 17.1–17.8 |
+
+- `PlanHandoff`（Hosting/Domain）は `Hosting` と現在時刻から作る値で、渡せる予定がなければ `nil` になる。時間の選び方（17.2〜17.4）、共有の文、Google カレンダーの URL を持ち、友達の名前を持たない。
+- `PlanHandoffSection` は `PlanHandoff` だけを受け取る View で、`HostingDetailView`、`InvitationReplyView`、`InvitationAcceptedView` が使う。サーバーとの通信と Reducer の状態を持たない。
+- iPhone のカレンダーへの追加は `EKEventEditViewController` を使う。iOS 17 以降はアプリの外で動くため、カレンダーの許可と Info.plist の説明文が要らない。LINE カレンダーは、利用者が LINE で端末のカレンダーとの連携をオンにしていれば、追加した予定を表示する。
+- Google カレンダーの作成画面の URL は広く使われているが、公式資料で仕様を確認できていない。標準の追加画面を主な方法とする。
 
 #### InvitationComposerFeature
 
