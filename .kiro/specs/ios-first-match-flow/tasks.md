@@ -349,3 +349,8 @@ kiro:
   - _Boundary: HomeView, HomeSectionViews, InvitationComposerView_
   - _Depends: 12.12_
   - 完了（2026-12-31）: iPhone 18 Pro / iOS 27.2 の Simulator のデモで、時間・ヒントの選択と選び直し、日本語入力中の選択肢とスクロール位置、最大の文字サイズの会い方を確かめた。「ほかの日時」を選んだ後の動きと実機は未確認。
+- [ ] 12.15 参加OKの後に、予定をカレンダーと LINE などへ持ち出せるようにする（[issue #94](https://github.com/beyond-labo/free-time-matching/issues/94)）
+  - `PlanHandoff` と `PlanHandoffSection`、`CalendarEventEditor` を加え、お誘いの詳細の「あとはいつもの連絡手段で」を置き換え、参加OKした返事画面にも出す。
+  - 完了条件：Domain のテストが通り、Simulator で標準の追加画面への入力済みの表示と共有シートを確認し、実機で標準・Google・LINE の各カレンダーと LINE のトークに出ることを確かめる。
+  - _Requirements: 8.4, 16.1, 16.2, 16.3, 16.4, 16.5, 16.6, 16.7, 16.8_
+  - _Boundary: PlanHandoff, PlanHandoffSection, CalendarEventEditor, HostingDetailView, InvitationReplyView_
