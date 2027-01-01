@@ -294,7 +294,7 @@ enum InvitationHintPolicy {
 
 #### 意味づけの説明（6）
 
-- `InfoButton`（DesignSystem）: `info.circle` のアイコン、44×44pt の領域、`accessibilityLabel` は「説明」。押すと、ボタンの近くに内容の大きさの小さなポップオーバー（iPhone でも `presentationCompactAdaptation(.popover)` で下からのシートにしない）を出し、見出しと行を並べる。
+- `InfoButton`（DesignSystem）: `info.circle` のアイコン、44×44pt の領域、`accessibilityLabel` は「説明」。押すと、ボタンの近くに内容の大きさの小さなポップオーバー（iPhone でも `presentationCompactAdaptation(.popover)` で下からのシートにしない）を出し、見出しと行を並べる。 置ける高さに説明が収まらないときは、切らずにスクロールできるようにする。
 - `AvailabilityMeaning`: 要件 10.2 の内容と、お誘いで伝わる内容の8行。
 - 置き場所（6.1）
   - 登録前の説明: 「登録した暇の日時は、友達に見えます」の一文と i ボタン。

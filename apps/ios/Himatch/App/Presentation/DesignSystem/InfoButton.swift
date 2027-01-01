@@ -32,7 +32,23 @@ struct InfoPopover: View {
     let title: String
     let lines: [String]
 
+    @State private var contentHeight: CGFloat?
+
+    /// The window takes the height of its lines. Where the system has less room above or below the
+    /// button, the lines scroll instead of being cut off.
     var body: some View {
+        ScrollView {
+            content
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollIndicatorsFlash(onAppear: true)
+        .frame(width: 300)
+        .frame(idealHeight: contentHeight, maxHeight: contentHeight)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: HimatchSpacing.xs) {
             Text(title)
                 .font(.subheadline.weight(.semibold))
@@ -52,8 +68,6 @@ struct InfoPopover: View {
         }
         .padding(HimatchSpacing.m)
         .frame(width: 300, alignment: .leading)
-        // The window takes the height of its lines; the system places it above or below the button.
         .fixedSize(horizontal: false, vertical: true)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 }
