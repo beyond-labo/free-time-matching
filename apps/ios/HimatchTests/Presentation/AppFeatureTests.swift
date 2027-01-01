@@ -99,6 +99,7 @@ struct AppFeatureTests {
         await store.receive(\.friendshipsLoaded) {
             $0.snapshot?.apply(friendship)
             $0.hasLoadedFriendships = true
+            $0.firstMatchRecord.awaitingFirstFriend = true
             $0.isFriendshipLoading = false
         }
         #expect(store.state.isLoading == false)
@@ -669,6 +670,8 @@ struct AppFeatureTests {
 
         await store.send(.homeTimeline(.delegate(.subtractAvailability(selected, UUID(8))))) {
             $0.alertMessage = "お誘い中の時間は削除できません。ホームでお誘いを取り消してから、もう一度削除してください。"
+            // An account seen without a friend waits for its first one (16.1).
+            $0.firstMatchRecord.awaitingFirstFriend = true
         }
         await store.receive(\.showInbox) { $0.inboxPresented = true }
     }
