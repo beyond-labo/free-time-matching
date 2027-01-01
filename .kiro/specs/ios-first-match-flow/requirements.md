@@ -34,6 +34,9 @@ sources:
   - id: user-first-value
     resource: conversation://2027-01-01/first-experience-value
     title: 初回の体験が成立するまでにアプリの良さを実感させる依頼（issue 90〜93）
+  - id: user-external-tools
+    resource: https://github.com/beyond-labo/free-time-matching/issues/94
+    title: 決まった予定をカレンダーと LINE などへ持ち出せるようにする issue（2027-01-01 のフィードバック）
 kiro:
   depends_on:
     - .kiro/steering/product.md
@@ -156,7 +159,7 @@ kiro:
 1. When 最新状態の取得で前回の表示以降の参加OKを検出した, the iOS app shall アプリ内で参加した友達の名前と時間を一時的に表示し、お知らせの件数に加える
 2. The iOS app shall ホームのお誘い中の行に参加OKの人数を表示し、お誘いの詳細に各参加者の名前と参加できる時間、候補時間の帯に重ねた参加時間を表示する
 3. When 参加OKが2人以上ある, the iOS app shall 全員の参加時間と候補が重なる時間を「全員そろう時間」として表示し、重ならない場合は表示しない
-4. The iOS app shall 参加OKがある自分のお誘いの詳細に、場所や集合はいつもの連絡手段で相談するよう案内し、予定の確定操作を表示しない
+4. The iOS app shall 参加OKがある自分のお誘いの詳細に、予定をカレンダーと連絡手段へ持ち出す操作（Requirement 17）を表示し、予定の確定操作を表示しない
 5. The iOS app shall 参加者が時間を変更または参加OKを取り消したとき、次の最新状態の取得で表示を更新する
 
 ### Requirement 9: 画面上の用語
@@ -226,6 +229,20 @@ kiro:
 6. The iOS app shall 以前から友達がいるアカウント、2人目以降の友達では、このシートを表示しない。友達が0人に戻った後の次の友達では再び表示する
 
 [^user-first-value]: 2027-01-01 の依頼。「『暇の共有』しかできず、LINE や外部ツールで十分。メリットを初回の体験成立から実感させないとダメ」というフィードバックへの対応。[issue #90](https://github.com/beyond-labo/free-time-matching/issues/90)、[#91](https://github.com/beyond-labo/free-time-matching/issues/91)、[#92](https://github.com/beyond-labo/free-time-matching/issues/92)、[#93](https://github.com/beyond-labo/free-time-matching/issues/93)。
+
+### Requirement 17: 決まった予定をほかのアプリへ持ち出す
+**Objective:** As a 参加OKを受け取った、または返した利用者, I want 予定をふだん使うカレンダーと連絡手段へそのまま移したい, so that 日時を打ち直さず、約束を忘れない[^user-external-tools]
+#### Acceptance Criteria
+1. While 募集中で終了前のお誘いに参加OKがある, the iOS app shall 自分のお誘いの詳細に、カレンダーへの追加と、ほかのアプリへの共有の操作を表示する
+2. While 届いたお誘いに自分が参加OKしていて、その時間が終了前である, the iOS app shall 返事画面と、参加OKの送信が成功した画面（7.12）に同じ操作を表示し、自分が参加OKした時間を渡す
+3. The iOS app shall 主催者が渡す時間を、参加OKが1人ならその人の時間、2人以上なら全員そろう時間とする
+4. If 参加OKが2人以上で全員そろう時間がない, the iOS app shall カレンダーへの追加を表示せず、候補時間を「時間はこれから相談」と示した共有だけを提供する
+5. When iPhone のカレンダーへの追加を選んだ, the iOS app shall 内容、日時、決まっているエリア、会い方を入力済みにした標準の追加画面を開き、カレンダーの許可を求めず、既存の予定を読み取らない
+6. When Google カレンダーを選んだ, the iOS app shall 同じ内容を入力済みにした Google カレンダーの作成画面を開く
+7. The iOS app shall カレンダーと共有の文に、友達の名前を自動で入れない。共有の文の日付は「今夜」などの相対表現を使わず月日で書く
+8. The iOS app shall 追加した予定が、アイマノでの変更や取り消しでは変わらないことを操作の近くに示す
+
+[^user-external-tools]: 2027-01-01 のフィードバック「外部ツールとの連携を入れたい。まずは、外部のツール（Google カレンダー・LINE カレンダーなど）の導入、共有など」への対応。LINE カレンダーは端末の標準カレンダーとの連携で表示される。
 [^user-free-activity]: 2026-12-31 の依頼。TestFlight 版への「誘うまでの導線と成功率が悪そう。遊ぶ内容を自由に決めたい」というフィードバックへの対応。
 [^issue-35]: 2026-12-25 にユーザーが着手を許可した issue #35。
 [^user-first-match]: 2026-11-08 の依頼。体験の軸は現行仕様のまま画面と動線を洗練し、動線プロトタイプ → 仕様 → 実装の順で進め、壊れているデモは改善と一緒に直す、と決定した。

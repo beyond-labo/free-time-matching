@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Who and when, right after the user sent 参加OK (7.12).
+/// Who and when, right after the user sent 参加OK, with the plan ready to take along (7.12, 17.2).
 struct InvitationAcceptedView: View {
     let invitation: Hosting
     let now: Date
@@ -38,6 +38,10 @@ struct InvitationAcceptedView: View {
                         }
                     }
                     .himatchCard()
+
+                    if let plan = PlanHandoff(invitation, now: now) {
+                        PlanHandoffSection(plan: plan)
+                    }
 
                     InfoRow(
                         icon: "calendar.badge.checkmark",
