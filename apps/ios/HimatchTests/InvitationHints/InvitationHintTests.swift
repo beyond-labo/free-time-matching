@@ -159,9 +159,9 @@ private func hintSession(_ handler: @escaping @Sendable (URLRequest, Data?) thro
 
 @Suite("Availability meaning")
 struct AvailabilityMeaningTests {
-    @Test("説明は一文と8行で、アプリの文字列に「非公開」が残らない")
+    @Test("説明は一文と9行で、アプリの文字列に「非公開」が残らない")
     func noPrivateWording() throws {
-        #expect(AvailabilityMeaning.lines.count == 8)
+        #expect(AvailabilityMeaning.lines.count == 9)
         #expect(!AvailabilityMeaning.line.contains("非公開"))
         // Scan the app's Swift sources: every string literal shown to people lives there.
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -267,6 +267,37 @@ struct InvitationHintFeatureTests {
         await store.receive(\.loaded) { $0.snapshot = nil }
         await store.send(.loaded(HintSnapshot(acknowledged: true, hints: []), owner: "user-1", revision: 2))
         await store.send(.loaded(HintSnapshot(acknowledged: true, hints: []), owner: "user-2", revision: 3))
+    }
+
+    @Test("取り直しは前の取得を取り消さず、後から届いた古い結果を捨てる")
+    func refreshDoesNotCancelTheOther() async {
+        // Two loads may begin in either order. If one cancelled the other, the newest could be lost for good.
+        let old = HintSnapshot(acknowledged: true, hints: [])
+        let new = HintSnapshot(acknowledged: true, hints: [hint(1, startHours: 4)])
+        let calls = LockIsolated(0)
+        let firstWasCancelled = LockIsolated<Bool?>(nil)
+        let (started, startedContinuation) = AsyncStream<Void>.makeStream()
+        let (gate, gateContinuation) = AsyncStream<Void>.makeStream()
+        let store = TestStore(initialState: InvitationHintFeature.State(ownerID: "user-1")) {
+            InvitationHintFeature()
+        } withDependencies: {
+            $0.invitationHintEffects.load = { _ in
+                let call = calls.withValue { $0 += 1; return $0 }
+                guard call == 1 else { return new }
+                startedContinuation.finish()
+                for await _ in gate {}
+                firstWasCancelled.setValue(Task.isCancelled)
+                return old
+            }
+        }
+        await store.send(.refresh) { $0.revision = 1 }
+        for await _ in started {}
+        await store.send(.refresh) { $0.revision = 2 }
+        await store.receive(\.loaded) { $0.snapshot = new }
+        gateContinuation.finish()
+        await store.receive(\.loaded)
+        #expect(firstWasCancelled.value == false)
+        #expect(store.state.snapshot == new)
     }
 }
 
@@ -533,6 +564,11 @@ struct DemoHintTests {
         await store.send(.demoAcceptanceTapped(created.id))
         await store.receive(\.snapshotMutationCompleted)
         #expect(store.state.snapshot?.hostings.first { $0.id == created.id }?.participants.count == 1)
+        // The accepted time is free for neither side any more (11.1, 11.2).
+        let accepted = try #require(store.state.snapshot?.promisedTimes.first)
+        let after = await scenario.hintSnapshot()
+        #expect(!after.hints.contains { $0.range.overlaps(accepted) })
+        #expect(after.friendTimes[created.friends[0].id]?.contains { $0.overlaps(accepted) } != true)
     }
 }
 

@@ -56,16 +56,21 @@ actor HimatchPrototypeScenario {
 
     /// Mirrors `public.invitation_hints()`: per friend, the earliest overlap of at least an hour with the
     /// user's free time in the next 14 days, cut at 24 hours, skipping times with a recruiting invitation
-    /// between the two.
+    /// between the two. Time with a 参加OK is free for neither side.
     func hintSnapshot() -> HintSnapshot {
         let now = clock()
         let windowStart = Date(timeIntervalSinceReferenceDate: (now.timeIntervalSinceReferenceDate / 900).rounded(.up) * 900)
         let windowEnd = now.addingTimeInterval(14 * 24 * 60 * 60)
         let hour: TimeInterval = 60 * 60
+        let mineFree = state.freeAvailability
+        let friendFree = Dictionary(uniqueKeysWithValues: state.friends.map { friend in
+            let promised = promisedTimes(of: friend.id)
+            return (friend.id, (friendAvailability[friend.id] ?? []).flatMap { PromisedTimePolicy.subtract(promised, from: $0) })
+        })
         let hints = state.friends.compactMap { friend -> InvitationHint? in
             let busy = recruitingRanges(with: friend.id)
-            let overlaps = state.availability.flatMap { mine in
-                (friendAvailability[friend.id] ?? []).compactMap { theirs -> TimeIntervalRange? in
+            let overlaps = mineFree.flatMap { mine in
+                (friendFree[friend.id] ?? []).compactMap { theirs -> TimeIntervalRange? in
                     let lower = max(mine.interval.start, theirs.start, windowStart)
                     let upper = min(mine.interval.end, theirs.end, windowEnd)
                     guard upper.timeIntervalSince(lower) >= hour else { return nil }
@@ -77,11 +82,17 @@ actor HimatchPrototypeScenario {
                 .min(by: { $0.start < $1.start }) else { return nil }
             return InvitationHint(friendID: friend.id, nickname: friend.displayName, iconKey: friend.icon, range: earliest)
         }
-        let friendTimes = friendAvailability.filter { id, _ in state.friends.contains { $0.id == id } }
         return HintSnapshot(
             acknowledged: true, hints: hints.sorted { $0.range.start < $1.range.start },
-            friendTimes: friendTimes, visibleToFriends: availabilityVisible
+            friendTimes: friendFree.filter { !$0.value.isEmpty }, visibleToFriends: availabilityVisible
         )
+    }
+
+    /// What the friend accepted in the user's invitations, and what the user accepted in the friend's.
+    private func promisedTimes(of friendID: UUID) -> [TimeIntervalRange] {
+        let hosted = state.hostings.filter { $0.status == .recruiting }
+            .flatMap(\.participants).filter { $0.friend.id == friendID }.flatMap(\.approvedIntervals)
+        return hosted + state.acceptedInvitations.filter { $0.host?.id == friendID }.flatMap { $0.myInvitation?.intervals ?? [] }
     }
 
     private func recruitingRanges(with friendID: UUID) -> [TimeIntervalRange] {

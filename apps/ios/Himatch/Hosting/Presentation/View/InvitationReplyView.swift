@@ -16,6 +16,9 @@ struct InvitationReplyView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: HimatchSpacing.l) {
                     header
+                    if let plan = PlanHandoff(invitation, now: store.now) {
+                        PlanHandoffSection(plan: plan)
+                    }
                     if store.canRespond {
                         choices
                         if let range = store.selectedRange {

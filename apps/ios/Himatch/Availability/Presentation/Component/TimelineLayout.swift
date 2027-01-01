@@ -6,6 +6,8 @@ struct HomeScheduleItem: Equatable, Identifiable, Sendable {
     enum Kind: Equatable, Sendable {
         case availability(AvailabilityVisibility)
         case hosting
+        /// Time the user accepted in a friend's invitation.
+        case accepted
         case plan
     }
 

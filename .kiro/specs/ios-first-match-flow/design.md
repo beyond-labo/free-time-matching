@@ -311,6 +311,8 @@ stateDiagram-v2
 | 2.8 | 引き下げ更新（ヒントを含む） | HomeView、PlansView、AppFeature | `homeRefreshed` | — |
 | 2.9, 15.2 | ヒントを誘うカードの外に出さない | HomeDashboard、PlansDashboard、InboxView、SettingsView、FriendProfileView | — | — |
 | 3.1–3.3 | 友達がいないときの案内と待機 | HomeDashboard、HomeSectionViews、FirstMatchLocalStore | `Section.connectFriends(codeShared:)` | 区分の切り替わり |
+| 3.6, 3.7 | 承認待ちの相手と、待つ間の暇の登録 | HomeDashboard、HomeSectionViews | `connectFriends(codeShared:requested:)`、`AvailabilityCue` | 区分の切り替わり |
+| 3.8 | 招待の文 | InviteLink（ios-friendship） | `shareMessage` | — |
 | 3.4 | 進み具合の案内を出さない | HomeDashboard | — | 区分の切り替わり |
 | 3.5 | 友達の暇登録状況・配信人数・未回答者を出さない | HomeDashboard | — | — |
 | 4.1, 4.6 | 友達の選択と不足項目 | HomeInviteSelection、HomeSectionViews | `inviteFriendToggled`、`missingItem` | 誘うカードのフロー |
@@ -328,8 +330,9 @@ stateDiagram-v2
 | 7.2–7.7 | 選択肢と1回の送信 | ReplyChoicePolicy、InvitationReplyFeature | `ReplyChoicePolicy.choices`、delegate `.submit` | — |
 | 7.8, 7.9 | 返事したお誘いの変更・終了状態 | PlansDashboard、PlansView、InvitationReplyFeature | 既存 `openReply`、`respondToInvitation` | — |
 | 7.10 | 返事の失敗 | InvitationReplyFeature | `.submissionFailed` | — |
+| 7.12 | 参加OKの送信結果 | InvitationAcceptedView、AppFeature | `State.acceptedInvitation` | — |
 | 8.1 | 新着の一時表示と件数 | ParticipationNoticeDetector、ParticipationNoticeBanner | `newNotices` | 誘うカードのフロー |
-| 8.2–8.5 | 人数・参加者・全員そろう時間・案内 | HomeSectionViews、HostingDetailView、HostingPolicy | `everyoneAvailable` | — |
+| 8.2–8.5 | 人数・参加者・全員そろう時間・予定の持ち出し | HomeSectionViews、HostingDetailView、HostingPolicy | `everyoneAvailable` | — |
 | 9.1–9.3 | 用語とタイムゾーン | 文言変更の対象ファイル、HostingMode.displayName | — | — |
 | 10.1–10.4 | DEBUG デモ | DemoScenarioClient、HimatchPrototypeScenario、AppFeature | `DemoScenarioClient` | — |
 | 10.7 | デモのヒントから参加OKまで | DemoScenarioClient、HimatchPrototypeScenario（ヒントの処理は invitation-hints 9）、MatchHintSection | `DemoScenarioClient.hints`、`simulateAcceptance` | 誘うカードのフロー |
@@ -343,6 +346,8 @@ stateDiagram-v2
 | 15.6 | 通知を勧めるカード | HomeView、NotificationPromptCard（notification） | `State.notificationPrompt` | — |
 | 15.4 | 友達プロフィールに許可を置かない | FriendProfileView（AppView） | — | — |
 | 15.5 | ヒントから作成画面を開く | HomeInviteSelection、AppFeature、InvitationComposerFeature | `inviteHintSelected`、`InvitationStart.home` | 誘うカードのフロー |
+| 16.1–16.6 | 最初の友達のシート | FirstFriendMoment、FirstFriendSheet、AppFeature、FirstMatchRecord | `State.firstFriend`、`FirstFriendMoment.offer` | — |
+| 17.1–17.8 | 予定をカレンダーとほかのアプリへ渡す | PlanHandoffSection、CalendarEventEditor、HostingDetailView、InvitationReplyView、InvitationAcceptedView | `PlanHandoff` | — |
 
 ## Components and Interfaces
 
@@ -475,6 +480,7 @@ struct FirstMatchRecord: Equatable, Codable, Sendable {
     var seenParticipationKeys: Set<String> = []
     var notificationPromptDeclined = false
     var notificationIntroShown = false
+    var awaitingFirstFriend = false           // 友達0人を確認済み。次の友達が最初の友達（16.1）
 }
 
 struct LastMeeting: Equatable, Codable, Sendable {
@@ -514,10 +520,10 @@ struct HomeDashboard: Equatable {
     enum Section: Equatable {
         case todo([TodoItem])
         case invite(matchHints: [InvitationHint], candidates: [TimeCandidate])
-        case connectFriends(codeShared: Bool)
+        case connectFriends(codeShared: Bool, requested: [FriendProfile] = [])
         case openInvitations([Hosting])
     }
-    enum AvailabilityCue: Equatable { case register, noMatchYet }
+    enum AvailabilityCue: Equatable { case register, noMatchYet, registerWhileWaiting, readyWhileWaiting }
     var sections: [Section]
     var noticeCount: Int
     var availabilityCue: AvailabilityCue?     // 「合いそう」の代わりに出す案内
@@ -538,7 +544,8 @@ struct HomeDashboard: Equatable {
 - plan-confirmation は `TodoItem` に「予定を決める」を、`Section` に決まった予定を追加する。この仕様では作らない（Out of Boundary）。
 - 友達0人なら `connectFriends(codeShared: record.inviteCodeShared && 届いた申請がない)`、1人以上なら `invite(matchHints:candidates:)`（3.1〜3.3）。候補は `TimeCandidatePolicy.candidates` に、自分の募集中のお誘いの候補範囲を `activeHostingRanges` として、`InvitationHintPolicy.timeCandidates(hints, selectedFriendIDs:, now:)` を `hints` として渡す。
 - `matchHints` は `InvitationHintPolicy.homeHints(hints, friends:, now:)` の結果をそのまま入れる。件数・並び・除外の規則は invitation-hints が持つ（15.1）。空なら View は「合いそう」を出さない。ヒントは `invite` の中だけに入れ、`todo`・`openInvitations`・`PlansDashboard` には入れない（2.9、15.2）。
-- `availabilityCue` は、友達が1人以上で `matchHints` が空のときだけ決める。今後の暇がなければ `register`（一文と「暇を登録」。既存の `registerAvailabilityTapped` を送る）、暇があり、確認済みの利用者のヒントの取得が成功して0件なら `noMatchYet`（一文だけ）。ヒントの未取得・失敗では `noMatchYet` を出さない（4.10、4.11）。
+- `requested` は自分が送った申請の相手（3.6）。友達0人で、共有後の待機中か送った申請があるときの `availabilityCue` は、今後の暇がなければ `registerWhileWaiting`、あれば `readyWhileWaiting`（3.7）。
+- 友達がいるときの `availabilityCue` は、友達が1人以上で `matchHints` が空のときだけ決める。今後の暇がなければ `register`（一文と「暇を登録」。既存の `registerAvailabilityTapped` を送る）、暇があり、確認済みの利用者のヒントの取得が成功して0件なら `noMatchYet`（一文だけ）。ヒントの未取得・失敗では `noMatchYet` を出さない（4.10、4.11）。
 - `availabilityKnown` は `AppFeature.State.hasLoadedAvailability`。最初の取得の成功で真、アカウントの境界で偽に戻す。新規登録の直後（`profileSaved`）にも自分の暇とヒントを取得する。再取得のたびに案内が消えて表示が動かないよう、`isAvailabilityLoading` は使わない。
 - `openInvitations` は自分が主催の募集中のお誘いを候補開始の順に並べる（2.5）。
 - `noticeCount` = 受信申請数 + 未回答の募集中お誘い数 + 未読の参加OK数（2.6）。ヒントは数えない（invitation-hints 4.5）。
@@ -626,12 +633,24 @@ struct PlansDashboard: Equatable {
 | Field | Detail |
 |-------|--------|
 | Intent | 自分のお誘いの詳細と取消 |
-| Requirements | 2.5, 6.3, 6.4, 8.2–8.4 |
+| Requirements | 2.5, 6.3, 6.4, 8.2–8.4, 17 |
 
 - `AppFeature.State.hostingDetailID: UUID?` を `showHostingDetail(UUID?)` で設定し、ホームと予定タブの NavigationStack が `navigationDestination` で開く。表示する `Hosting` は毎回 snapshot から引くため、再取得や参加OKの到着がそのまま反映される。
-- 内容は従来の `MyInvitationCard`：日時と内容、返事待ちまたは参加OKの人数、候補時間の帯と参加時間の重ね表示、各参加者の名前と時間、全員そろう時間、いつもの連絡手段の案内、取消（確認ダイアログ）。
+- 内容は従来の `MyInvitationCard`：日時と内容、返事待ちまたは参加OKの人数、候補時間の帯と参加時間の重ね表示、各参加者の名前と時間、全員そろう時間、予定の持ち出し（`PlanHandoffSection`）、取消（確認ダイアログ）。
 - 取消の成功で詳細を閉じる。対象のお誘いが snapshot から消えた・募集中でなくなったときは状態を文で示し、取消を出さない。
 - plan-confirmation はこの画面に「予定を決める」を加える。
+
+#### PlanHandoff / PlanHandoffSection
+
+| Field | Detail |
+|-------|--------|
+| Intent | 参加OKがある予定を、カレンダーとほかのアプリへ渡す |
+| Requirements | 17.1–17.8 |
+
+- `PlanHandoff`（Hosting/Domain）は `Hosting` と現在時刻から作る値で、渡せる予定がなければ `nil` になる。時間の選び方（17.2〜17.4）、共有の文、Google カレンダーの URL を持ち、友達の名前を持たない。
+- `PlanHandoffSection` は `PlanHandoff` だけを受け取る View で、`HostingDetailView`、`InvitationReplyView`、`InvitationAcceptedView` が使う。サーバーとの通信と Reducer の状態を持たない。
+- iPhone のカレンダーへの追加は `EKEventEditViewController` を使う。iOS 17 以降はアプリの外で動くため、カレンダーの許可と Info.plist の説明文が要らない。LINE カレンダーは、利用者が LINE で端末のカレンダーとの連携をオンにしていれば、追加した予定を表示する。
+- Google カレンダーの作成画面の URL は広く使われているが、公式資料で仕様を確認できていない。標準の追加画面を主な方法とする。
 
 #### InvitationComposerFeature
 
@@ -776,14 +795,19 @@ struct DemoScenarioClient: Sendable {
 #### ProposalPermissionPickerFeature
 削除（2026-12-06）。Requirement 14 の削除に伴い、選択画面・設定シートの自動提案の区分・友達プロフィールの行はなくなった。削除は [invitation-hints](../invitation-hints/design.md)「自動提案の削除（iOS、7.1）」が行う。
 
+#### 最初の友達のシート（AppFeature、FirstFriendMoment）
+- main のどの Action の後でも `evaluateFirstFriend` を動かす。友達の取得が1度でも成功して（`hasLoadedFriendships`、デモは常に真）0人なら `FirstMatchRecord.awaitingFirstFriend` を真で保存し、真のまま友達がいれば偽に戻して `FirstFriendMoment` を作る。これで、承認した側、申請した側、閉じている間の承認を同じ経路で扱う（16.1、16.6）。
+- 段階は `waitingForHints` → `ready` → `scheduled` → `presented`。ヒントは友達になった後に始めた取得の結果（`hintRevision` より新しい revision）だけを待ち、失敗でも進む。ほかのシート（`isPresentingUserSheet`）か通知のモーダルがあれば `ready` で待ち、閉じる動きが終わるよう 450 ミリ秒後に出す（16.5）。通知のモーダルも、このシートを `isPresentingOverMain` に含めて待つ。
+- 内容は純粋関数 `FirstFriendMoment.offer` が `overlap`、`friendTimes`、`register`、`chooseTime` の順に1つ決める（16.2、16.3）。誘えない時間（残り1時間未満、14日より先）は `InvitationHintPolicy.candidate` で除く。
+
 #### アカウント境界（AppFeature）
-- `resetAccountScopedState` は、作成・返事・暇の編集画面、送信結果、参加OKのバナーと表示済みキー、操作IDの対応表、カレンダー・お知らせ・友達追加の表示、時間軸の選択に加え、`homeInvite`（ヒントから選んだ状態を含む）、`hostingDetailID`、`settingsPresented`、ヒントの状態を消し、`hostingRevision` と `availabilityRevision` を進め、タブをホームに戻す。別アカウントへの切替、サインアウト、セッション失効、削除の受付、デモ開始で呼ぶ（12.1）。前のアカウントのヒントの応答を捨てる規則は invitation-hints と ios-app-integration の取得の規則に従う。
+- `resetAccountScopedState` は、作成・返事・暇の編集画面、送信結果、参加OKのバナーと表示済みキー、操作IDの対応表、カレンダー・お知らせ・友達追加の表示、時間軸の選択、`acceptedInvitation`、`firstFriend` に加え、`homeInvite`（ヒントから選んだ状態を含む）、`hostingDetailID`、`settingsPresented`、ヒントの状態を消し、`hostingRevision` と `availabilityRevision` を進め、タブをホームに戻す。別アカウントへの切替、サインアウト、セッション失効、削除の受付、デモ開始で呼ぶ（12.1）。前のアカウントのヒントの応答を捨てる規則は invitation-hints と ios-app-integration の取得の規則に従う。
 - お誘いの作成・返事・取消の Effect は開始時の `accountKey`（userID または `demo`）を結果 Action の `owner` に載せ、現在の `accountKey` と異なる結果は捨てる（12.2、main の実装のまま）。
 - 引き下げ更新 `homeRefreshed` は本番で友達・暇・お誘い・ヒントの再読み込みを、デモで Prototype の投影とデモのヒントの再取得をまとめて送る（2.8）。
 
 ## Data Models
 - 業務データ（`AppSnapshot`、`Hosting` など）と Backend 契約は変更しない。
-- 永続データは `FirstMatchRecord` だけで、端末内・アカウント別。`guide` を削除し、`inviteCodeShared`・`lastMeeting`・`seenParticipationKeys` を残し、通知の勧めを断った記録 `notificationPromptDeclined`（notification 6.9）と、モーダルを出した記録 `notificationIntroShown`（同 6.11）を加える。個人の時刻、表示名、友達 ID を平文で保存しない（参加OKの既読キーは ID と区間から作る識別子）。
+- 永続データは `FirstMatchRecord` だけで、端末内・アカウント別。`guide` を削除し、`inviteCodeShared`・`lastMeeting`・`seenParticipationKeys` を残し、通知の勧めを断った記録 `notificationPromptDeclined`（notification 6.9）と、モーダルを出した記録 `notificationIntroShown`（同 6.11）、最初の友達を待っている記録 `awaitingFirstFriend`（16.1）を加える。個人の時刻、表示名、友達 ID を平文で保存しない（参加OKの既読キーは ID と区間から作る識別子）。
 - 誘うカードの選択 `HomeInviteSelection`（ヒントから選んだ状態を含む）は画面状態で、保存しない。ヒントの応答は invitation-hints の状態で、端末に保存しない。
 - `HostingMode` の `displayName`（オンライン／会う）は既存のまま。rawValue（「オンライン」「オフライン」）は変えない。
 

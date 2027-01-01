@@ -35,7 +35,7 @@ enum InviteLink {
 
     /// One message for every share entry point (home, friends tab, add-friend sheet).
     static func shareMessage(code: String, base: URL? = shareBaseURL) -> String {
-        var lines = ["\(HimatchApp.displayName)で友達になろう！"]
+        var lines = ["\(HimatchApp.displayName)で友達になろう！", "「いつ空いてる？」と聞かなくても、お互いの空いている日時が分かるアプリです。"]
         if let url = shareURL(code: code, base: base) {
             lines.append("このリンクを開くと、アプリで友達申請できます。")
             lines.append(url.absoluteString)

@@ -48,7 +48,7 @@ kiro:
 #### Acceptance Criteria
 
 1. The iOS app shall カレンダー画面をリストで初期表示し、明示的な「リスト／カレンダー」操作で今日の0時を起点とする14日間の日・週カレンダーへ切り替えられるようにする
-2. The iOS app shall Release のカレンダー画面で自分の暇枠と募集中候補を表示し、友達の暇、オンライン状態、最終アクセスを表示しない。旧Hostingの確定予定fixtureはDEBUGに限定する
+2. The iOS app shall Release のカレンダー画面で自分の暇枠、募集中候補、自分が参加OKした時間を表示し、参加OKした時間を暇枠から除く（[invitation-hints](../invitation-hints/requirements.md) Requirement 11.3）。友達の暇、オンライン状態、最終アクセスを表示しない。旧Hostingの確定予定fixtureはDEBUGに限定する
 3. When 利用者が日表示の時間軸をタップした, the iOS app shall その位置を含む15分枠を画面内で選択し、編集シートを自動で開かない
 4. If 暇枠がない, the iOS app shall 通信失敗と区別して登録を促す空状態を表示する
 5. When 利用者が日表示の時間軸を長押しして上下へドラッグした, the iOS app shall 開始位置と現在位置を含む連続範囲を15分境界へ合わせて選択する

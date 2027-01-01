@@ -143,7 +143,7 @@ UIで隠すだけでは Q-01/Q-02 を満たさない。API 実装時は認可済
 ## 画面の責務
 - お誘いの作成入力は `InvitationComposerFeature`、返事は `InvitationReplyFeature` と `ReplyChoicePolicy` が持つ（旧 `InvitationResponseSelection` は廃止）。作成・回答・取消の API 呼び出し、operationID、expectedVersion、競合時の再取得は `AppFeature` が担い、結果には開始時の所有者を付けて別アカウントの結果を捨てる。送信中は作成画面を閉じられない。開催形態の表示名は「会い方」（rawValue は不変）。
 - ホーム（`HomeDashboard`）は、返事が必要な届いたお誘いを「やること」の1行に、自分の募集中のお誘いを返事待ちまたは参加OKの人数とともに「お誘い中」の1行に出す。誘うカードで選んだ友達と時間は `InvitationStart.home` で作成画面へ渡す。
-- 参加者の名前と参加できる時間、候補時間の帯、全員そろう時間、いつもの連絡手段の案内、取消（確認付き）は `HostingDetailView`（`showHostingDetail`）に置き、ホームと予定タブの両方から開く。取消が成功したら詳細を閉じる。
+- 参加者の名前と参加できる時間、候補時間の帯、全員そろう時間、予定の持ち出し（カレンダーへの追加と共有）、取消（確認付き）は `HostingDetailView`（`showHostingDetail`）に置き、ホームと予定タブの両方から開く。取消が成功したら詳細を閉じる。
 - 予定タブ（`PlansDashboard`）は、お誘い中と、返事した届いたお誘い（参加OKまたは見送りで終了前のもの）を出し、募集中で期限前なら返事画面から変更・撤回できる。
 - お知らせは Push に依存しない一覧として、要対応・進行中・終了の区分を維持する。
 - お誘いのプッシュ通知は notification の端末登録で届く。通知を開くと notification の開封の処理が受信者と現在の本人を照合し、ios-app-integration の対応表（`hosting_invitation` → お知らせ）に従って、暇・お誘いを再取得してからお知らせを開く（Requirement 6.7）。

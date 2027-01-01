@@ -27,7 +27,8 @@ struct PlansDashboard: Equatable {
                 return status == .accepted || status == .declined
             }
             .sorted { $0.candidateRange.start < $1.candidateRange.start }
-        let upcoming = snapshot.availability
+        // Time with a 参加OK stands in the sections above, not here (invitation-hints 11.3).
+        let upcoming = snapshot.freeAvailability
             .filter { $0.interval.end > now }
             .sorted { $0.interval.start < $1.interval.start }
         let busy = Set(upcoming.filter { slot in ownOpen.contains { $0.candidateRange.overlaps(slot.interval) } }.map(\.id))
