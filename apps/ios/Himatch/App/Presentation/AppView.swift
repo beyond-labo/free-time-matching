@@ -612,7 +612,7 @@ private struct AddFriendView: View {
                     } header: {
                         Text("あなたの招待コード")
                     } footer: {
-                        Text("LINE などで送ると、相手はリンクを開いて申請できます。届いた申請を承認すると友達になります。有効期限: \(code.expiresAt.formatted(date: .abbreviated, time: .omitted))")
+                        Text("SNSやメッセージで送ると、相手はリンクを開いて申請できます。届いた申請を承認すると友達になります。有効期限: \(code.expiresAt.formatted(date: .abbreviated, time: .omitted))")
                     }
                 }
                 Section {

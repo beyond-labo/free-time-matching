@@ -3,6 +3,8 @@ import Foundation
 /// What the user takes to a calendar or a chat app once there is a 参加OK (ios-first-match-flow Requirement 17).
 /// It never carries friends' names: calendars and chats are often shared with other people.
 struct PlanHandoff: Equatable, Sendable {
+    /// The hosting the plan comes from, so that a calendar can tell the same plan when it is added again.
+    var hostingID: UUID
     var activity: String?
     var mode: HostingMode
     /// A decided meeting area. `nil` when online or still to be discussed.
@@ -17,6 +19,7 @@ struct PlanHandoff: Equatable, Sendable {
     init?(_ hosting: Hosting, now: Date) {
         guard hosting.status == .recruiting || hosting.status == .confirmed,
               let (range, isSettled) = Self.time(of: hosting), range.end > now else { return nil }
+        hostingID = hosting.id
         activity = hosting.activityTitle
         mode = hosting.mode
         area = hosting.mode == .offline && hosting.area != .discussLater ? hosting.area : nil
@@ -83,6 +86,44 @@ extension PlanHandoff {
         let query = components?.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         components?.percentEncodedQuery = query
         return components?.url
+    }
+
+    /// One event in the iCalendar format (RFC 5545), for any other calendar app.
+    func calendarFile(createdAt: Date) -> String {
+        ([
+            "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Beyond Labo//Aimano//JA",
+            "BEGIN:VEVENT",
+            "UID:\(hostingID.uuidString.lowercased())@aimano.beyond-labo.com",
+            "DTSTAMP:\(Self.utcStamp(createdAt))",
+            "DTSTART:\(Self.utcStamp(start))",
+            "DTEND:\(Self.utcStamp(end))",
+            "SUMMARY:\(Self.escaped(title))",
+            "DESCRIPTION:\(Self.escaped(calendarNotes))",
+        ] + (area.map { ["LOCATION:\(Self.escaped($0.rawValue))"] } ?? []) + ["END:VEVENT", "END:VCALENDAR"])
+            .map { Self.folded($0) + "\r\n" }.joined()
+    }
+
+    private static func escaped(_ text: String) -> String {
+        text.replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: ";", with: "\\;")
+            .replacingOccurrences(of: ",", with: "\\,")
+            .replacingOccurrences(of: "\n", with: "\\n")
+    }
+
+    /// A line holds at most 75 bytes; the rest continues on lines that begin with a space.
+    private static func folded(_ line: String) -> String {
+        var result = ""
+        var bytes = 0
+        for scalar in line.unicodeScalars {
+            let size = String(scalar).utf8.count
+            if bytes + size > 75 {
+                result += "\r\n "
+                bytes = 1
+            }
+            result.unicodeScalars.append(scalar)
+            bytes += size
+        }
+        return result
     }
 
     /// "20270102T110000Z"

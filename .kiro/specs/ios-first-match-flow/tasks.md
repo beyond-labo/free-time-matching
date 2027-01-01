@@ -356,6 +356,13 @@ kiro:
   - 既知の点：追加済みの表示は画面を開き直すと消え、同じ予定をもう一度追加できる。
   - _Requirements: 8.4, 17.1, 17.2, 17.3, 17.4, 17.5, 17.6, 17.7, 17.8_
   - _Boundary: PlanHandoff, PlanHandoffSection, CalendarEventEditor, HostingDetailView, InvitationReplyView, InvitationAcceptedView_
+- [ ] 12.16 カレンダーの選択肢を増やし、連絡アプリの名称を画面から外す
+  - 「カレンダーを開く」から iPhone・Google・ほかのカレンダーアプリを選べるようにし、共有のボタンを「送る」、招待コードの説明を「SNSやメッセージで送ると」にする。
+  - 完了条件：Domain のテストが通り、Simulator で3つの選択肢、予定ファイルの共有画面、招待コードの説明を確認し、実機でほかのカレンダーアプリに予定ファイルを渡せることを確かめる。
+  - 検証（2027-01-01）：iPhone 17 / iOS 27.2 の Simulator のデモで、3つの選択肢、予定ファイルの保存と標準カレンダーへの取り込み、「送る」、招待コードの説明、最大の文字サイズを確認した。実機でほかのカレンダーアプリが受け取れるかは未確認。
+  - _Requirements: 17.9, 17.10_
+  - _Boundary: PlanHandoff, PlanHandoffSection, PlanCalendarFile, AddFriendView_
+  - _Depends: 12.15_
 - [ ] 13. 初回の体験で良さが分かるようにする（[issue #90](https://github.com/beyond-labo/free-time-matching/issues/90)〜[#93](https://github.com/beyond-labo/free-time-matching/issues/93)）
 - [x] 13.1 最初の友達のシート、待つ間の暇の登録、登録前の説明と招待の文、参加OKの送信結果を実装する
   - 完了条件：投影・Reducer のテストが通り、Simulator のデモで、登録前画面、招待後のホーム、承認直後のシートからお誘い作成、参加OKの送信結果を、標準と最大の文字サイズで確認する。
