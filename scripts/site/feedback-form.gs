@@ -22,7 +22,7 @@ function createFeedbackForm() {
   form.addParagraphTextItem().setTitle("誘わなかった、または誘いにくかった理由があれば教えてください");
   form
     .addMultipleChoiceItem()
-    .setTitle("自分の空いている時間が、友達に「空いていそう」と伝わることをどう感じましたか")
+    .setTitle("自分の空いている時間が、友達に見えることをどう感じましたか")
     .setChoiceValues(["安心", "気にならない", "少し抵抗がある", "抵抗がある"])
     .setRequired(true);
   form.addParagraphTextItem().setTitle("使っていて止まったところ、分からなかったところはどこですか");
