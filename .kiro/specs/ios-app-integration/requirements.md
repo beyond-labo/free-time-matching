@@ -16,7 +16,7 @@ kiro:
 
 ## 第一段階での適用（2026-12-06 改訂）
 
-お誘いのヒント、通知、ブロック・通報の実Clientを共通認証へ注入し、起動/foreground/ホームの表示で再取得する。旧session・旧revisionの応答を捨てる。ヒントは誘うカードにだけ投影し（[invitation-hints](../invitation-hints/requirements.md) Requirement 4）、お知らせ・予定タブ・設定シート・友達プロフィールには出さない。自動提案の Client、投影、画面は削除する（同 Requirement 7.1）。
+お誘いのヒント、通知、ブロック・通報の実Clientを共通認証へ注入し、起動/foreground/ホームの表示で再取得する。旧session・旧revisionの応答を捨てる。ヒントは誘うカードと、最初の友達とつながった直後の1度だけのシートにだけ投影し（[invitation-hints](../invitation-hints/requirements.md) Requirement 4）、お知らせ・予定タブ・設定シート・友達プロフィールには出さない。自動提案の Client、投影、画面は削除する（同 Requirement 7.1）。
 
 第一段階の方針は [ロードマップ](../../steering/roadmap.md) の「誘いの後押し」とし、自動提案（automatic-friend-scheduling）は置換済みである。新しい受け入れ条件は [お誘いのヒント](../invitation-hints/requirements.md)、[通知](../notification/requirements.md)、[Backend ブロック・通報](../backend-safety/requirements.md) を正本とする。既存タスクのチェックは記載された既存契約の証拠であり、ヒント・通知・安全の新しい達成を示さない。
 

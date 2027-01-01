@@ -44,6 +44,8 @@ struct AppFeature {
         var availabilityLoadError = false
         /// The account's free time has arrived at least once, so an empty list means "none registered".
         var hasLoadedAvailability = false
+        /// The account's friends have arrived at least once, so an empty list means "no friend yet".
+        var hasLoadedFriendships = false
         var isFriendshipLoading = false
         var friendshipLoadError = false
         /// The friendship load in flight was started by the app, not the user, so its failure shows no alert.
@@ -68,6 +70,8 @@ struct AppFeature {
         var notificationPromptRefused = false
         /// The one-time sheet after signing up or signing in (notification 6.11).
         var notificationIntro: NotificationIntro?
+        /// The one-time sheet for the first friend (16.1).
+        var firstFriend: FirstFriendMoment?
         /// An opened notification that arrived before the signed-in main screen was ready.
         var pendingOpenedNotification: OpenedNotification?
         /// An invite link opened before the main screen; kept through sign-up so a new user lands on it (F2).
@@ -80,6 +84,8 @@ struct AppFeature {
         @Presents var composer: InvitationComposerFeature.State?
         @Presents var reply: InvitationReplyFeature.State?
         var sentInvitation: Hosting?
+        /// The invitation the user has just answered with 参加OK (7.12).
+        var acceptedInvitation: Hosting?
         var firstMatchRecord = FirstMatchRecord()
         var participationBanner: ParticipationBanner?
         var shownParticipationKeys: Set<String> = []
@@ -123,10 +129,22 @@ struct AppFeature {
             }
         }
 
+        /// The friend shown on the first-friend sheet.
+        var presentedFirstFriend: FriendProfile? {
+            guard let firstFriend, firstFriend.phase == .presented else { return nil }
+            return snapshot?.friends.first { $0.id == firstFriend.friendID }
+        }
+
         /// Something already shown over the main screens. The notification sheet waits for it or gives way to it.
         var isPresentingOverMain: Bool {
+            isPresentingUserSheet || firstFriend?.phase == .presented
+        }
+
+        /// Everything over the main screens except the two sheets the app opens by itself.
+        var isPresentingUserSheet: Bool {
             invitationHints.promptPresented || addFriendPresented || settingsPresented || inboxPresented
                 || availabilityEditor != nil || composer != nil || reply != nil || sentInvitation != nil
+                || acceptedInvitation != nil
                 || systemActionOperationID != nil || alertMessage != nil
                 || safety.blockConfirmation != nil || safety.unblockConfirmation != nil || safety.notice != nil
         }
@@ -232,6 +250,7 @@ struct AppFeature {
         case hostingCreated(AppSnapshot, owner: String?)
         case hostingCreationFailed(String, owner: String?)
         case sentInvitationDismissed
+        case acceptedInvitationDismissed
         case inboxReplyTapped(UUID)
         case openReply(UUID)
         case reply(PresentationAction<InvitationReplyFeature.Action>)
@@ -248,6 +267,11 @@ struct AppFeature {
         case notificationIntroDue
         /// Swiped away without an answer, so Home may still recommend notifications later (6.11).
         case notificationIntroClosed
+        case firstFriendDue
+        case firstFriendClosed
+        /// A time offered on the first-friend sheet, or nil to choose one on the composer (16.2, 16.3).
+        case firstFriendInviteTapped(TimeIntervalRange?)
+        case firstFriendRegisterTapped
         case showAddFriend(Bool)
         /// An invite link (`aimano://invite?code=` or the shared https link) was opened.
         case inviteLinkOpened(URL)
@@ -320,7 +344,8 @@ struct AppFeature {
             guard state.route == .main else { return .none }
             evaluateFirstMatch(&state)
             closeProfilesOfRemovedFriends(&state)
-            return evaluateNotificationIntro(&state)
+            let firstFriend = evaluateFirstFriend(&state)
+            return .merge(firstFriend, evaluateNotificationIntro(&state))
         }
     }
 
@@ -361,10 +386,39 @@ struct AppFeature {
                 state.notificationIntro = nil
                 state.notificationPromptRefused = false
                 return .none
-            case .invitationHints(.loaded):
+            case let .invitationHints(.loaded(_, _, revision)):
+                // Only hints loaded after the friendship tell whether the new friend's time overlaps.
+                if let moment = state.firstFriend, moment.phase == .waitingForHints,
+                   revision > moment.hintRevision, revision == state.invitationHints.revision {
+                    state.firstFriend?.phase = .ready
+                }
                 // The hints decide whether their own one-time sheet comes first.
                 if state.notificationIntro == .waitingForHints { state.notificationIntro = .ready }
                 return .none
+            case .firstFriendDue:
+                guard state.firstFriend?.phase == .scheduled else { return .none }
+                let isBlocked = state.isPresentingUserSheet
+                state.firstFriend?.phase = isBlocked ? .ready : .presented
+                return .none
+            case .firstFriendClosed:
+                guard state.firstFriend?.phase == .presented else { return .none }
+                state.firstFriend = nil
+                return .none
+            case let .firstFriendInviteTapped(range):
+                guard let id = state.firstFriend?.friendID else { return .none }
+                state.firstFriend = nil
+                return .run { [clock] send in
+                    // Lets this sheet finish closing before the composer opens.
+                    try await clock.sleep(for: .milliseconds(450))
+                    if let range { await send(.inviteFriendAtTime(id, range)) } else { await send(.inviteFriendFromProfile(id)) }
+                }
+            case .firstFriendRegisterTapped:
+                guard state.firstFriend != nil else { return .none }
+                state.firstFriend = nil
+                return .run { [clock] send in
+                    try await clock.sleep(for: .milliseconds(450))
+                    await send(.registerAvailabilityTapped)
+                }
             case .safety(.delegate(.authenticationInvalidated)):
                 return .send(.authenticationInvalidated("サインインし直してください。"))
             case .safety(.delegate(.relationshipsChanged)):
@@ -1211,6 +1265,10 @@ struct AppFeature {
                 state.sentInvitation = nil
                 return .none
 
+            case .acceptedInvitationDismissed:
+                state.acceptedInvitation = nil
+                return .none
+
             case let .inboxReplyTapped(id):
                 // Close お知らせ first; the reply sheet is presented from Home.
                 state.inboxPresented = false
@@ -1295,7 +1353,11 @@ struct AppFeature {
                 } else {
                     state.hostingCancelOperationIDs = state.hostingCancelOperationIDs.filter { !$0.key.hasPrefix("\(id.uuidString)|") }
                 }
-                if isResponse { state.reply = nil }
+                if isResponse {
+                    state.reply = nil
+                    let answered = state.snapshot?.invitations.first { $0.id == id }
+                    state.acceptedInvitation = answered?.myInvitation?.status == .accepted ? answered : nil
+                }
                 if !isResponse, state.hostingDetailID == id { state.hostingDetailID = nil }
                 return refreshMatching(state)
 
@@ -1382,6 +1444,7 @@ struct AppFeature {
                 guard state.authenticationSession?.userID == userID else { return .none }
                 if state.snapshot == nil { state.snapshot = .empty() }
                 state.snapshot?.apply(friendship)
+                state.hasLoadedFriendships = true
                 state.isFriendshipLoading = false
                 state.friendshipLoadError = false
                 return .none
@@ -1591,6 +1654,7 @@ struct AppFeature {
                 guard state.authenticationSession?.userID == userID else { return .none }
                 if state.snapshot == nil { state.snapshot = .empty() }
                 state.snapshot?.apply(friendship)
+                state.hasLoadedFriendships = true
                 state.friendCandidate = nil
                 state.inviteCodeInput = ""
                 state.inviteCodeError = nil
@@ -1818,7 +1882,7 @@ struct AppFeature {
                 state.notificationIntro = nil
                 return .none
             }
-            guard !state.isPresentingOverMain else { return .none }
+            guard !state.isPresentingOverMain, state.firstFriend?.phase != .scheduled else { return .none }
             state.notificationIntro = .scheduled
             return .run { [clock] send in
                 // Lets a sheet that was just closed finish its animation.
@@ -1829,6 +1893,48 @@ struct AppFeature {
             if state.isPresentingOverMain || state.notificationSettings.status == .on { state.notificationIntro = nil }
             return .none
         case .waitingForHints, .scheduled, nil:
+            return .none
+        }
+    }
+
+    /// Runs after every main-route action. Shows the first-friend sheet once when an account that had no friend
+    /// gets one, whichever side approved, after the hints for that friend arrived (16.1, 16.5).
+    private func evaluateFirstFriend(_ state: inout State) -> Effect<Action> {
+        guard state.accountKey != nil, state.isDemo || state.hasLoadedFriendships,
+              let friends = state.snapshot?.friends else { return .none }
+        guard let friend = friends.first else {
+            state.firstFriend = nil
+            if !state.firstMatchRecord.awaitingFirstFriend {
+                state.firstMatchRecord.awaitingFirstFriend = true
+                saveFirstMatchRecord(state)
+            }
+            return .none
+        }
+        if state.firstMatchRecord.awaitingFirstFriend {
+            state.firstMatchRecord.awaitingFirstFriend = false
+            saveFirstMatchRecord(state)
+            state.firstFriend = FirstFriendMoment(friendID: friend.id, hintRevision: state.invitationHints.revision)
+            return refreshMatching(state)
+        }
+        guard let moment = state.firstFriend else { return .none }
+        guard friends.contains(where: { $0.id == moment.friendID }) else {
+            state.firstFriend = nil
+            return .none
+        }
+        switch moment.phase {
+        case .ready:
+            guard !state.isPresentingUserSheet,
+                  state.notificationIntro != .scheduled, state.notificationIntro != .presented else { return .none }
+            state.firstFriend?.phase = .scheduled
+            return .run { [clock] send in
+                // Lets a sheet that was just closed finish its animation.
+                try await clock.sleep(for: .milliseconds(450))
+                await send(.firstFriendDue)
+            }
+        case .presented:
+            if state.isPresentingUserSheet { state.firstFriend = nil }
+            return .none
+        case .waitingForHints, .scheduled:
             return .none
         }
     }
@@ -1893,6 +1999,8 @@ struct AppFeature {
         state.reply = nil
         state.availabilityEditor = nil
         state.sentInvitation = nil
+        state.acceptedInvitation = nil
+        state.firstFriend = nil
         state.participationBanner = nil
         state.shownParticipationKeys = []
         state.firstMatchRecord = FirstMatchRecord()
@@ -1912,6 +2020,7 @@ struct AppFeature {
         state.settingsPresented = false
         state.hostingLoadError = false
         state.hasLoadedAvailability = false
+        state.hasLoadedFriendships = false
         state.hostingRevision += 1
         state.availabilityRevision += 1
         state.selectedTab = .home
