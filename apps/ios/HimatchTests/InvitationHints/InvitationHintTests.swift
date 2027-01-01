@@ -269,23 +269,35 @@ struct InvitationHintFeatureTests {
         await store.send(.loaded(HintSnapshot(acknowledged: true, hints: []), owner: "user-2", revision: 3))
     }
 
-    @Test("続けて取り直しても、最後の結果が必ず届く")
-    func refreshesStartedTogether() async {
-        let hints = HintSnapshot(acknowledged: true, hints: [hint(1, startHours: 4)])
-        // The two loads may start in either order, so the same steps are repeated.
-        for _ in 0..<50 {
-            let store = TestStore(initialState: InvitationHintFeature.State(ownerID: "user-1")) {
-                InvitationHintFeature()
-            } withDependencies: {
-                $0.invitationHintEffects.load = { _ in hints }
+    @Test("取り直しは前の取得を取り消さず、後から届いた古い結果を捨てる")
+    func refreshDoesNotCancelTheOther() async {
+        // Two loads may begin in either order. If one cancelled the other, the newest could be lost for good.
+        let old = HintSnapshot(acknowledged: true, hints: [])
+        let new = HintSnapshot(acknowledged: true, hints: [hint(1, startHours: 4)])
+        let calls = LockIsolated(0)
+        let firstWasCancelled = LockIsolated<Bool?>(nil)
+        let (started, startedContinuation) = AsyncStream<Void>.makeStream()
+        let (gate, gateContinuation) = AsyncStream<Void>.makeStream()
+        let store = TestStore(initialState: InvitationHintFeature.State(ownerID: "user-1")) {
+            InvitationHintFeature()
+        } withDependencies: {
+            $0.invitationHintEffects.load = { _ in
+                let call = calls.withValue { $0 += 1; return $0 }
+                guard call == 1 else { return new }
+                startedContinuation.finish()
+                for await _ in gate {}
+                firstWasCancelled.setValue(Task.isCancelled)
+                return old
             }
-            store.exhaustivity = .off
-            await store.send(.refresh)
-            await store.send(.refresh)
-            await store.finish()
-            await store.skipReceivedActions(strict: false)
-            #expect(store.state.snapshot == hints)
         }
+        await store.send(.refresh) { $0.revision = 1 }
+        for await _ in started {}
+        await store.send(.refresh) { $0.revision = 2 }
+        await store.receive(\.loaded) { $0.snapshot = new }
+        gateContinuation.finish()
+        await store.receive(\.loaded)
+        #expect(firstWasCancelled.value == false)
+        #expect(store.state.snapshot == new)
     }
 }
 
