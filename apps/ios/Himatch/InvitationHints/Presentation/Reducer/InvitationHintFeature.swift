@@ -32,8 +32,6 @@ struct InvitationHintFeature {
         case visibilityFailed(owner: String)
     }
 
-    private enum CancelID { case load }
-
     @Dependency(\.invitationHintEffects) var effects
 
     var body: some ReducerOf<Self> {
@@ -52,12 +50,13 @@ struct InvitationHintFeature {
                 guard let owner = state.ownerID else { return .none }
                 state.revision += 1
                 let revision = state.revision
+                // Loads are not cancelled by a newer one: two started together may begin in either order, and the
+                // older could cancel the newer, leaving no result. The revision alone decides which one counts.
                 return .run { send in
                     do { await send(.loaded(try await effects.load(owner), owner: owner, revision: revision)) }
                     catch is CancellationError { }
                     catch { await send(.loaded(nil, owner: owner, revision: revision)) }
                 }
-                .cancellable(id: CancelID.load, cancelInFlight: true)
 
             case let .loaded(snapshot, owner, revision):
                 guard state.ownerID == owner, state.revision == revision else { return .none }

@@ -78,15 +78,15 @@ private struct OnboardingView: View {
                     Text(HimatchApp.displayName)
                         .font(HimatchFont.screenTitle)
                         .foregroundStyle(HimatchColor.accent)
-                    Text("空いてる時間に、友達を誘って遊ぼう。")
+                    Text("「いつ空いてる？」と聞かずに、友達を誘える。")
                         .font(HimatchFont.hero)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
                 VStack(alignment: .leading, spacing: HimatchSpacing.m) {
-                    OnboardingStep(number: 1, title: "時間を選ぶ", detail: "今夜・明日の夜など、候補からすぐ選べます。", tint: HimatchColor.accent)
-                    OnboardingStep(number: 2, title: "友達を誘う", detail: "選んだ友達にだけ、お誘いの内容が届きます。", tint: HimatchColor.hosting)
-                    OnboardingStep(number: 3, title: "参加OKで集まる", detail: "友達が参加OKした時間が伝わります。", tint: HimatchColor.plan)
+                    OnboardingStep(number: 1, title: "暇を登録", detail: "友達どうしで、空いている日時が見えます。", tint: HimatchColor.accent)
+                    OnboardingStep(number: 2, title: "時間が合う友達を誘う", detail: "2人の暇が重なる時間が、ホームに出ます。", tint: HimatchColor.hosting)
+                    OnboardingStep(number: 3, title: "参加OKで集まる", detail: "返事は時間を選ぶだけ。見送っても、相手に通知されません。", tint: HimatchColor.plan)
                 }
                 .himatchCard()
 
@@ -306,6 +306,12 @@ private struct MainTabView: View {
         }
         .sheet(item: Binding(get: { store.sentInvitation }, set: { if $0 == nil { store.send(.sentInvitationDismissed) } })) { invitation in
             InvitationSentView(invitation: invitation, now: Date()) { store.send(.sentInvitationDismissed) }
+        }
+        .sheet(item: Binding(get: { store.acceptedInvitation }, set: { if $0 == nil { store.send(.acceptedInvitationDismissed) } })) { invitation in
+            InvitationAcceptedView(invitation: invitation, now: Date()) { store.send(.acceptedInvitationDismissed) }
+        }
+        .sheet(item: Binding(get: { store.presentedFirstFriend }, set: { if $0 == nil { store.send(.firstFriendClosed) } })) { friend in
+            FirstFriendSheet(friend: friend, store: store)
         }
         .sheet(isPresented: Binding(get: { store.notificationIntro == .presented }, set: { if !$0 { store.send(.notificationIntroClosed) } })) {
             NotificationIntroSheet(

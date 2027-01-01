@@ -91,7 +91,7 @@ kiro:
 2. When 利用者がヒントを押した, the iOS app shall その友達だけを選択し、そのヒントの時間を「いつ？」の選択済みにする。友達の選択と時間はその場で変更できる
 3. While 選んだ友達にヒントがある, the iOS app shall 「いつ？」の時間候補の先頭に、その友達のヒントの時間を「○○さんも空いていそう」の文字とともに最大2件表示し、既存の時間候補を残す。ただし、ヒントと同じ区間の「あなたの暇」の候補は重ねて表示しない
 4. While ヒントがない, the iOS app shall 「合いそう」の区分を表示せず、誘うカードと時間候補を従来どおり表示する。区分の代わりに出す暇の登録の案内は [ios-first-match-flow](../ios-first-match-flow/requirements.md) Requirement 4.10・4.11 に従う
-5. The iOS app shall ヒントをお知らせとプッシュ通知に出さず、お知らせの件数に数えない
+5. The iOS app shall ヒントをお知らせとプッシュ通知に出さず、お知らせの件数に数えない。誘うカードの外では、最初の友達とつながった直後に1度だけ出すシート（[ios-first-match-flow](../ios-first-match-flow/requirements.md) Requirement 16）にだけ出す
 6. The iOS app shall 「合いそう」の区分に i ボタンを置き、「空いていそう」が暇の重なりから出したヒントであり相手の参加OKではないことを、i ボタンから開く説明で示す。区分と作成画面に説明文を常時表示しない
 7. The iOS app shall ヒントの行に44×44pt以上のタップ領域を提供し、VoiceOver で友達の名前、日時、「空いていそう」を1つの文として読み上げる
 8. When ホームを表示した、引き下げ更新をした、フォアグラウンドに戻った、暇・お誘い・友達を変更した, the iOS app shall ヒントを取り直す
