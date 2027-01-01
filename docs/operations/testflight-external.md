@@ -50,14 +50,14 @@
 1. 相手役のアカウント（内部テスターの実機）で、これから2週間の昼と夜に暇を多めに登録する。
 2. 提出の直前に、相手役の招待リンクを発行する。期限は7日なので、審査が長引いたら発行し直してメモを更新する。
 3. 招待リンクから、申請、承認、暇の登録、「合いそう」からのお誘い、参加OK、通報、ブロック、アカウント削除の確認画面までを、配るビルドと同じソースの Simulator とテストユーザーで録画し、限定公開の URL をメモに入れる。
-4. 審査中は、相手役の端末で友達申請を1日に数回確かめて承認する。
+4. 審査中は、相手役の端末で友達申請を1日に1回以上確かめて承認する。自動では承認されない。
 
 ### 審査メモ
 
 `<...>` を置き換えます。このリポジトリは公開なので、招待リンクと動画の URL は書き込まず、App Store Connect にだけ入れます。
 
 ```text
-Aimano helps friends find time to meet. When two approved friends have overlapping free time, the app suggests inviting each other.
+Aimano helps friends find time to meet. When two approved friends have overlapping free time, the app suggests inviting each other. The app is in Japanese only.
 
 SIGN IN
 Sign in with Apple is the only method, so we cannot provide a shared demo account. Please create an account with your own Apple Account. No email or name is requested.
@@ -66,15 +66,15 @@ HOW TO TEST WITH A FRIEND
 1. Install the app, sign in, and choose a display name.
 2. Open this invite link on the device: <INVITE_LINK>
    (or enter this code in the Friends tab: <INVITE_CODE>)
-3. Send the friend request. Our team approves requests several times a day.
+3. Send the friend request. Our team approves requests manually, so it may take up to a day.
 4. Register your free time. When it overlaps with our account, a suggestion appears on Home. Tap it to send an invitation.
 
-Because approval may take a few hours, this video shows the main flow, including report and block: <VIDEO_URL>
+Because approval is manual, this video shows the main flow, including report and block: <VIDEO_URL>
 It was recorded in the iOS Simulator with two test accounts, using the same source code as this build. It starts after sign-in and stops at the final confirmation of account deletion.
 
 SAFETY
 - Only approved friends can interact. There is no public search or chat. The only photo is an optional profile icon, seen by friends and people in a friend request. We can remove an icon after a report.
-- Report and block: friend's profile, or a received invitation.
+- Report and block: at the bottom of a friend's profile, below the free time list, or on a received invitation.
 - Account deletion: Settings.
 - Terms, privacy policy, community rules and contact form: sign-in screen and Settings.
 - Display names and invitation text are checked against a list of prohibited words when saved.
