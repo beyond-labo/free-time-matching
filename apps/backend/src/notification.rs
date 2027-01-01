@@ -28,6 +28,23 @@ fn invitation_text(content: &Value) -> (String, String) {
     )
 }
 
+/// Says who wrote, never what: the text may be read only inside the app.
+fn message_text(content: &Value) -> (String, String) {
+    match content["senderName"]
+        .as_str()
+        .filter(|s| !s.trim().is_empty())
+    {
+        Some(sender) => (
+            format!("{sender}さんからひとこと"),
+            "アプリで確認できます。".into(),
+        ),
+        None => (
+            APP_TITLE.into(),
+            "お誘いにひとことが届きました。アプリで確認してください。".into(),
+        ),
+    }
+}
+
 fn destination(value: &Value) -> Option<(&str, &str)> {
     let token = value["token"].as_str()?;
     let environment = value["environment"].as_str()?;
@@ -84,6 +101,7 @@ impl<'a> Delivery<'a> {
         let kind = item["kind"].as_str()?;
         let (title, body) = match kind {
             "hosting_invitation" => invitation_text(&item["content"]),
+            "hosting_message" => message_text(&item["content"]),
             _ => return None,
         };
         Some(Self {
@@ -280,6 +298,18 @@ mod tests {
         ] {
             assert_eq!(text(unknown), (APP_TITLE.into(), INVITATION_BODY.into()));
         }
+    }
+
+    #[test]
+    fn message_push_names_the_sender_without_the_text() {
+        let mut item = delivery(1);
+        item["kind"] = json!("hosting_message");
+        item["content"] = json!({"senderName":"はる","body":"secret"});
+        let push = Delivery::parse(&item).unwrap();
+        assert_eq!(push.title, "はるさんからひとこと");
+        assert!(!push.body.contains("secret"));
+        item["content"] = Value::Null;
+        assert_eq!(Delivery::parse(&item).unwrap().title, APP_TITLE);
     }
 
     #[test]

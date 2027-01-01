@@ -44,6 +44,7 @@ fn route(method: &str, path: &[&str]) -> Result<Route> {
         | ("POST", ["availability", "intervals:union" | "intervals:subtract"]) => Availability,
         ("GET" | "POST", ["hostings"])
         | ("GET", ["hostings", _])
+        | ("GET" | "POST", ["hostings", _, "messages"])
         | ("PUT", ["hostings", _, "response"])
         | ("POST", ["hostings", _, "cancel"]) => Hosting,
         ("GET" | "POST", ["safety", "blocks"])
@@ -136,7 +137,7 @@ async fn dispatch(io: &impl Io, mut input: Incoming) -> Result<(u16, Value)> {
         }
     };
     let status = match (input.method.as_str(), path) {
-        ("POST", ["safety", "reports"] | ["hostings"]) => 201,
+        ("POST", ["safety", "reports"] | ["hostings"] | ["hostings", _, "messages"]) => 201,
         ("DELETE", ["availability", _]) => 204,
         _ => 200,
     };

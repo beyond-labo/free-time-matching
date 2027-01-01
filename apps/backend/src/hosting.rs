@@ -20,6 +20,11 @@ fn map_error(err: Error) -> Error {
             "hosting_conflict",
             "募集の状態が変わりました。最新の状態を確認してください。",
         ),
+        Some("hosting_message_limit") => error(
+            409,
+            "hosting_message_limit",
+            "このお誘いで送れるひとことの数を超えました。",
+        ),
         // A failed input check and an authorization failure may have the same message.
         _ if detail["code"] == "23514" => {
             invalid("hosting_invalid", "募集内容を確認してください。")
@@ -72,6 +77,35 @@ fn activity(input: &Value) -> Result<Option<&str>> {
         return Err(bad("不適切な言葉が含まれるため、この内容は使えません。"));
     }
     Ok(Some(raw))
+}
+/// お誘いの中だけで送り合う文。改行は残し、200文字の上限は iOS と同じく書記素で数える。
+fn message(hosting_id: &str, input: &Value) -> Result<Value> {
+    let raw = input["body"].as_str().unwrap_or_default().trim();
+    if !(1..=200).contains(&raw.graphemes(true).take(201).count())
+        || raw.chars().count() > 2000
+        || raw.chars().any(|c| c.is_control() && c != '\n')
+    {
+        return Err(bad("ひとことは1〜200文字で入力してください。"));
+    }
+    if nickname::is_offensive(raw) {
+        return Err(bad("不適切な言葉が含まれるため、この文は送れません。"));
+    }
+    Ok(json!({"p_hosting_id":id(hosting_id)?,"p_body":raw,"p_operation_id":operation(input)?}))
+}
+fn messages(rows: &Value) -> Result<Value> {
+    let items = rows
+        .as_array()
+        .ok_or_else(unavailable)?
+        .iter()
+        .map(|row| {
+            Ok(json!({"id":row["id"].as_str().ok_or_else(unavailable)?,
+                "body":row["body"].as_str().ok_or_else(unavailable)?,
+                "createdAt":row["createdAt"].as_str().ok_or_else(unavailable)?,
+                "mine":row["mine"].as_bool().ok_or_else(unavailable)?,
+                "sender":profile(&row["sender"])?}))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    Ok(json!({"messages":items}))
 }
 fn valid_area(value: &Value) -> bool {
     matches!(
@@ -305,6 +339,20 @@ pub(crate) async fn handle(io: &impl Io, req: &Request, path: &[&str]) -> Result
                 .collect::<Result<Vec<_>>>()?;
             return Ok(json!({"hostings":items}));
         }
+        ("GET", ["hostings", key, "messages"]) => {
+            let args = json!({"p_hosting_id":id(key)?});
+            let rows = rpc(io, req, "hosting_messages", args)
+                .await
+                .map_err(map_error)?;
+            return messages(&rows);
+        }
+        ("POST", ["hostings", key, "messages"]) => {
+            let args = message(key, &req.body)?;
+            let rows = rpc(io, req, "hosting_message_send", args)
+                .await
+                .map_err(map_error)?;
+            return messages(&rows);
+        }
         ("POST", ["hostings"]) => ("hosting_create", create(&req.body)?),
         ("GET", ["hostings", key]) => ("hosting_get", json!({"p_hosting_id":id(key)?})),
         ("PUT", ["hostings", key, "response"]) => ("hosting_respond", response(key, &req.body)?),
@@ -425,6 +473,52 @@ mod tests {
             assert!(!with(value.clone()), "{value}");
         }
         assert!(activity(&json!({"activity":"映画","category":"game"})).is_err());
+    }
+    #[test]
+    fn messages_are_trimmed_sent_and_projected() {
+        let mut wire = json!({"id":OP,"body":"遅れる\n10分","createdAt":START,"mine":true,"sender":person(),"hostingId":ID});
+        wire["sender"]["other"] = json!("private");
+        let expected = json!({"messages":[{"id":OP,"body":"遅れる\n10分","createdAt":START,"mine":true,"sender":person()}]});
+        let path = ["hostings", ID, "messages"];
+        let io = Mock::new(vec![Ok(json!([wire])), Ok(json!([wire]))]);
+        let send = request(
+            "POST",
+            "",
+            json!({"body":" 遅れる\n10分 ","operationId":OP,"sender":FRIEND}),
+        );
+        assert_eq!(run(handle(&io, &send, &path)).unwrap(), expected);
+        let read = request("GET", "", Value::Null);
+        assert_eq!(run(handle(&io, &read, &path)).unwrap(), expected);
+        let calls = io.calls.borrow();
+        assert_eq!(calls[0].1["path"], "/rest/v1/rpc/hosting_message_send");
+        assert_eq!(
+            calls[0].1["body"],
+            json!({"p_hosting_id":ID,"p_body":"遅れる\n10分","p_operation_id":OP})
+        );
+        assert_eq!(calls[1].1["path"], "/rest/v1/rpc/hosting_messages");
+        assert_eq!(calls[1].1["body"], json!({"p_hosting_id":ID}));
+    }
+    #[test]
+    fn message_limits_are_checked_before_writing() {
+        let with = |body: Value| message(ID, &json!({"body":body,"operationId":OP})).is_ok();
+        assert!(with(json!("あ".repeat(200))) && with(json!("👨‍👩‍👧".repeat(200))));
+        for body in [
+            json!("あ".repeat(201)),
+            json!(" \n "),
+            json!("a\u{0}b"),
+            json!("死ね"),
+            json!(1),
+            Value::Null,
+        ] {
+            assert!(!with(body.clone()), "{body}");
+        }
+        assert!(matches!(
+            map_error(Error::Db(
+                400,
+                json!({"code":"23514","message":"hosting_message_limit"})
+            )),
+            Error::Api(409, _)
+        ));
     }
     #[test]
     fn only_distinct_friend_targets_are_allowed() {

@@ -74,6 +74,21 @@ pub(crate) async fn handle(io: &impl Io, req: &Request, path: &[&str]) -> Result
             let Some(reason @ ("spam" | "harassment" | "other")) = input["reason"].as_str() else {
                 return Err(invalid_input());
             };
+            // The database finds who wrote the message, so the client names only the message.
+            if !input["messageId"].is_null() {
+                let args = json!({
+                    "p_message_id": id(input["messageId"].as_str())?,
+                    "p_reason": reason,
+                    "p_operation_id": operation()?,
+                });
+                let result = rpc(io, req, "safety_report_message", args)
+                    .await
+                    .map_err(public_error)?;
+                if result["reported"] != true {
+                    return Err(Error::Unavailable);
+                }
+                return Ok(json!({"reported": true}));
+            }
             let hosting = match &input["hostingId"] {
                 Value::Null => None,
                 value => Some(id(value.as_str())?),
@@ -162,6 +177,24 @@ mod tests {
                 json!({"p_target": USER, "p_reason": "harassment", "p_hosting_id": hosting, "p_operation_id": OP})
             );
         }
+    }
+
+    #[test]
+    fn message_report_names_only_the_message() {
+        let io = Mock::new(vec![Ok(json!({"reported": true}))]);
+        let body =
+            json!({"userId": USER, "messageId": HOSTING, "reason": "spam", "operationId": OP});
+        let req = request("POST", "/v1/safety/reports", body);
+        assert_eq!(
+            run(handle(&io, &req, &["safety", "reports"])).unwrap(),
+            json!({"reported": true})
+        );
+        let calls = io.calls.borrow();
+        assert_eq!(calls[0].1["path"], "/rest/v1/rpc/safety_report_message");
+        assert_eq!(
+            calls[0].1["body"],
+            json!({"p_message_id": HOSTING, "p_reason": "spam", "p_operation_id": OP})
+        );
     }
 
     #[test]
