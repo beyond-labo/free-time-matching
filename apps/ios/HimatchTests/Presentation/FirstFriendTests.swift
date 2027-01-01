@@ -135,8 +135,8 @@ struct FirstFriendFlowTests {
         let store = store(friends: LockIsolated([riku]), records: records, hints: { HintSnapshot(acknowledged: true, hints: [hint]) })
         await foreground(store)
         await store.send(.firstFriendInviteTapped(overlap))
-        await store.finish()
-        await store.skipReceivedActions(strict: false)
+        // `finish()` would wait for the composer, which stays open.
+        await store.receive(\.startInvitation)
         #expect(store.state.firstFriend == nil)
         #expect(store.state.composer?.selectedFriendIDs == [riku.id])
         #expect(store.state.composer?.range?.start == overlap.start)

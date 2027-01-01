@@ -268,6 +268,25 @@ struct InvitationHintFeatureTests {
         await store.send(.loaded(HintSnapshot(acknowledged: true, hints: []), owner: "user-1", revision: 2))
         await store.send(.loaded(HintSnapshot(acknowledged: true, hints: []), owner: "user-2", revision: 3))
     }
+
+    @Test("続けて取り直しても、最後の結果が必ず届く")
+    func refreshesStartedTogether() async {
+        let hints = HintSnapshot(acknowledged: true, hints: [hint(1, startHours: 4)])
+        // The two loads may start in either order, so the same steps are repeated.
+        for _ in 0..<50 {
+            let store = TestStore(initialState: InvitationHintFeature.State(ownerID: "user-1")) {
+                InvitationHintFeature()
+            } withDependencies: {
+                $0.invitationHintEffects.load = { _ in hints }
+            }
+            store.exhaustivity = .off
+            await store.send(.refresh)
+            await store.send(.refresh)
+            await store.finish()
+            await store.skipReceivedActions(strict: false)
+            #expect(store.state.snapshot == hints)
+        }
+    }
 }
 
 @MainActor

@@ -23,7 +23,7 @@ struct InvitationAcceptedView: View {
                 VStack(spacing: HimatchSpacing.l) {
                     VStack(spacing: HimatchSpacing.s) {
                         ProfileAvatar(iconKey: invitation.host?.icon, size: 72)
-                        Text("\(hostName)さんに参加OKを送りました")
+                        Text("\(hostName)さんに\n参加OKを送りました")
                             .font(HimatchFont.hero)
                             .multilineTextAlignment(.center)
                             .accessibilityAddTraits(.isHeader)
