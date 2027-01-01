@@ -369,7 +369,8 @@ kiro:
   - _Requirements: 1.1, 3.6, 3.7, 3.8, 7.12, 12.1, 16.1, 16.2, 16.3, 16.4, 16.5, 16.6_
   - _Boundary: HomeDashboard, HomeSectionViews, FirstFriendMoment, FirstFriendSheet, InvitationAcceptedView, InviteLink, AppFeature, AppView_
   - 完了（2027-01-01）: iOS の CI と、iPhone 17 / iOS 27.2 の Simulator のデモで、標準と最大の文字サイズを確かめた。承認後のシートは修正後に15回中15回出た。
-- [ ] 13.2 STG の2アカウントで、申請した側にもシートが出ることを確かめる
+- [x] 13.2 STG の2アカウントで、申請した側にもシートが出ることを確かめる
   - 完了条件：承認した側と、アプリを閉じていた申請した側の両方で1度だけ出る。
   - _Requirements: 16.1_
   - _Depends: 13.1_
+  - 完了（2027-01-01、e96d19b）: Simulator 1台でテストユーザー A・B を切り替え、承認した側と申請した側の両方で1度だけ出た。条件の範囲は research.md に記録した。
